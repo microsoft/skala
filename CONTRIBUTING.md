@@ -23,6 +23,15 @@ pixi install --locked -e dev
 pixi run -e dev pre-commit install
 ```
 
+On Linux x86_64 with a CUDA 12-compatible driver, the `dev-gpu` environment is the
+GPU-enabled development superset. It adds IPython, a notebook kernel, and
+plotting tools to the CUDA 12 development toolchain:
+
+```bash
+pixi install --locked -e dev-gpu
+pixi run -e dev-gpu ipython
+```
+
 Run the standard checks in their Pixi environments:
 
 ```bash

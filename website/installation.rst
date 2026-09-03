@@ -58,6 +58,14 @@ always use the selected environment:
 
    pixi run -e default python your_script.py
 
+On Linux x86_64 with a CUDA 12-compatible driver, install the GPU-enabled
+development superset with profiling and interactive analysis tools:
+
+.. code-block:: bash
+
+  pixi install --locked -e dev-gpu
+  pixi run -e dev-gpu ipython
+
 The locked compatibility environments are:
 
 .. list-table::

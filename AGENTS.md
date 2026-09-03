@@ -25,6 +25,8 @@ Skala is a neural network-based exchange-correlation (XC) functional for density
    ```bash
   pixi install --locked -e dev
    ```
+  On Linux x86_64 with a CUDA 12-compatible driver, use `pixi install --locked -e dev-gpu`
+  for the GPU-enabled superset with IPython, notebook, and plotting tools.
 3. **Pre-commit hooks** (required before committing):
    ```bash
   pixi run -e dev pre-commit install
