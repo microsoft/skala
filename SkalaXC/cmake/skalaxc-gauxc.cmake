@@ -42,6 +42,13 @@ set(GAUXC_ENABLE_MPI    ${SKALAXC_ENABLE_MPI}    CACHE BOOL "" FORCE)
 set(GAUXC_ENABLE_CUDA   ${SKALAXC_ENABLE_CUDA}   CACHE BOOL "" FORCE)
 set(GAUXC_ENABLE_MAGMA  OFF                      CACHE BOOL "" FORCE)
 
+# GauXC and its dependencies are private, statically embedded build inputs.
+# EXCLUDE_FROM_ALL does not stop their install() rules from running, so skip
+# them while these directories are configured; otherwise `cmake --install`
+# would place GauXC, ExchCXX, IntegratorXX and HighFive headers, archives and
+# CMake packages in the SkalaXC prefix and could overwrite a user's own copies.
+set(CMAKE_SKIP_INSTALL_RULES TRUE)
+
 # Installed packages may be shared libraries. These private C++ dependencies
 # must instead use GauXC's pinned source builds and our static/hidden settings.
 set(CMAKE_DISABLE_FIND_PACKAGE_ExchCXX TRUE)
@@ -129,6 +136,7 @@ endif()
 if(EXISTS "${SKALAXC_GAUXC_SOURCE_DIR}/CMakeLists.txt")
   message(STATUS "SkalaXC: using GauXC source tree at ${SKALAXC_GAUXC_SOURCE_DIR}")
   set(_skalaxc_gauxc_source_dir "${SKALAXC_GAUXC_SOURCE_DIR}")
+  set(_skalaxc_gauxc_binary_dir "${CMAKE_BINARY_DIR}/gauxc-master")
   set(SKALAXC_GAUXC_REF_DATA_DIR "${SKALAXC_GAUXC_SOURCE_DIR}/tests/ref_data"
       CACHE PATH "Path to GauXC reference fixture directory" FORCE)
   add_subdirectory(
@@ -153,6 +161,7 @@ else()
   )
   FetchContent_MakeAvailable(gauxc)
   set(_skalaxc_gauxc_source_dir "${gauxc_SOURCE_DIR}")
+  set(_skalaxc_gauxc_binary_dir "${gauxc_BINARY_DIR}")
   set(SKALAXC_GAUXC_REF_DATA_DIR "${gauxc_SOURCE_DIR}/tests/ref_data"
       CACHE PATH "Path to GauXC reference fixture directory" FORCE)
 endif()
@@ -196,6 +205,14 @@ unset(_skalaxc_integratorxx_batcher_contents)
 unset(_skalaxc_integratorxx_batcher_patched)
 unset(_skalaxc_integratorxx_populated)
 unset(_skalaxc_integratorxx_source_dir)
+
+unset(CMAKE_SKIP_INSTALL_RULES)
+# CMake does not generate an install script for a directory configured with
+# CMAKE_SKIP_INSTALL_RULES, but this directory's parent still includes it, so
+# provide an empty script to keep `cmake --install` working.
+file(WRITE "${_skalaxc_gauxc_binary_dir}/cmake_install.cmake"
+  "# Private SkalaXC dependency: nothing is installed.\n")
+unset(_skalaxc_gauxc_binary_dir)
 
 if(_skalaxc_policy_version_minimum_defined)
   set(CMAKE_POLICY_VERSION_MINIMUM "${_skalaxc_policy_version_minimum}")

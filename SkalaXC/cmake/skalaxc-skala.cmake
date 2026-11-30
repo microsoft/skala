@@ -81,6 +81,24 @@ endif()
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL)
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL_DEFINED)
 
+# PyTorch's Caffe2 mkl.cmake sets INTERFACE_LINK_DIRECTORIES from ${MKL_ROOT}
+# even when MKL was not found, producing entries such as /lib/intel64 that CMake
+# then copies into the RPATH of libskalaxc. Keep only directories that exist.
+if(TARGET caffe2::mkl)
+  get_target_property(_skalaxc_mkl_dirs caffe2::mkl INTERFACE_LINK_DIRECTORIES)
+  set(_skalaxc_mkl_existing_dirs)
+  foreach(_skalaxc_mkl_dir IN LISTS _skalaxc_mkl_dirs)
+    if(_skalaxc_mkl_dir AND IS_DIRECTORY "${_skalaxc_mkl_dir}")
+      list(APPEND _skalaxc_mkl_existing_dirs "${_skalaxc_mkl_dir}")
+    endif()
+  endforeach()
+  set_property(TARGET caffe2::mkl PROPERTY INTERFACE_LINK_DIRECTORIES
+    "${_skalaxc_mkl_existing_dirs}")
+  unset(_skalaxc_mkl_dirs)
+  unset(_skalaxc_mkl_dir)
+  unset(_skalaxc_mkl_existing_dirs)
+endif()
+
 set(SKALAXC_TORCH_VERSION "${Torch_VERSION}" CACHE INTERNAL
   "LibTorch version used to build SkalaXC")
 if(DEFINED SKALAXC_TORCH_CUDA_VERSION)

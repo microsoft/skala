@@ -79,6 +79,11 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
           cmake --build SkalaXC/build-installed-c-only
           ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
+      - name: Check installed prefix contents and RPATH
+        run: >-
+          cmake -DPREFIX="$PWD/SkalaXC/install"
+          -DREADELF_EXECUTABLE="$(command -v readelf)"
+          -P SkalaXC/tests/check_install_prefix.cmake
       - name: Install Python binding against the tested native package
         env:
           SkalaXC_DIR: ${{ github.workspace }}/SkalaXC/install/lib/cmake/SkalaXC
