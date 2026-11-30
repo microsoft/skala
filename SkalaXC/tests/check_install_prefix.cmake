@@ -11,13 +11,17 @@ endif()
 # GauXC, ExchCXX, IntegratorXX and HighFive are private, statically embedded
 # build inputs; their headers and packages must not leak into the prefix.
 file(GLOB include_entries RELATIVE "${PREFIX}/include" "${PREFIX}/include/*")
-list(REMOVE_ITEM include_entries skalaxc)
+# skalaxc.mod is the module file of SkalaXC's own Fortran binding.
+list(REMOVE_ITEM include_entries skalaxc skalaxc.mod)
 if(include_entries)
   message(FATAL_ERROR
     "Unexpected entries in ${PREFIX}/include: ${include_entries}")
 endif()
 
+# libskalaxc_fortran.a is SkalaXC's own Fortran binding; any other archive is a
+# leaked dependency.
 file(GLOB static_archives "${PREFIX}/lib/*.a" "${PREFIX}/lib64/*.a")
+list(FILTER static_archives EXCLUDE REGEX "/libskalaxc[^/]*\\.a$")
 if(static_archives)
   message(FATAL_ERROR "Unexpected static archives installed: ${static_archives}")
 endif()
