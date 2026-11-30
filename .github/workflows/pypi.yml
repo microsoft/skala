@@ -93,4 +93,5 @@ jobs:
         name: ${{ matrix.package }}-pkg
         path: dist/
     - name: Publish distribution to PyPI
-      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1.14
+      # Pinned to unreleased unstable/v1 for pip 26.2.2 (eMudhra CA fix); move to the next release tag.
+      uses: pypa/gh-action-pypi-publish@2442bad8f54b06a326f3030ef5e6a7a674118557 # unstable/v1
