@@ -27,6 +27,8 @@ typedef enum {
  * thread.
  *
  * The returned pointer remains valid until the next failure on the same thread.
+ * The message is not cleared by later successful calls, so read it only after
+ * a call has reported a failure.
  * Long implementation or dependency messages may be truncated. The caller must
  * not modify or free the returned storage.
  * @return Null-terminated error string (empty if no error has occurred).

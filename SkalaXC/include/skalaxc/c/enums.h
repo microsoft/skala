@@ -2,9 +2,9 @@
  * @file
  * @brief SkalaXC C API: pipeline enumerations.
  *
- * These mirror the SkalaXC:: C++ enums (which in turn mirror GauXC). The
- * integer values are pinned to match the C++ enums, so they may be cast across
- * the boundary.
+ * These mirror the SkalaXC:: C++ enums (which in turn mirror GauXC). The C API
+ * maps them to the C++ enums explicitly and rejects out-of-range values, so
+ * pass only the enumerators declared here.
  *
  * Part of the public C API; include <skalaxc/skalaxc.h> to get the whole API.
  */

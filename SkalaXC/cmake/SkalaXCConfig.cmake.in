@@ -44,6 +44,14 @@ if(@SKALAXC_ENABLE_MPI@)
   endif()
 endif()
 
+foreach(_skalaxc_component IN LISTS SkalaXC_FIND_COMPONENTS)
+  if(SkalaXC_FIND_REQUIRED_${_skalaxc_component}
+     AND NOT SkalaXC_${_skalaxc_component}_FOUND)
+    set(SkalaXC_NOT_FOUND_MESSAGE
+      "SkalaXC was built without the required component '${_skalaxc_component}'")
+  endif()
+endforeach()
+unset(_skalaxc_component)
 unset(_skalaxc_enabled_languages)
 unset(_skalaxc_language)
 unset(_skalaxc_mpi_components)

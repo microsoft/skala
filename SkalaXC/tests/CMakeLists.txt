@@ -318,6 +318,22 @@ if(SKALAXC_HAS_HDF5 AND HDF5_FOUND AND HDF5_C_LIBRARIES)
   add_test(NAME skalaxc_c_api COMMAND skalaxc_c_api_test)
   set_tests_properties(skalaxc_c_api PROPERTIES
     ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
+  if(SKALAXC_ENABLE_MPI)
+    add_executable(skalaxc_c_mpi_collective_test skalaxc_c_mpi_collective_test.c)
+    target_link_libraries(skalaxc_c_mpi_collective_test PRIVATE
+      skalaxc MPI::MPI_C)
+    if(UNIX)
+      target_link_libraries(skalaxc_c_mpi_collective_test PRIVATE m)
+    endif()
+    add_test(NAME skalaxc_c_mpi.collective_null_arguments
+      COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
+        ${MPIEXEC_PREFLAGS} $<TARGET_FILE:skalaxc_c_mpi_collective_test>
+        ${MPIEXEC_POSTFLAGS})
+    set_tests_properties(skalaxc_c_mpi.collective_null_arguments PROPERTIES
+      TIMEOUT 60
+      ENVIRONMENT
+        "OMP_NUM_THREADS=1;SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
+  endif()
 
   if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     find_program(SKALAXC_READELF_EXECUTABLE NAMES readelf llvm-readelf REQUIRED)

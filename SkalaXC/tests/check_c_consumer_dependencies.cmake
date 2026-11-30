@@ -31,7 +31,9 @@ endif()
 if(OTOOL_EXECUTABLE)
   # The first line is the inspected file's own path, which may contain any
   # of the private dependency names.
-  string(REGEX REPLACE "^[^\n]*\n" "" inspector_output "${inspector_output}")
+  string(FIND "${inspector_output}" "\n" first_line_end)
+  math(EXPR first_line_end "${first_line_end} + 1")
+  string(SUBSTRING "${inspector_output}" ${first_line_end} -1 inspector_output)
 endif()
 string(TOLOWER "${inspector_output}" dependencies)
 if(NOT dependencies MATCHES "${required_dependency}")
