@@ -33,6 +33,10 @@ if(@SKALAXC_ENABLE_MPI@)
   if(TARGET MPI::MPI_C)
     target_link_libraries(SkalaXC::skalaxc INTERFACE
       "$<$<LINK_LANGUAGE:C>:MPI::MPI_C>")
+    # A LINK_LANGUAGE condition does not carry MPI's include directories into
+    # compilation, but skalaxc/c/runtime.h includes <mpi.h>.
+    target_include_directories(SkalaXC::skalaxc INTERFACE
+      "$<TARGET_PROPERTY:MPI::MPI_C,INTERFACE_INCLUDE_DIRECTORIES>")
   endif()
   if(TARGET MPI::MPI_CXX)
     target_link_libraries(SkalaXC::skalaxc INTERFACE

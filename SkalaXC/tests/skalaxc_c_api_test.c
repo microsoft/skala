@@ -19,10 +19,20 @@
 #include <stdlib.h>
 #include <string.h>
 
-static int read_doubles(hid_t file, const char* dset, double* buf) {
+static int read_doubles(hid_t file, const char* dset, double* buf,
+                        size_t expected_count) {
   hid_t d = H5Dopen2(file, dset, H5P_DEFAULT);
+  hid_t space;
+  hssize_t count;
   herr_t st;
   if (d < 0) return -1;
+  space = H5Dget_space(d);
+  count = space < 0 ? -1 : H5Sget_simple_extent_npoints(space);
+  if (space >= 0) H5Sclose(space);
+  if (count < 0 || (size_t)count != expected_count) {
+    H5Dclose(d);
+    return -1;
+  }
   st = H5Dread(d, H5T_NATIVE_DOUBLE, H5S_ALL, H5S_ALL, H5P_DEFAULT, buf);
   H5Dclose(d);
   return st < 0 ? -1 : 0;
@@ -543,6 +553,214 @@ static skalaxc_status_t build(
   return skalaxc_xc_integrator_create(execution_space, *func, *lb, xc);
 }
 
+/* With a live integrator: a NULL matrix or output buffer must be rejected
+ * without touching the other outputs, and the integrator must stay usable. */
+static int run_integrator_input_contracts(const char* path, int* total) {
+  skalaxc_runtime_environment_t rt = NULL;
+  skalaxc_molecule_t mol = NULL;
+  skalaxc_basisset_t basis = NULL;
+  skalaxc_molgrid_t mg = NULL;
+  skalaxc_load_balancer_t lb = NULL;
+  skalaxc_molecular_weights_t mw = NULL;
+  skalaxc_functional_t func = NULL;
+  skalaxc_xc_integrator_t xc = NULL;
+  double *Ps = NULL, *Pz = NULL, *VXCs = NULL, *VXCz = NULL, *gradient = NULL;
+  const double sentinel = 12345.0;
+  int64_t nbf, natoms;
+  size_t n2, index, argument;
+  int failures = 0;
+
+  if (build(path, "LDA", NULL, SkalaXC_ExecutionSpace_Host, &rt, &mol, &basis,
+            &mg, &lb, &mw, &func, &xc) != SKALAXC_SUCCESS) {
+    printf("[FAIL] C integrator input contracts : build failed: %s\n",
+           skalaxc_last_error_message());
+    ++failures;
+    ++*total;
+    goto cleanup;
+  }
+  nbf = skalaxc_xc_integrator_nbf(xc);
+  natoms = skalaxc_xc_integrator_natoms(xc);
+  n2 = (size_t)nbf * (size_t)nbf;
+  Ps = (double*)calloc(n2, sizeof(double));
+  Pz = (double*)calloc(n2, sizeof(double));
+  VXCs = (double*)calloc(n2, sizeof(double));
+  VXCz = (double*)calloc(n2, sizeof(double));
+  gradient = (double*)calloc((size_t)(3 * natoms), sizeof(double));
+  if (!Ps || !Pz || !VXCs || !VXCz || !gradient) {
+    printf("[FAIL] C integrator input contracts : out of memory\n");
+    ++failures;
+    ++*total;
+    goto cleanup;
+  }
+
+  /* Argument 0..3 are the matrices (NULL is reported as an error, which under
+   * MPI happens on every rank); 4 is exc_out, rejected locally. */
+  for (argument = 0; argument < 5; ++argument) {
+    static const char* const labels[] = {"Ps", "Pz", "VXCs", "VXCz",
+                                         "exc_out"};
+    double exc = sentinel;
+    skalaxc_status_t status;
+    int passed;
+    for (index = 0; index < n2; ++index) VXCs[index] = VXCz[index] = sentinel;
+    status = skalaxc_xc_integrator_eval_exc_vxc_uks(
+        xc, argument == 0 ? NULL : Ps, argument == 1 ? NULL : Pz,
+        argument == 2 ? NULL : VXCs, argument == 3 ? NULL : VXCz,
+        argument == 4 ? NULL : &exc);
+    passed = status != SKALAXC_SUCCESS && exc == sentinel &&
+             skalaxc_last_error_message() != NULL &&
+             skalaxc_last_error_message()[0] != '\0';
+    for (index = 0; passed && index < n2; ++index)
+      passed = VXCs[index] == sentinel && VXCz[index] == sentinel;
+    printf("[%s] C EXC/VXC rejects NULL %s\n", passed ? "PASS" : "FAIL",
+           labels[argument]);
+    if (!passed) ++failures;
+    ++*total;
+  }
+
+  for (argument = 0; argument < 3; ++argument) {
+    static const char* const labels[] = {"Ps", "Pz", "gradient_out"};
+    skalaxc_status_t status;
+    int passed;
+    for (index = 0; index < (size_t)(3 * natoms); ++index)
+      gradient[index] = sentinel;
+    status = skalaxc_xc_integrator_eval_exc_grad_uks(
+        xc, argument == 0 ? NULL : Ps, argument == 1 ? NULL : Pz,
+        argument == 2 ? NULL : gradient);
+    passed = status != SKALAXC_SUCCESS &&
+             skalaxc_last_error_message() != NULL &&
+             skalaxc_last_error_message()[0] != '\0';
+    for (index = 0; passed && index < (size_t)(3 * natoms); ++index)
+      passed = gradient[index] == sentinel;
+    printf("[%s] C gradient rejects NULL %s\n", passed ? "PASS" : "FAIL",
+           labels[argument]);
+    if (!passed) ++failures;
+    ++*total;
+  }
+
+  {
+    double exc = 0.0;
+    const skalaxc_status_t status =
+        skalaxc_xc_integrator_eval_exc_vxc_uks(xc, Ps, Pz, VXCs, VXCz, &exc);
+    const int passed = status == SKALAXC_SUCCESS && isfinite(exc);
+    printf("[%s] C integrator usable after rejected input\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+  }
+
+cleanup:
+  free(Ps);
+  free(Pz);
+  free(VXCs);
+  free(VXCz);
+  free(gradient);
+  skalaxc_xc_integrator_destroy(xc);
+  skalaxc_functional_destroy(func);
+  skalaxc_molecular_weights_destroy(mw);
+  skalaxc_load_balancer_destroy(lb);
+  skalaxc_molgrid_destroy(mg);
+  skalaxc_basisset_destroy(basis);
+  skalaxc_molecule_destroy(mol);
+  skalaxc_runtime_environment_destroy(rt);
+  return failures;
+}
+
+static int check_malformed(const char* name, skalaxc_status_t status,
+                           int output_reset, const char* expected_message,
+                           int* total) {
+  const char* message = skalaxc_last_error_message();
+  const int passed = status == SKALAXC_INVALID_ARGUMENT && output_reset &&
+                     message != NULL &&
+                     strstr(message, expected_message) != NULL;
+  printf("[%s] C malformed input: %s\n", passed ? "PASS" : "FAIL", name);
+  ++*total;
+  return passed ? 0 : 1;
+}
+
+static int run_malformed_input_contracts(int* total) {
+  static const double exponents[3] = {3.42525091, 0.62391373, 0.16885540};
+  static const double coefficients[3] = {0.15432897, 0.53532814, 0.44463454};
+  static const double center[3] = {0.0, 0.0, 0.0};
+  double many_exponents[33], many_coefficients[33];
+  const int64_t atomic_numbers[1] = {1};
+  const int32_t shell_l[1] = {0}, shell_pure[1] = {0};
+  int32_t shell_nprim[1] = {33};
+  skalaxc_basisset_t basis = NULL;
+  skalaxc_molecule_t mol = NULL;
+  skalaxc_molgrid_t grid_output = NULL;
+  skalaxc_grid_settings_t grid;
+  char sentinel;
+  int failures = 0, index;
+
+  for (index = 0; index < 33; ++index) {
+    many_exponents[index] = 1.0 + index;
+    many_coefficients[index] = 1.0;
+  }
+
+  if (skalaxc_basisset_create(&basis) != SKALAXC_SUCCESS ||
+      skalaxc_molecule_create(&mol) != SKALAXC_SUCCESS ||
+      skalaxc_molecule_add_atom(mol, 1, 0.0, 0.0, 0.0) != SKALAXC_SUCCESS) {
+    printf("[FAIL] C malformed input setup: %s\n",
+           skalaxc_last_error_message());
+    ++*total;
+    failures = 1;
+    goto cleanup;
+  }
+
+  failures += check_malformed(
+      "shell with zero primitives",
+      skalaxc_basisset_add_shell(basis, 0, 0, center, 0, exponents,
+                                 coefficients, 1),
+      1, "nprim", total);
+  failures += check_malformed(
+      "shell with too many primitives",
+      skalaxc_basisset_add_shell(basis, 0, 0, center, 33, many_exponents,
+                                 many_coefficients, 1),
+      1, "nprim", total);
+
+  {
+    skalaxc_basisset_t output = (skalaxc_basisset_t)&sentinel;
+    const skalaxc_status_t status = skalaxc_basisset_from_arrays(
+        1, shell_l, shell_pure, center, shell_nprim, many_exponents,
+        many_coefficients, &output);
+    failures += check_malformed("basis arrays with too many primitives",
+                                status, output == NULL, "nprim", total);
+  }
+  {
+    skalaxc_basisset_t output = (skalaxc_basisset_t)&sentinel;
+    const skalaxc_status_t status = skalaxc_basisset_from_arrays(
+        -1, shell_l, shell_pure, center, shell_nprim, many_exponents,
+        many_coefficients, &output);
+    failures += check_malformed("negative shell count", status, output == NULL,
+                                "null argument", total);
+  }
+  {
+    skalaxc_molecule_t output = (skalaxc_molecule_t)&sentinel;
+    const skalaxc_status_t status =
+        skalaxc_molecule_from_arrays(-1, atomic_numbers, center, &output);
+    failures += check_malformed("negative atom count", status, output == NULL,
+                                "null argument", total);
+  }
+
+  skalaxc_grid_settings_default(&grid);
+  grid.batch_size = 0;
+  {
+    const skalaxc_status_t status =
+        skalaxc_molgrid_create_default(mol, &grid, &grid_output);
+    const int passed = status != SKALAXC_SUCCESS && grid_output == NULL;
+    printf("[%s] C malformed input: non-positive grid batch size\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+    skalaxc_molgrid_destroy(grid_output);
+  }
+
+cleanup:
+  skalaxc_basisset_destroy(basis);
+  skalaxc_molecule_destroy(mol);
+  return failures;
+}
+
 static int run_case(const char* path, const char* model, const char* name,
                     const skalaxc_grid_settings_t* grid,
                     enum SkalaXC_ExecutionSpace execution_space) {
@@ -594,11 +812,11 @@ static int run_case(const char* path, const char* model, const char* name,
   }
 
   file = H5Fopen(path, H5F_ACC_RDONLY, H5P_DEFAULT);
-  if (file < 0 || read_doubles(file, "/DENSITY_SCALAR", Ps) ||
-      read_doubles(file, "/DENSITY_Z", Pz) ||
-      read_doubles(file, "/VXC_SCALAR", VXCs_ref) ||
-      read_doubles(file, "/VXC_Z", VXCz_ref) ||
-      read_doubles(file, "/EXC", &exc_ref)) {
+  if (file < 0 || read_doubles(file, "/DENSITY_SCALAR", Ps, n2) ||
+      read_doubles(file, "/DENSITY_Z", Pz, n2) ||
+      read_doubles(file, "/VXC_SCALAR", VXCs_ref, n2) ||
+      read_doubles(file, "/VXC_Z", VXCz_ref, n2) ||
+      read_doubles(file, "/EXC", &exc_ref, 1)) {
     printf("[FAIL] %s : HDF5 read failed\n", name);
     goto cleanup;
   }
@@ -718,7 +936,7 @@ static int run_gradient_case(const char* path, const char* model,
   }
 
   file = H5Fopen(path, H5F_ACC_RDONLY, H5P_DEFAULT);
-  if (file < 0 || read_doubles(file, "/DENSITY", Ps)) {
+  if (file < 0 || read_doubles(file, "/DENSITY", Ps, n2)) {
     printf("[FAIL] %s : HDF5 read failed\n", name);
     goto cleanup;
   }
@@ -732,7 +950,11 @@ static int run_gradient_case(const char* path, const char* model,
   }
 
   for (i = 0; i < 3 * natoms; ++i) {
-    if (!isfinite(gradient[i])) goto cleanup;
+    if (!isfinite(gradient[i])) {
+      printf("[FAIL] %s : non-finite gradient component %lld\n", name,
+             (long long)i);
+      goto cleanup;
+    }
     squared_norm += gradient[i] * gradient[i];
     translation[i % 3] += gradient[i];
   }
@@ -741,6 +963,10 @@ static int run_gradient_case(const char* path, const char* model,
     printf("[PASS] %s : natoms=%lld squared_norm=%.10f\n", name,
            (long long)natoms, squared_norm);
     rc = 0;
+  } else {
+    printf("[FAIL] %s : gradient checks failed (squared_norm=%.10f, "
+           "translation=%.3e %.3e %.3e)\n",
+           name, squared_norm, translation[0], translation[1], translation[2]);
   }
 
 cleanup:
@@ -795,6 +1021,8 @@ int main(void) {
   snprintf(path, sizeof(path), "%s/%s", ref, files[0]);
   failures += run_hdf5_failure_contracts(path, &total);
   failures += run_invalid_enum_contracts(path, &total);
+  failures += run_integrator_input_contracts(path, &total);
+  failures += run_malformed_input_contracts(&total);
   failures += run_native_construction_case(0);
   ++total;
   failures += run_native_construction_case(1);

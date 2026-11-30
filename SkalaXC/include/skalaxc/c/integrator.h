@@ -109,6 +109,10 @@ int64_t skalaxc_xc_integrator_natoms(skalaxc_xc_integrator_t xc) SKALAXC_EXPORT;
  *
  * Ps/Pz are the input scalar/z spin-density matrices; VXCs/VXCz receive the
  * corresponding potentials. All are nbf x nbf, column-major, leading dim nbf.
+ * Under MPI the call is collective. A NULL matrix pointer returns
+ * SKALAXC_ERROR on every rank of the communicator; only a NULL xc or exc_out
+ * is rejected locally (SKALAXC_INVALID_ARGUMENT), so pass valid values for
+ * those on all ranks.
  * @param xc XC-integrator handle.
  * @param Ps Scalar spin-density matrix.
  * @param Pz Z spin-density matrix.
@@ -125,7 +129,10 @@ skalaxc_status_t skalaxc_xc_integrator_eval_exc_vxc_uks(
  * @brief Evaluate the UKS ML exchange-correlation energy gradient.
  *
  * Ps/Pz are nbf x nbf column-major density matrices. The caller must provide
- * space for 3 * natoms doubles in gradient_out, ordered xyz per atom.
+ * space for 3 * natoms doubles in gradient_out, ordered xyz per atom. Under
+ * MPI the call is collective, and a NULL matrix or gradient pointer returns
+ * SKALAXC_ERROR on every rank; only a NULL xc is rejected locally
+ * (SKALAXC_INVALID_ARGUMENT).
  * @param xc XC-integrator handle.
  * @param Ps Scalar spin-density matrix.
  * @param Pz Z spin-density matrix.

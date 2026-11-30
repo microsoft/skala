@@ -20,7 +20,7 @@ else()
     ERROR_VARIABLE inspector_error)
   set(required_dependency "\\(needed\\)[^\n]*\\[libskalaxc[^]]*\\]")
   set(private_dependencies
-    "\\(needed\\)[^\n]*\\[[^]]*(gauxc|torch|c10|stdc[+][+])[^]]*\\]")
+    "\\(needed\\)[^\n]*\\[[^]]*(gauxc|torch|c10|stdc[+][+]|c[+][+])[^]]*\\]")
   set(inspector_name "readelf")
 endif()
 if(NOT inspector_result EQUAL 0)
@@ -28,6 +28,11 @@ if(NOT inspector_result EQUAL 0)
     "${inspector_name} failed for ${CONSUMER_PATH}: ${inspector_error}")
 endif()
 
+if(OTOOL_EXECUTABLE)
+  # The first line is the inspected file's own path, which may contain any
+  # of the private dependency names.
+  string(REGEX REPLACE "^[^\n]*\n" "" inspector_output "${inspector_output}")
+endif()
 string(TOLOWER "${inspector_output}" dependencies)
 if(NOT dependencies MATCHES "${required_dependency}")
   message(FATAL_ERROR "${CONSUMER_PATH} does not directly depend on libskalaxc")

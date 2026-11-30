@@ -62,6 +62,12 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
           cmake --build SkalaXC/build-installed
           ctest --test-dir SkalaXC/build-installed --output-on-failure --no-tests=error
+      - name: Installed C-only consumer
+        run: |
+          cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-installed-c-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-c-only
+          ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
 
   docs:
     runs-on: ubuntu-latest

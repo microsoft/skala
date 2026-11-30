@@ -739,12 +739,17 @@ int64_t skalaxc_xc_integrator_natoms(skalaxc_xc_integrator_t xc) {
 skalaxc_status_t skalaxc_xc_integrator_eval_exc_vxc_uks(
     skalaxc_xc_integrator_t xc, const double* Ps, const double* Pz,
     double* VXCs, double* VXCz, double* exc_out) {
-  if (!xc || !xc->core || !Ps || !Pz || !VXCs || !VXCz || !exc_out) {
+  if (!xc || !xc->core || !exc_out) {
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
   }
   return translate_exceptions([&] {
-    *exc_out = xc->core->eval_exc_vxc(Ps, Pz, VXCs, VXCz);
+    // The C API takes dense nbf x nbf buffers. Null matrix pointers are
+    // forwarded so the backend rejects them collectively under MPI.
+    const std::int64_t nbf = xc->core->nbf();
+    const SkalaXC::detail::MatrixExtent extent{nbf, nbf, nbf};
+    *exc_out = xc->core->eval_exc_vxc(Ps, extent, Pz, extent, VXCs, extent,
+                                      VXCz, extent);
     return SKALAXC_SUCCESS;
   });
 }
@@ -752,12 +757,16 @@ skalaxc_status_t skalaxc_xc_integrator_eval_exc_vxc_uks(
 skalaxc_status_t skalaxc_xc_integrator_eval_exc_grad_uks(
     skalaxc_xc_integrator_t xc, const double* Ps, const double* Pz,
     double* gradient_out) {
-  if (!xc || !xc->core || !Ps || !Pz || !gradient_out) {
+  if (!xc || !xc->core) {
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
   }
   return translate_exceptions([&] {
-    xc->core->eval_exc_grad(Ps, Pz, gradient_out);
+    // Null buffers are forwarded so the backend rejects them collectively.
+    const std::int64_t nbf = xc->core->nbf();
+    const SkalaXC::detail::MatrixExtent extent{nbf, nbf, nbf};
+    xc->core->eval_exc_grad(Ps, extent, Pz, extent, gradient_out,
+                            static_cast<std::size_t>(3 * xc->core->natoms()));
     return SKALAXC_SUCCESS;
   });
 }
