@@ -18,7 +18,7 @@ This subset is released as part of the Microsoft Research Accurate Chemistry Col
 To broaden coverage of other types of chemistry, the training dataset is further complemented with in-house generated datasets covering conformers, ionization potentials, electron affinities, proton affinities, noncovalent interactions, distorted equilibrium geometries, and elementary reactions, as well as a small amount of publicly available high-accuracy data.
 
 We demonstrate that departure from the historical trade-off between accuracy and efficiency is enabled by learning non-local representations of electronic structure directly from data, bypassing the need for increasingly costly hand-engineered features.
-The Skala-1.1 functional surpasses state-of-the-art hybrid functionals in accuracy across the main-group chemistry benchmark set GMTKN55, which covers general main-group thermochemistry, kinetics, and noncovalent interactions, with an error of 2.72 kcal/mol, while retaining the lower computational cost characteristic of semi-local DFT.
+The Skala-1.1 functional surpasses state-of-the-art hybrid functionals in accuracy across the main-group chemistry benchmark set GMTKN55, which covers general main-group thermochemistry, kinetics, and noncovalent interactions, with an error of 2.59 kcal/mol, while retaining the lower computational cost characteristic of semi-local DFT.
 With this work, we demonstrate the viability of our approach toward the universal density functional across all of chemistry.
 
 Users of this model are expected to have a basic understanding of the field of quantum chemistry and density functional theory.
@@ -184,7 +184,7 @@ Evaluation results
 ~~~~~~~~~~~~~~~~~~
 
 On W4-17, the Skala-1.1 functional predicts atomization energies at chemical accuracy (:math:`\sim`\ 1 kcal/mol MAE).
-On GMTKN55, which covers general main-group thermochemistry, kinetics, and noncovalent interactions, it achieves a WTMAD-2 of 2.72 kcal/mol, surpassing state-of-the-art range-separated hybrid functionals while only requiring runtimes typical of semi-local DFT.
+On GMTKN55, which covers general main-group thermochemistry, kinetics, and noncovalent interactions, it achieves a WTMAD-2 of 2.59 kcal/mol, surpassing state-of-the-art range-separated hybrid functionals while only requiring runtimes typical of semi-local DFT.
 
 On the geometry optimization benchmarks, the functional converges to reference equilibrium structures with errors comparable to a range-separated hybrid functional.
 On the dipole prediction benchmark, the error in dipole moment predictions is better than that of state-of-the-art range-separated hybrid functionals.
