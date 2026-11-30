@@ -224,7 +224,11 @@ module skalaxc
    end type skalaxc_timing_value_t
 
    !> @brief Rank-local diagnostics returned by an XC integrator.
+   !! The leading struct_size is the size of this type in bytes. It is set by
+   !! the xc_diagnostics wrapper so that the library fills only the members that
+   !! exist in this version of the type.
    type, bind(C) :: skalaxc_diagnostics_snapshot_t
+      integer(c_int32_t) :: struct_size
       integer(c_int32_t) :: backend
       integer(c_int32_t) :: rank
       integer(c_int32_t) :: communicator_size
@@ -688,7 +692,7 @@ module skalaxc
          bind(C, name="skalaxc_xc_integrator_get_diagnostics") result(status)
          import :: c_ptr, c_int, skalaxc_diagnostics_snapshot_t
          type(c_ptr), value :: xc
-         type(skalaxc_diagnostics_snapshot_t), intent(out) :: snapshot
+         type(skalaxc_diagnostics_snapshot_t), intent(inout) :: snapshot
          integer(c_int) :: status
       end function c_integrator_diagnostics
 
@@ -1423,6 +1427,7 @@ contains
       class(skalaxc_xc_integrator_t), intent(in) :: this
       type(skalaxc_diagnostics_snapshot_t), intent(out) :: snapshot
       integer(c_int) :: status
+      snapshot%struct_size = int(c_sizeof(snapshot), c_int32_t)
       status = c_integrator_diagnostics(this%handle, snapshot)
    end function xc_diagnostics
 

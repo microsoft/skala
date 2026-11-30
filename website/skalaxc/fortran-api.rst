@@ -49,6 +49,7 @@ Public handle operations
    :start-at:    type :: skalaxc_runtime_environment_t
    :end-at:    end type skalaxc_xc_integrator_t
 
-Settings and diagnostics mirror the C API. In MPI builds, create the runtime
+Settings and diagnostics mirror the C API. The diagnostics wrapper records the snapshot size itself, so
+``skalaxc_diagnostics_snapshot_t`` needs no preparation. In MPI builds, create the runtime
 with the caller's Fortran communicator and keep that communicator alive while
 any dependent handle exists. Evaluations are collective over that communicator.
