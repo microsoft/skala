@@ -4,7 +4,9 @@
  *
  * These mirror the SkalaXC:: C++ enums (which in turn mirror GauXC). The C API
  * maps them to the C++ enums explicitly and rejects out-of-range values, so
- * pass only the enumerators declared here.
+ * pass only the enumerators declared here. Function parameters and struct
+ * members that hold one of these values are declared int32_t, so their size
+ * does not depend on compiler options such as -fshort-enums.
  *
  * Part of the public C API; include <skalaxc/skalaxc.h> to get the whole API.
  */

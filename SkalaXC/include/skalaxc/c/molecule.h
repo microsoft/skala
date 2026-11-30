@@ -34,7 +34,7 @@ skalaxc_status_t skalaxc_molecule_create(skalaxc_molecule_t* out)
 /**
  * @brief Append an atom to a molecule.
  * @param mol Molecule handle.
- * @param atomic_number Atomic number of the nucleus.
+ * @param atomic_number Atomic number of the nucleus, 1..118.
  * @param x Nuclear x-coordinate (bohr).
  * @param y Nuclear y-coordinate (bohr).
  * @param z Nuclear z-coordinate (bohr).

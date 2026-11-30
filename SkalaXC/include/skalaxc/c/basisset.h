@@ -34,7 +34,8 @@ skalaxc_status_t skalaxc_basisset_create(skalaxc_basisset_t* out)
 /**
  * @brief Append a contracted Gaussian shell to a basis set.
  * @param basis Basis-set handle.
- * @param l Angular momentum.
+ * @param l Angular momentum, 0..6. The backend that is selected later may
+ *          support less, and rejects larger values when the pipeline is built.
  * @param pure 1 = pure spherical, 0 = cartesian.
  * @param center_xyz [3] Shell center (bohr).
  * @param nprim Primitive count (1..32).
@@ -42,7 +43,10 @@ skalaxc_status_t skalaxc_basisset_create(skalaxc_basisset_t* out)
  * @param coefficients [nprim] Contraction coefficients.
  * @param normalize 1 to normalize the shell inside the library, 0 to take the
  *                  coefficients as-is.
- * @return SKALAXC_SUCCESS on success, or an error status.
+ * @return SKALAXC_SUCCESS on success, SKALAXC_INVALID_ARGUMENT for a NULL
+ *         argument, @p nprim outside 1..32, @p l outside 0..6 or @p pure other
+ *         than 0 or 1, or another error status. Exponents, coefficients and the
+ *         shell center are checked when the pipeline is built.
  */
 skalaxc_status_t skalaxc_basisset_add_shell(
     skalaxc_basisset_t basis, int32_t l, int32_t pure, const double* center_xyz,

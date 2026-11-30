@@ -53,8 +53,18 @@ typedef struct skalaxc_timing_value {
   int32_t status;             ///< One of enum SkalaXC_TimingStatus
 } skalaxc_timing_value_t;
 
-/** @brief Rank-local, non-collective snapshot of integrator diagnostics. */
+/**
+ * @brief Rank-local, non-collective snapshot of integrator diagnostics.
+ *
+ * New members are only ever appended. The caller states the size of the struct
+ * it was compiled with in @c struct_size (use
+ * skalaxc_diagnostics_snapshot_init), and the library fills only the members
+ * that fit in it, so programs built against an older or newer header keep
+ * working with a different library version. After a successful call,
+ * @c struct_size is the number of bytes that were filled.
+ */
 typedef struct skalaxc_diagnostics_snapshot {
+  int32_t struct_size;           /**< Size of this struct, in bytes. */
   int32_t backend;               /**< Host or device execution space. */
   int32_t rank;                  /**< Rank in the runtime communicator. */
   int32_t communicator_size;     /**< Size of the runtime communicator. */
@@ -88,6 +98,15 @@ typedef struct skalaxc_diagnostics_snapshot {
  */
 void skalaxc_timing_settings_default(skalaxc_timing_settings_t* settings)
     SKALAXC_EXPORT;
+
+/**
+ * @brief Prepare a snapshot for skalaxc_xc_integrator_get_diagnostics.
+ *
+ * Zeroes the struct and sets its @c struct_size. No-op if snapshot is NULL.
+ * @param snapshot Snapshot to initialize.
+ */
+void skalaxc_diagnostics_snapshot_init(
+    skalaxc_diagnostics_snapshot_t* snapshot) SKALAXC_EXPORT;
 
 #ifdef __cplusplus
 }  // extern "C"

@@ -15,6 +15,7 @@
 #include <hdf5.h>
 
 #include <math.h>
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -96,6 +97,7 @@ static error_call_result_t null_gradient_buffer(void) {
 static error_call_result_t null_diagnostics_integrator(void) {
   skalaxc_diagnostics_snapshot_t diagnostics;
   error_call_result_t result;
+  skalaxc_diagnostics_snapshot_init(&diagnostics);
   result.status = skalaxc_xc_integrator_get_diagnostics(NULL, &diagnostics);
   result.output_reset = 1;
   return result;
@@ -256,7 +258,7 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   skalaxc_grid_settings_default(&grid);
   {
     skalaxc_molgrid_t output = (skalaxc_molgrid_t)&sentinel;
-    grid.pruning = (enum SkalaXC_PruningScheme)99;
+    grid.pruning = (int32_t)99;
     status = skalaxc_molgrid_create_default(mol, &grid, &output);
     failures += check_invalid_enum("pruning scheme", status, output == NULL,
                                    "invalid pruning scheme", total);
@@ -264,7 +266,7 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   skalaxc_grid_settings_default(&grid);
   {
     skalaxc_molgrid_t output = (skalaxc_molgrid_t)&sentinel;
-    grid.radial_quad = (enum SkalaXC_RadialQuad)99;
+    grid.radial_quad = (int32_t)99;
     status = skalaxc_molgrid_create_default(mol, &grid, &output);
     failures += check_invalid_enum("radial quadrature", status, output == NULL,
                                    "invalid radial quadrature", total);
@@ -272,14 +274,14 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   skalaxc_grid_settings_default(&grid);
   {
     skalaxc_molgrid_t output = (skalaxc_molgrid_t)&sentinel;
-    grid.atomic_grid = (enum SkalaXC_AtomicGridSizeDefault)99;
+    grid.atomic_grid = (int32_t)99;
     status = skalaxc_molgrid_create_default(mol, &grid, &output);
     failures += check_invalid_enum("atomic grid size", status, output == NULL,
                                    "invalid atomic grid size", total);
   }
   {
     skalaxc_load_balancer_t output = (skalaxc_load_balancer_t)&sentinel;
-    status = skalaxc_load_balancer_create((enum SkalaXC_ExecutionSpace)99, rt,
+    status = skalaxc_load_balancer_create((int32_t)99, rt,
                                           mol, mg, basis, &output);
     failures +=
         check_invalid_enum("load-balancer execution space", status,
@@ -287,7 +289,7 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   }
   {
     skalaxc_molecular_weights_t output = (skalaxc_molecular_weights_t)&sentinel;
-    status = skalaxc_molecular_weights_create((enum SkalaXC_ExecutionSpace)99,
+    status = skalaxc_molecular_weights_create((int32_t)99,
                                               SkalaXC_XCWeightAlg_SSF, &output);
     failures +=
         check_invalid_enum("weight execution space", status, output == NULL,
@@ -296,7 +298,7 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   {
     skalaxc_molecular_weights_t output = NULL;
     status = skalaxc_molecular_weights_create(
-        SkalaXC_ExecutionSpace_Host, (enum SkalaXC_XCWeightAlg)3, &output);
+        SkalaXC_ExecutionSpace_Host, (int32_t)3, &output);
     failures +=
         check_invalid_enum("removed weight algorithm", status, output == NULL,
                            "invalid XC weight algorithm", total);
@@ -305,20 +307,20 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
   {
     skalaxc_molecular_weights_t output = (skalaxc_molecular_weights_t)&sentinel;
     status = skalaxc_molecular_weights_create(
-        SkalaXC_ExecutionSpace_Host, (enum SkalaXC_XCWeightAlg)99, &output);
+        SkalaXC_ExecutionSpace_Host, (int32_t)99, &output);
     failures += check_invalid_enum("weight algorithm", status, output == NULL,
                                    "invalid XC weight algorithm", total);
   }
   {
     skalaxc_xc_integrator_t output = (skalaxc_xc_integrator_t)&sentinel;
-    status = skalaxc_xc_integrator_create((enum SkalaXC_ExecutionSpace)99, func,
+    status = skalaxc_xc_integrator_create((int32_t)99, func,
                                           lb, &output);
     failures +=
         check_invalid_enum("integrator execution space", status, output == NULL,
                            "invalid execution space", total);
   }
   skalaxc_integrator_settings_default(&integrator_settings);
-  integrator_settings.domain_batch_mode = (enum SkalaXC_DomainBatchMode)99;
+  integrator_settings.domain_batch_mode = (int32_t)99;
   {
     skalaxc_xc_integrator_t output = (skalaxc_xc_integrator_t)&sentinel;
     status = skalaxc_xc_integrator_create_with_settings(
@@ -403,8 +405,10 @@ static int evaluate_native_system(skalaxc_molecule_t mol,
   for (index = 0; index < 4; ++index)
     if (!isfinite(VXCs[index]) || !isfinite(VXCz[index])) goto cleanup;
 
+  skalaxc_diagnostics_snapshot_init(&diagnostics);
   status = skalaxc_xc_integrator_get_diagnostics(xc, &diagnostics);
   if (status != SKALAXC_SUCCESS ||
+      diagnostics.struct_size != (int32_t)sizeof(diagnostics) ||
       diagnostics.backend != SkalaXC_ExecutionSpace_Host ||
       diagnostics.communicator_size < 1 || diagnostics.device_id != -1 ||
       diagnostics.openmp_threads < 1 || diagnostics.exc_vxc_calls != 1 ||
@@ -638,6 +642,57 @@ static int run_integrator_input_contracts(const char* path, int* total) {
   }
 
   {
+    /* The snapshot struct is versioned by its size: an unset size is rejected,
+     * a smaller caller struct receives only the members that fit, and a larger
+     * one (a newer header) is filled up to the library's own size. */
+    skalaxc_diagnostics_snapshot_t snapshot;
+    struct {
+      skalaxc_diagnostics_snapshot_t snapshot;
+      unsigned char extra[16];
+    } larger;
+    const int32_t prefix = (int32_t)offsetof(skalaxc_diagnostics_snapshot_t,
+                                             device_memory_fraction);
+    int passed;
+
+    memset(&snapshot, 0, sizeof(snapshot));
+    passed = skalaxc_xc_integrator_get_diagnostics(xc, &snapshot) ==
+             SKALAXC_INVALID_ARGUMENT;
+    printf("[%s] C diagnostics reject an unset struct_size\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+
+    skalaxc_diagnostics_snapshot_init(&snapshot);
+    snapshot.communicator_size = -77;
+    /* The integrator reports a nonzero task count, so an unbounded copy would
+     * replace this sentinel beyond the caller's declared size. */
+    snapshot.tasks = 987654;
+    snapshot.struct_size = prefix;
+    passed = skalaxc_xc_integrator_get_diagnostics(xc, &snapshot) ==
+                 SKALAXC_SUCCESS &&
+             snapshot.struct_size == prefix &&
+             snapshot.communicator_size >= 1 && snapshot.tasks == 987654;
+    printf("[%s] C diagnostics fill only the members of a smaller struct\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+
+    memset(&larger, 0xAB, sizeof(larger));
+    skalaxc_diagnostics_snapshot_init(&larger.snapshot);
+    larger.snapshot.struct_size = (int32_t)sizeof(larger);
+    passed = skalaxc_xc_integrator_get_diagnostics(xc, &larger.snapshot) ==
+                 SKALAXC_SUCCESS &&
+             larger.snapshot.struct_size ==
+                 (int32_t)sizeof(skalaxc_diagnostics_snapshot_t);
+    for (index = 0; passed && index < sizeof(larger.extra); ++index)
+      passed = larger.extra[index] == 0xAB;
+    printf("[%s] C diagnostics leave members of a larger struct untouched\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+  }
+
+  {
     double exc = 0.0;
     const skalaxc_status_t status =
         skalaxc_xc_integrator_eval_exc_vxc_uks(xc, Ps, Pz, VXCs, VXCz, &exc);
@@ -740,6 +795,65 @@ static int run_malformed_input_contracts(int* total) {
         skalaxc_molecule_from_arrays(-1, atomic_numbers, center, &output);
     failures += check_malformed("negative atom count", status, output == NULL,
                                 "null argument", total);
+  }
+
+  {
+    const int64_t bad_numbers[3] = {0, -1, 119};
+    int index_bad;
+    for (index_bad = 0; index_bad < 3; ++index_bad) {
+      char name[64];
+      snprintf(name, sizeof(name), "add_atom with atomic number %lld",
+               (long long)bad_numbers[index_bad]);
+      failures += check_malformed(
+          name,
+          skalaxc_molecule_add_atom(mol, bad_numbers[index_bad], 0.0, 0.0, 0.0),
+          1, "atomic number", total);
+    }
+  }
+  {
+    const int64_t bad_atomic_numbers[1] = {119};
+    skalaxc_molecule_t output = (skalaxc_molecule_t)&sentinel;
+    const skalaxc_status_t status =
+        skalaxc_molecule_from_arrays(1, bad_atomic_numbers, center, &output);
+    failures += check_malformed("molecule arrays with atomic number 119",
+                                status, output == NULL, "atomic number", total);
+  }
+  failures += check_malformed(
+      "add_shell with negative angular momentum",
+      skalaxc_basisset_add_shell(basis, -1, 0, center, 3, exponents,
+                                 coefficients, 1),
+      1, "angular momentum", total);
+  failures += check_malformed(
+      "add_shell with angular momentum 7",
+      skalaxc_basisset_add_shell(basis, 7, 0, center, 3, exponents,
+                                 coefficients, 1),
+      1, "angular momentum", total);
+  failures += check_malformed(
+      "add_shell with pure flag 2",
+      skalaxc_basisset_add_shell(basis, 0, 2, center, 3, exponents,
+                                 coefficients, 1),
+      1, "pure", total);
+  {
+    const int32_t bad_l[1] = {INT32_MAX};
+    const int32_t one_primitive[1] = {1};
+    skalaxc_basisset_t output = (skalaxc_basisset_t)&sentinel;
+    const skalaxc_status_t status = skalaxc_basisset_from_arrays(
+        1, bad_l, shell_pure, center, one_primitive, exponents, coefficients,
+        &output);
+    failures += check_malformed("basis arrays with huge angular momentum",
+                                status, output == NULL, "angular momentum",
+                                total);
+  }
+  {
+    /* The accepted maximum must still be accepted. */
+    const skalaxc_status_t status = skalaxc_basisset_add_shell(
+        basis, 6, 1, center, 3, exponents, coefficients, 1);
+    const int passed =
+        status == SKALAXC_SUCCESS && skalaxc_basisset_nbf(basis) == 13;
+    printf("[%s] C malformed input: angular momentum 6 is accepted\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
   }
 
   skalaxc_grid_settings_default(&grid);

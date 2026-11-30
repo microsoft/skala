@@ -27,7 +27,8 @@ typedef struct skalaxc_load_balancer* skalaxc_load_balancer_t;
 /**
  * @brief Create a load balancer for the given system (mirrors
  * SkalaXC::LoadBalancerFactory::get_instance).
- * @param ex Execution space; device requires a CUDA-enabled build and runtime.
+ * @param ex SkalaXC_ExecutionSpace; device requires a CUDA-enabled build and
+ *          runtime.
  * @param rt Runtime environment handle.
  * @param mol Molecule handle.
  * @param mg Molecular-grid handle.
@@ -37,7 +38,7 @@ typedef struct skalaxc_load_balancer* skalaxc_load_balancer_t;
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_load_balancer_create(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_runtime_environment_t rt,
+    int32_t ex, skalaxc_runtime_environment_t rt,
     skalaxc_molecule_t mol, skalaxc_molgrid_t mg, skalaxc_basisset_t basis,
     skalaxc_load_balancer_t* out) SKALAXC_EXPORT;
 

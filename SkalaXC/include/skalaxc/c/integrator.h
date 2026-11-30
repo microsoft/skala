@@ -31,8 +31,8 @@ typedef struct skalaxc_xc_integrator* skalaxc_xc_integrator_t;
 /** @brief XC-integrator construction settings. */
 typedef struct skalaxc_integrator_settings {
   skalaxc_timing_settings_t timing; /**< Rank-local timing behavior. */
-  enum SkalaXC_DomainBatchMode domain_batch_mode; /**< Complete-domain model
-                                                     batching policy. */
+  int32_t domain_batch_mode; /**< SkalaXC_DomainBatchMode: complete-domain model
+                                batching policy. */
 } skalaxc_integrator_settings_t;
 
 /**
@@ -48,7 +48,8 @@ void skalaxc_integrator_settings_default(
  *
  * The load balancer must carry partitioned weights (see
  * skalaxc_molecular_weights_modify_weights) before this call.
- * @param ex Execution space; device requires a CUDA-enabled build and runtime.
+ * @param ex SkalaXC_ExecutionSpace; device requires a CUDA-enabled build and
+ *          runtime.
  * @param func Functional handle selecting the Skala model.
  * @param lb Load-balancer handle with partitioned weights.
  * @param out Output owning handle on success (free with
@@ -56,7 +57,7 @@ void skalaxc_integrator_settings_default(
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_xc_integrator_create(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_functional_t func,
+    int32_t ex, skalaxc_functional_t func,
     skalaxc_load_balancer_t lb, skalaxc_xc_integrator_t* out) SKALAXC_EXPORT;
 
 /**
@@ -72,7 +73,7 @@ skalaxc_status_t skalaxc_xc_integrator_create(
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_xc_integrator_create_with_timing(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_functional_t func,
+    int32_t ex, skalaxc_functional_t func,
     skalaxc_load_balancer_t lb, const skalaxc_timing_settings_t* settings,
     skalaxc_xc_integrator_t* out) SKALAXC_EXPORT;
 
@@ -86,7 +87,7 @@ skalaxc_status_t skalaxc_xc_integrator_create_with_timing(
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_xc_integrator_create_with_settings(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_functional_t func,
+    int32_t ex, skalaxc_functional_t func,
     skalaxc_load_balancer_t lb, const skalaxc_integrator_settings_t* settings,
     skalaxc_xc_integrator_t* out) SKALAXC_EXPORT;
 
@@ -148,7 +149,9 @@ skalaxc_status_t skalaxc_xc_integrator_eval_exc_grad_uks(
 /**
  * @brief Retrieve a rank-local diagnostics snapshot without MPI collectives.
  * @param xc XC-integrator handle.
- * @param out Output diagnostics snapshot.
+ * @param out Output diagnostics snapshot, initialized with
+ *            skalaxc_diagnostics_snapshot_init. A snapshot whose struct_size is
+ *            not set is rejected with SKALAXC_INVALID_ARGUMENT.
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_xc_integrator_get_diagnostics(

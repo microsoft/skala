@@ -6,6 +6,8 @@
  */
 #pragma once
 
+#include <stdint.h>
+
 #include <skalaxc/skalaxc_export.h>
 
 #ifdef __cplusplus
@@ -13,14 +15,20 @@ extern "C" {
 #endif
 
 /**
- * @brief Status codes returned by SkalaXC C API functions.
+ * @brief Status returned by SkalaXC C API functions.
+ *
+ * A fixed-width integer rather than an enumeration, so its size does not depend
+ * on compiler options such as -fshort-enums. Compare it with the values below.
  */
-typedef enum {
+typedef int32_t skalaxc_status_t;
+
+/** @brief Values of skalaxc_status_t. */
+enum {
   SKALAXC_SUCCESS = 0,  ///< Success
   SKALAXC_ERROR = 1,    ///< Generic failure (see skalaxc_last_error_message)
   SKALAXC_INVALID_ARGUMENT =
       2  ///< A null pointer, invalid dimension, or invalid enum was passed
-} skalaxc_status_t;
+};
 
 /**
  * @brief Thread-local message describing the most recent failure on the calling

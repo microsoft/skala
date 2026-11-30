@@ -25,10 +25,10 @@ extern "C" {
  * skalaxc_molgrid_create_default selects the built-in preset.
  */
 typedef struct {
-  enum SkalaXC_PruningScheme pruning;   ///< Pruning scheme
-  int64_t batch_size;                   ///< Grid-point batch size (> 0)
-  enum SkalaXC_RadialQuad radial_quad;  ///< Radial quadrature
-  enum SkalaXC_AtomicGridSizeDefault atomic_grid;  ///< Atomic grid size preset
+  int32_t pruning;      ///< Pruning scheme, a SkalaXC_PruningScheme value
+  int64_t batch_size;   ///< Grid-point batch size (> 0)
+  int32_t radial_quad;  ///< Radial quadrature, a SkalaXC_RadialQuad value
+  int32_t atomic_grid;  ///< Atomic grid size, a SkalaXC_AtomicGridSizeDefault
 } skalaxc_grid_settings_t;
 
 /**

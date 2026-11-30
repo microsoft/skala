@@ -22,10 +22,17 @@ Initialize handles to ``NULL`` and destroy each owned handle exactly once,
 in reverse construction order. The :doc:`c` demonstrates cleanup on every
 failure path.
 
-Atoms and shells are validated when a later stage consumes them (for example
-``skalaxc_molgrid_create_default`` or ``skalaxc_load_balancer_create``), not
-when they are added, and ``skalaxc_basisset_nbf`` is meaningful only for valid
-shells. Likewise ``skalaxc_functional_create`` does not load the model; a
+Atomic numbers, shell angular momentum and ``pure`` flags are checked when atoms
+and shells are added. Coordinates, exponents, coefficients and shell centers are
+checked when a later stage consumes them (for example
+``skalaxc_molgrid_create_default`` or ``skalaxc_load_balancer_create``), and the
+selected backend's own angular momentum limit applies when the pipeline is
+built. Diagnostics snapshots must be prepared with
+``skalaxc_diagnostics_snapshot_init``, which records the struct size so the
+library and the caller may be built against different header versions.
+Status values and every enumeration-valued argument are fixed-width
+``int32_t``, so they do not depend on compiler options such as
+``-fshort-enums``. Likewise ``skalaxc_functional_create`` does not load the model; a
 missing or misspelled model name, which is case-sensitive, is reported by
 ``skalaxc_xc_integrator_create``. Named models are looked up in
 ``SKALAXC_MODEL_PATH`` or, if unset, in the model directory recorded when the

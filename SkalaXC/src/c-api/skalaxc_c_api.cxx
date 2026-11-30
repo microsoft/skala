@@ -11,6 +11,7 @@
 #include <skalaxc/skalaxc.h>
 #include <skalaxc/skalaxc.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -20,6 +21,9 @@
 #include <stdexcept>
 #include <string>
 #include <utility>
+
+static_assert(sizeof(skalaxc_status_t) == 4,
+              "the C status type must be a fixed 32-bit integer");
 
 namespace {
 
@@ -65,20 +69,29 @@ Result translate_query_exceptions(Function&& function,
   return failure;
 }
 
-template <typename Enum>
-int enum_value(const Enum& value) noexcept {
-  // C callers may supply values outside the C++ enum's range. Read the C ABI
-  // representation without an enum-to-integer conversion so those values can
-  // be validated by the switch statements below without triggering undefined
-  // behavior or sanitizer checks first.
-  static_assert(sizeof(Enum) == sizeof(int));
-  int result;
-  std::memcpy(&result, &value, sizeof(result));
-  return result;
+constexpr int64_t kMaxAtomicNumber = 118;
+// The largest angular momentum any backend supports. The pipeline stage still
+// enforces the limit of the backend that is actually selected.
+constexpr int32_t kMaxAngularMomentum = 6;
+
+// Return a message for an atom or shell that can never be valid, or nullptr.
+// These are checked when the input is added so that queries such as
+// skalaxc_basisset_nbf never see them.
+const char* atom_error(int64_t atomic_number) noexcept {
+  return atomic_number < 1 || atomic_number > kMaxAtomicNumber
+             ? "atomic number must be in [1, 118]"
+             : nullptr;
 }
 
-SkalaXC::ExecutionSpace to_exec(const enum SkalaXC_ExecutionSpace& ex) {
-  switch (enum_value(ex)) {
+const char* shell_error(int32_t l, int32_t pure) noexcept {
+  if (l < 0 || l > kMaxAngularMomentum)
+    return "angular momentum must be in [0, 6]";
+  if (pure != 0 && pure != 1) return "pure must be 0 (Cartesian) or 1 (pure)";
+  return nullptr;
+}
+
+SkalaXC::ExecutionSpace to_exec(int32_t ex) {
+  switch (ex) {
     case SkalaXC_ExecutionSpace_Host:
       return SkalaXC::ExecutionSpace::Host;
     case SkalaXC_ExecutionSpace_Device:
@@ -88,8 +101,8 @@ SkalaXC::ExecutionSpace to_exec(const enum SkalaXC_ExecutionSpace& ex) {
   }
 }
 
-SkalaXC::PruningScheme to_pruning(const enum SkalaXC_PruningScheme& pruning) {
-  switch (enum_value(pruning)) {
+SkalaXC::PruningScheme to_pruning(int32_t pruning) {
+  switch (pruning) {
     case SkalaXC_PruningScheme_Unpruned:
       return SkalaXC::PruningScheme::Unpruned;
     case SkalaXC_PruningScheme_Robust:
@@ -101,8 +114,8 @@ SkalaXC::PruningScheme to_pruning(const enum SkalaXC_PruningScheme& pruning) {
   }
 }
 
-SkalaXC::RadialQuad to_radial_quad(const enum SkalaXC_RadialQuad& radial_quad) {
-  switch (enum_value(radial_quad)) {
+SkalaXC::RadialQuad to_radial_quad(int32_t radial_quad) {
+  switch (radial_quad) {
     case SkalaXC_RadialQuad_Becke:
       return SkalaXC::RadialQuad::Becke;
     case SkalaXC_RadialQuad_MuraKnowles:
@@ -116,9 +129,8 @@ SkalaXC::RadialQuad to_radial_quad(const enum SkalaXC_RadialQuad& radial_quad) {
   }
 }
 
-SkalaXC::AtomicGridSizeDefault to_atomic_grid(
-    const enum SkalaXC_AtomicGridSizeDefault& atomic_grid) {
-  switch (enum_value(atomic_grid)) {
+SkalaXC::AtomicGridSizeDefault to_atomic_grid(int32_t atomic_grid) {
+  switch (atomic_grid) {
     case SkalaXC_AtomicGridSizeDefault_FineGrid:
       return SkalaXC::AtomicGridSizeDefault::FineGrid;
     case SkalaXC_AtomicGridSizeDefault_UltraFineGrid:
@@ -144,9 +156,8 @@ SkalaXC::TimingSettings to_timing_settings(
   return result;
 }
 
-SkalaXC::DomainBatchMode to_domain_batch_mode(
-    const enum SkalaXC_DomainBatchMode& mode) {
-  switch (enum_value(mode)) {
+SkalaXC::DomainBatchMode to_domain_batch_mode(int32_t mode) {
+  switch (mode) {
     case SkalaXC_DomainBatchMode_Conservative:
       return SkalaXC::DomainBatchMode::Conservative;
     case SkalaXC_DomainBatchMode_Aggressive:
@@ -207,8 +218,8 @@ void copy_diagnostics(const SkalaXC::DiagnosticsSnapshot& source,
       static_cast<int64_t>(source.max_domains_per_model_batch);
 }
 
-SkalaXC::XCWeightAlg to_weight(const enum SkalaXC_XCWeightAlg& a) {
-  switch (enum_value(a)) {
+SkalaXC::XCWeightAlg to_weight(int32_t a) {
+  switch (a) {
     case SkalaXC_XCWeightAlg_NOTPARTITIONED:
       return SkalaXC::XCWeightAlg::NOTPARTITIONED;
     case SkalaXC_XCWeightAlg_Becke:
@@ -380,6 +391,10 @@ skalaxc_status_t skalaxc_molecule_add_atom(skalaxc_molecule_t mol,
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
   }
+  if (const char* message = atom_error(atomic_number)) {
+    set_error(message);
+    return SKALAXC_INVALID_ARGUMENT;
+  }
   return translate_exceptions([&] {
     mol->mol.emplace_back(SkalaXC::AtomicNumber(atomic_number), x, y, z);
     return SKALAXC_SUCCESS;
@@ -398,6 +413,10 @@ skalaxc_status_t skalaxc_molecule_from_arrays(int64_t natoms, const int64_t* Z,
     auto handle = std::make_unique<skalaxc_molecule>();
     handle->mol.reserve(static_cast<std::size_t>(natoms));
     for (int64_t i = 0; i < natoms; ++i) {
+      if (const char* message = atom_error(Z[i])) {
+        set_error(message);
+        return SKALAXC_INVALID_ARGUMENT;
+      }
       handle->mol.emplace_back(SkalaXC::AtomicNumber(Z[i]), atom_xyz[3 * i],
                                atom_xyz[3 * i + 1], atom_xyz[3 * i + 2]);
     }
@@ -463,6 +482,10 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     set_error("nprim must be in [1, 32]");
     return SKALAXC_INVALID_ARGUMENT;
   }
+  if (const char* message = shell_error(l, pure)) {
+    set_error(message);
+    return SKALAXC_INVALID_ARGUMENT;
+  }
   return translate_exceptions([&] {
     SkalaXC::Shell<double>::prim_array alpha{};
     SkalaXC::Shell<double>::prim_array coeff{};
@@ -497,6 +520,10 @@ skalaxc_status_t skalaxc_basisset_from_arrays(
       const int32_t nprim = shell_nprim[s];
       if (nprim < 1 || nprim > 32) {
         set_error("nprim must be in [1, 32]");
+        return SKALAXC_INVALID_ARGUMENT;
+      }
+      if (const char* message = shell_error(shell_l[s], shell_pure[s])) {
+        set_error(message);
         return SKALAXC_INVALID_ARGUMENT;
       }
       SkalaXC::Shell<double>::prim_array alpha{};
@@ -583,7 +610,7 @@ void skalaxc_molgrid_destroy(skalaxc_molgrid_t mg) { delete mg; }
 // Load balancer
 // ---------------------------------------------------------------------------
 
-skalaxc_status_t skalaxc_load_balancer_create(enum SkalaXC_ExecutionSpace ex,
+skalaxc_status_t skalaxc_load_balancer_create(int32_t ex,
                                               skalaxc_runtime_environment_t rt,
                                               skalaxc_molecule_t mol,
                                               skalaxc_molgrid_t mg,
@@ -610,7 +637,7 @@ void skalaxc_load_balancer_destroy(skalaxc_load_balancer_t lb) { delete lb; }
 // ---------------------------------------------------------------------------
 
 skalaxc_status_t skalaxc_molecular_weights_create(
-    enum SkalaXC_ExecutionSpace ex, enum SkalaXC_XCWeightAlg weight_alg,
+    int32_t ex, int32_t weight_alg,
     skalaxc_molecular_weights_t* out) {
   if (out) *out = nullptr;
   if (!out) {
@@ -676,7 +703,7 @@ void skalaxc_integrator_settings_default(
   settings->domain_batch_mode = SkalaXC_DomainBatchMode_Conservative;
 }
 
-skalaxc_status_t skalaxc_xc_integrator_create(enum SkalaXC_ExecutionSpace ex,
+skalaxc_status_t skalaxc_xc_integrator_create(int32_t ex,
                                               skalaxc_functional_t func,
                                               skalaxc_load_balancer_t lb,
                                               skalaxc_xc_integrator_t* out) {
@@ -684,7 +711,7 @@ skalaxc_status_t skalaxc_xc_integrator_create(enum SkalaXC_ExecutionSpace ex,
 }
 
 skalaxc_status_t skalaxc_xc_integrator_create_with_timing(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_functional_t func,
+    int32_t ex, skalaxc_functional_t func,
     skalaxc_load_balancer_t lb, const skalaxc_timing_settings_t* settings,
     skalaxc_xc_integrator_t* out) {
   skalaxc_integrator_settings_t integrator_settings;
@@ -695,7 +722,7 @@ skalaxc_status_t skalaxc_xc_integrator_create_with_timing(
 }
 
 skalaxc_status_t skalaxc_xc_integrator_create_with_settings(
-    enum SkalaXC_ExecutionSpace ex, skalaxc_functional_t func,
+    int32_t ex, skalaxc_functional_t func,
     skalaxc_load_balancer_t lb, const skalaxc_integrator_settings_t* settings,
     skalaxc_xc_integrator_t* out) {
   if (out) *out = nullptr;
@@ -771,14 +798,35 @@ skalaxc_status_t skalaxc_xc_integrator_eval_exc_grad_uks(
   });
 }
 
+void skalaxc_diagnostics_snapshot_init(
+    skalaxc_diagnostics_snapshot_t* snapshot) {
+  if (!snapshot) return;
+  std::memset(snapshot, 0, sizeof(*snapshot));
+  snapshot->struct_size = static_cast<int32_t>(sizeof(*snapshot));
+}
+
 skalaxc_status_t skalaxc_xc_integrator_get_diagnostics(
     skalaxc_xc_integrator_t xc, skalaxc_diagnostics_snapshot_t* out) {
   if (!xc || !xc->core || !out) {
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
   }
+  const int32_t caller_size = out->struct_size;
+  if (caller_size < static_cast<int32_t>(sizeof(out->struct_size))) {
+    set_error(
+        "diagnostics snapshot struct_size is not set; "
+        "call skalaxc_diagnostics_snapshot_init first");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
   return translate_exceptions([&] {
-    copy_diagnostics(xc->core->diagnostics(), *out);
+    // Fill a complete snapshot, then copy as much as the caller's struct holds.
+    skalaxc_diagnostics_snapshot_t full;
+    std::memset(&full, 0, sizeof(full));
+    copy_diagnostics(xc->core->diagnostics(), full);
+    const std::size_t filled =
+        std::min(static_cast<std::size_t>(caller_size), sizeof(full));
+    std::memcpy(out, &full, filled);
+    out->struct_size = static_cast<int32_t>(filled);
     return SKALAXC_SUCCESS;
   });
 }

@@ -24,14 +24,15 @@ typedef struct skalaxc_molecular_weights* skalaxc_molecular_weights_t;
 /**
  * @brief Create a molecular-weights partitioner (mirrors
  * SkalaXC::MolecularWeightsFactory::get_instance).
- * @param ex Execution space; device requires a CUDA-enabled build and runtime.
- * @param weight_alg Weight partitioning scheme.
+ * @param ex SkalaXC_ExecutionSpace; device requires a CUDA-enabled build and
+ *          runtime.
+ * @param weight_alg SkalaXC_XCWeightAlg partitioning scheme.
  * @param out Output owning handle on success (free with
  *            skalaxc_molecular_weights_destroy).
  * @return SKALAXC_SUCCESS on success, or an error status.
  */
 skalaxc_status_t skalaxc_molecular_weights_create(
-    enum SkalaXC_ExecutionSpace ex, enum SkalaXC_XCWeightAlg weight_alg,
+    int32_t ex, int32_t weight_alg,
     skalaxc_molecular_weights_t* out) SKALAXC_EXPORT;
 
 /**
