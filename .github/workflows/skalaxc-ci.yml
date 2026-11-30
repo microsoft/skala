@@ -105,6 +105,15 @@ jobs:
       - name: Test fixed-density PySCF parity
         if: matrix.mpi == 'OFF'
         run: python -m pytest -v tests/test_pyscf_skalaxc_parity.py
+      - name: Relocated install finds its models
+        # Runs last: it moves the install tree, and the consumer must locate
+        # the models next to the library without SKALAXC_MODEL_PATH.
+        run: |
+          mv SkalaXC/install SkalaXC/install-moved
+          cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-relocated -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install-moved"
+          cmake --build SkalaXC/build-relocated
+          env -u SKALAXC_MODEL_PATH SkalaXC/build-relocated/installed_consumer_c_only
 
   package:
     runs-on: ubuntu-latest

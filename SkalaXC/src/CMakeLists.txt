@@ -80,6 +80,7 @@ target_link_libraries(skalaxc_core
   PRIVATE
     ${TORCH_LIBRARIES}
     nlohmann_json::nlohmann_json
+    ${CMAKE_DL_LIBS}  # dladdr, used to find the models next to the library
 )
 if(SKALAXC_ENABLE_CUDA)
   find_package(CUDAToolkit REQUIRED)

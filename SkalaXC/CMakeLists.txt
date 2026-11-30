@@ -67,6 +67,10 @@ set(SKALAXC_MODEL_DOWNLOAD_DIR "${PROJECT_BINARY_DIR}/data/skala_models"
   CACHE PATH "Directory used when SKALAXC_DOWNLOAD_MODELS=ON")
 set(SKALAXC_MODEL_PATH_INSTALL "${CMAKE_INSTALL_FULL_DATADIR}/skalaxc/skala_models"
   CACHE PATH "Installed directory containing SkalaXC .fun models")
+# The same location relative to the installed library, so a relocated install
+# tree still finds its models. The absolute path above remains the fallback.
+file(RELATIVE_PATH SKALAXC_MODEL_PATH_INSTALL_RELATIVE
+  "${CMAKE_INSTALL_FULL_LIBDIR}" "${SKALAXC_MODEL_PATH_INSTALL}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)

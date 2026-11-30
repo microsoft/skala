@@ -9,6 +9,12 @@
 #include <nlohmann/json.hpp>
 #include <skalaxc/skalaxc_config.hpp>
 
+#if defined(SKALAXC_MODEL_PATH_INSTALL_RELATIVE) && \
+    (defined(__unix__) || defined(__APPLE__))
+#include <dlfcn.h>
+#define SKALAXC_HAS_LIBRARY_RELATIVE_MODELS 1
+#endif
+
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -48,12 +54,34 @@ std::string resolve_model_path(const std::string& model,
 
 namespace {
 
+// Locate the model directory relative to this shared library so that a moved
+// install tree keeps working, and fall back to the build-time absolute path.
+std::filesystem::path installed_model_directory() {
+#ifdef SKALAXC_HAS_LIBRARY_RELATIVE_MODELS
+  Dl_info info;
+  if (dladdr(reinterpret_cast<const void*>(&installed_model_directory),
+             &info) != 0 &&
+      info.dli_fname != nullptr) {
+    std::error_code error;
+    const auto library = std::filesystem::absolute(info.dli_fname, error);
+    if (!error) {
+      const auto candidate = (library.parent_path() /
+                              SKALAXC_MODEL_PATH_INSTALL_RELATIVE)
+                                 .lexically_normal();
+      if (std::filesystem::is_directory(candidate, error) && !error)
+        return candidate;
+    }
+  }
+#endif
+  return SKALAXC_MODEL_PATH_INSTALL;
+}
+
 std::string read_model_archive(const std::string& model) {
   const char* model_path_override = std::getenv("SKALAXC_MODEL_PATH");
   const std::filesystem::path model_directory =
       model_path_override != nullptr && model_path_override[0] != '\0'
           ? model_path_override
-          : SKALAXC_MODEL_PATH_INSTALL;
+          : installed_model_directory();
   const auto path = detail::resolve_model_path(model, model_directory);
   std::ifstream input(path, std::ios::binary);
   if (!input) SKALAXC_EXCEPTION("Unable to open model archive " + path);
