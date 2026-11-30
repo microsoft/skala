@@ -88,8 +88,12 @@ Restricted (RKS) evaluation is not implemented.
 Inputs are validated at the API boundary and rejected with `SkalaXC::Exception`:
 non-empty molecule and basis, finite coordinates, atomic numbers in `[1, 118]`,
 a positive batch size, shell exponents in `[1e-8, 1e12]`, bounded nonzero
-contraction coefficients, and angular momentum within the backend limit. Shell
-centers must lie within 1e-6 bohr of an atom and are snapped to it. Pipeline
+contraction coefficients, and angular momentum within the backend limit. `Atom`
+and `Shell` reject an atomic number outside `[1, 118]`, a primitive count
+outside `[1, 32]` and an angular momentum outside `[0, 6]` when they are
+constructed; the selected backend's own angular momentum limit applies when the
+pipeline is built. Shell centers must lie within 1e-6 bohr of an atom and are
+snapped to it. Pipeline
 objects throw `SkalaXC::Exception` if used after being moved from.
 `XCIntegrator` requires column-major matrix types with unit inner stride and
 rejects an outer stride other than `rows()`.
