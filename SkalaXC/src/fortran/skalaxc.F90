@@ -939,7 +939,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function rt_is_valid(this)
       class(skalaxc_runtime_environment_t), intent(in) :: this
-      rt_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      rt_is_valid = c_associated(this%handle)
+      if (rt_is_valid) rt_is_valid = token_is_live(this%token)
    end function rt_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1052,7 +1053,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function mol_is_valid(this)
       class(skalaxc_molecule_t), intent(in) :: this
-      mol_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      mol_is_valid = c_associated(this%handle)
+      if (mol_is_valid) mol_is_valid = token_is_live(this%token)
    end function mol_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1214,7 +1216,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function bas_is_valid(this)
       class(skalaxc_basisset_t), intent(in) :: this
-      bas_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      bas_is_valid = c_associated(this%handle)
+      if (bas_is_valid) bas_is_valid = token_is_live(this%token)
    end function bas_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1278,7 +1281,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function mg_is_valid(this)
       class(skalaxc_molgrid_t), intent(in) :: this
-      mg_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      mg_is_valid = c_associated(this%handle)
+      if (mg_is_valid) mg_is_valid = token_is_live(this%token)
    end function mg_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1339,7 +1343,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function lb_is_valid(this)
       class(skalaxc_load_balancer_t), intent(in) :: this
-      lb_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      lb_is_valid = c_associated(this%handle)
+      if (lb_is_valid) lb_is_valid = token_is_live(this%token)
    end function lb_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1404,7 +1409,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function mw_is_valid(this)
       class(skalaxc_molecular_weights_t), intent(in) :: this
-      mw_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      mw_is_valid = c_associated(this%handle)
+      if (mw_is_valid) mw_is_valid = token_is_live(this%token)
    end function mw_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1460,7 +1466,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function func_is_valid(this)
       class(skalaxc_functional_t), intent(in) :: this
-      func_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      func_is_valid = c_associated(this%handle)
+      if (func_is_valid) func_is_valid = token_is_live(this%token)
    end function func_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
@@ -1648,7 +1655,8 @@ contains
    !> @brief True if the handle is initialized.
    logical function xc_is_valid(this)
       class(skalaxc_xc_integrator_t), intent(in) :: this
-      xc_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
+      xc_is_valid = c_associated(this%handle)
+      if (xc_is_valid) xc_is_valid = token_is_live(this%token)
    end function xc_is_valid
 
    !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.

@@ -44,6 +44,18 @@ destroyed first, and every other copy then reports ``is_valid() == .false.``
 and fails its operations with an error status instead of touching freed memory.
 Treat such copies as invalid after the original is released.
 
+Handles that belong to different threads may be created, copied and released
+concurrently when the library is built with OpenMP (``SKALAXC_ENABLE_OPENMP``,
+the default): the ownership registry is then protected by OpenMP critical
+sections and the static Fortran library links OpenMP, without adding
+``-fopenmp`` to consumer code. Without OpenMP, create and release handles from
+one thread at a time. A single handle must still not be used by several threads
+at once.
+
+``is_valid()`` is not a pure function, so gfortran's ``-Wall`` warns when
+several calls appear in one ``.or.`` or ``.and.`` expression (the standard lets
+the compiler skip operands). Assign the results to logical variables first.
+
 Status-returning operations must be checked against ``SKALAXC_SUCCESS``.
 Report ``skalaxc_last_error()`` on failure; it also describes arguments that the
 binding rejects before calling the library, such as arrays of the wrong length.
@@ -54,6 +66,31 @@ atom-major xyz values. The evaluation methods accept flat contiguous arrays. Bec
 collective, an array of the wrong size makes the call return ``SKALAXC_ERROR``
 on every rank of the communicator (an invalid integrator handle is rejected on
 the calling rank only, as in the C API).
+
+Creating the runtime environment
+------------------------------------------------------------
+
+Handles are created by their ``create`` methods, except the runtime
+environment, which has a module function so that the communicator can be passed:
+
+.. code-block:: fortran
+
+   type(skalaxc_runtime_environment_t) :: rt
+   ! Serial builds:
+   status = skalaxc_runtime_environment_create(rt)
+   ! MPI builds take the caller's Fortran communicator instead:
+   status = skalaxc_runtime_environment_create(rt, MPI_COMM_WORLD)
+
+The optional ``device_settings`` argument
+(``skalaxc_device_runtime_settings_t``) selects the CUDA device in CUDA builds.
+Enumerated choices are fields of the module constants
+``skalaxc_executionspace``, ``skalaxc_xcweightalg``, ``skalaxc_radialquad``,
+``skalaxc_atomicgridsize``, ``skalaxc_pruningscheme`` and
+``skalaxc_domainbatchmode``, for example ``skalaxc_executionspace%host``.
+``skalaxc_grid_settings_default()``, ``skalaxc_timing_settings_default()`` and
+``skalaxc_integrator_settings_default()`` return the library defaults to
+modify. Status values are ``SKALAXC_SUCCESS``, ``SKALAXC_ERROR`` and
+``SKALAXC_INVALID_ARGUMENT``.
 
 Public handle operations
 ------------------------------------------------------------

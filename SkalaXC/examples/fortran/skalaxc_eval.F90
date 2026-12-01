@@ -134,11 +134,14 @@ contains
       call h5dget_space_f(dset_id, space_id, ierr)
       if (ierr /= 0) call fail('cannot query the shape of ' // name)
       call h5sget_simple_extent_npoints_f(space_id, npoints, ierr)
+      if (ierr /= 0) call fail('cannot query the size of ' // name)
       call h5sclose_f(space_id, ierr)
+      if (ierr /= 0) call fail('cannot close the dataspace of ' // name)
       if (npoints /= int(size(buffer), hssize_t)) call fail('dataset ' // name // ' does not hold nbf*nbf values')
       call h5dread_f(dset_id, H5T_NATIVE_DOUBLE, buffer, dims, ierr)
       if (ierr /= 0) call fail('cannot read ' // name)
       call h5dclose_f(dset_id, ierr)
+      if (ierr /= 0) call fail('cannot close ' // name)
    end subroutine read_density
 
    !> @brief Abort with the SkalaXC error message if status is not success.

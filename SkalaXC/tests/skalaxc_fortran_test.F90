@@ -52,9 +52,11 @@ program skalaxc_fortran_test
 
    block
       type(skalaxc_molecular_weights_t) :: weights
+      logical :: weights_valid
       integer(c_int) :: status
       status = weights%create(skalaxc_executionspace%host, 3_c_int)
-      if (status == SKALAXC_INVALID_ARGUMENT .and. .not. weights%is_valid()) then
+      weights_valid = weights%is_valid()
+      if (status == SKALAXC_INVALID_ARGUMENT .and. .not. weights_valid) then
          write (*, '(A)') '[PASS] removed weight algorithm rejected'
       else
          write (*, '(A)') '[FAIL] removed weight algorithm rejected'
@@ -124,6 +126,8 @@ program skalaxc_fortran_test
    total = total + 1
    failures = failures + run_ownership_case()
    total = total + 1
+   failures = failures + run_optional_arguments_case()
+   total = total + 1
 #ifdef SKALAXC_HAS_MPI
    failures = failures + run_mpi_collective_case()
    total = total + 1
@@ -175,6 +179,7 @@ contains
       type(skalaxc_molecular_weights_t) :: mw, moved_mw
       type(skalaxc_functional_t) :: func, moved_func
       type(skalaxc_xc_integrator_t) :: xc, moved_xc
+      logical :: source_valid(8), moved_valid(8)
       integer(c_int) :: status
       integer(c_int64_t) :: moved_mol_natoms, moved_xc_nbf, moved_basis_nbf
 
@@ -217,13 +222,15 @@ contains
       call moved_func%move_from(func)
       call moved_xc%move_from(xc)
 
-      if (rt%is_valid() .or. mol%is_valid() .or. basis%is_valid() .or. &
-          mg%is_valid() .or. lb%is_valid() .or. mw%is_valid() .or. &
-          func%is_valid() .or. xc%is_valid()) goto 100
-      if (.not. moved_rt%is_valid() .or. .not. moved_mol%is_valid() .or. &
-          .not. moved_basis%is_valid() .or. .not. moved_mg%is_valid() .or. &
-          .not. moved_lb%is_valid() .or. .not. moved_mw%is_valid() .or. &
-          .not. moved_func%is_valid() .or. .not. moved_xc%is_valid()) goto 100
+      ! is_valid() is not pure, so evaluate each call on its own rather than in
+      ! one logical expression whose operands the compiler may skip.
+      source_valid = [rt%is_valid(), mol%is_valid(), basis%is_valid(), mg%is_valid(), &
+                      lb%is_valid(), mw%is_valid(), func%is_valid(), xc%is_valid()]
+      if (any(source_valid)) goto 100
+      moved_valid = [moved_rt%is_valid(), moved_mol%is_valid(), moved_basis%is_valid(), &
+                     moved_mg%is_valid(), moved_lb%is_valid(), moved_mw%is_valid(), &
+                     moved_func%is_valid(), moved_xc%is_valid()]
+      if (.not. all(moved_valid)) goto 100
       moved_mol_natoms = moved_mol%natoms()
       moved_xc_nbf = moved_xc%nbf()
       moved_basis_nbf = moved_basis%nbf()
@@ -399,12 +406,25 @@ contains
 
    !> @brief Build an H2 pipeline with the given nuclear coordinates and evaluate it.
    subroutine h2_evaluate(xyz, via_arrays, Ps, Pz, want_gradient, exc, VXCs, VXCz, &
-                          gradient, status)
+                          gradient, status, grid, normalize, domain_batch_mode, &
+                          reported_batch_mode, probe_status, probe_message)
       real(c_double), intent(in)  :: xyz(6)
       logical, intent(in)         :: via_arrays, want_gradient
       real(c_double), intent(in)  :: Ps(4), Pz(4)
       real(c_double), intent(out) :: exc, VXCs(4), VXCz(4), gradient(6)
       integer(c_int), intent(out) :: status
+      type(skalaxc_grid_settings_t), intent(in), optional :: grid
+      !> When present, the basis is built shell by shell with this normalize flag.
+      integer(c_int32_t), intent(in), optional :: normalize
+      integer(c_int), intent(in), optional     :: domain_batch_mode
+      !> Batch mode that the integrator reports in its diagnostics.
+      integer(c_int32_t), intent(out), optional :: reported_batch_mode
+      !> When present, a gradient call with a too short array is attempted and its
+      !> status and error message are returned here.
+      integer(c_int), intent(out), optional :: probe_status
+      character(len=:), allocatable, intent(out), optional :: probe_message
+      real(c_double) :: short_gradient(5)
+      type(skalaxc_diagnostics_snapshot_t) :: diagnostics
       type(skalaxc_runtime_environment_t) :: rt
       type(skalaxc_molecule_t)            :: mol
       type(skalaxc_basisset_t)            :: basis
@@ -434,11 +454,23 @@ contains
          if (status == SKALAXC_SUCCESS) status = mol%add_atom(1_c_int64_t, xyz(4), xyz(5), xyz(6))
       end if
       if (status /= SKALAXC_SUCCESS) return
-      status = basis%from_arrays([0_c_int32_t, 0_c_int32_t], [0_c_int32_t, 0_c_int32_t], &
-                                 xyz, [3_c_int32_t, 3_c_int32_t], &
-                                 [exponents, exponents], [coefficients, coefficients])
+      if (present(normalize)) then
+         status = basis%create()
+         if (status == SKALAXC_SUCCESS) status = basis%add_shell(0_c_int32_t, 0_c_int32_t, &
+                                                                 xyz(1:3), exponents, coefficients, normalize)
+         if (status == SKALAXC_SUCCESS) status = basis%add_shell(0_c_int32_t, 0_c_int32_t, &
+                                                                 xyz(4:6), exponents, coefficients, normalize)
+      else
+         status = basis%from_arrays([0_c_int32_t, 0_c_int32_t], [0_c_int32_t, 0_c_int32_t], &
+                                    xyz, [3_c_int32_t, 3_c_int32_t], &
+                                    [exponents, exponents], [coefficients, coefficients])
+      end if
       if (status /= SKALAXC_SUCCESS) return
-      status = mg%create_default(mol)
+      if (present(grid)) then
+         status = mg%create_default(mol, grid)
+      else
+         status = mg%create_default(mol)
+      end if
       if (status /= SKALAXC_SUCCESS) return
       status = lb%create(skalaxc_executionspace%host, rt, mol, mg, basis)
       if (status /= SKALAXC_SUCCESS) return
@@ -448,11 +480,25 @@ contains
       if (status /= SKALAXC_SUCCESS) return
       status = func%create('LDA')
       if (status /= SKALAXC_SUCCESS) return
-      status = xc%create(skalaxc_executionspace%host, func, lb)
+      if (present(domain_batch_mode)) then
+         status = xc%create(skalaxc_executionspace%host, func, lb, &
+                            domain_batch_mode=domain_batch_mode)
+      else
+         status = xc%create(skalaxc_executionspace%host, func, lb)
+      end if
       if (status /= SKALAXC_SUCCESS) return
       status = xc%eval_exc_vxc_uks(Ps, Pz, VXCs, VXCz, exc)
       if (status /= SKALAXC_SUCCESS) return
       if (want_gradient) status = xc%eval_exc_grad_uks(Ps, Pz, gradient)
+      if (status /= SKALAXC_SUCCESS) return
+      if (present(reported_batch_mode)) then
+         status = xc%diagnostics(diagnostics)
+         reported_batch_mode = diagnostics%domain_batch_mode
+      end if
+      if (present(probe_status)) then
+         probe_status = xc%eval_exc_grad_uks(Ps, Pz, short_gradient)
+         probe_message = skalaxc_last_error()
+      end if
    end subroutine h2_evaluate
 
    !> @brief Physical consistency of the binding on an off-axis H2 molecule.
@@ -467,7 +513,8 @@ contains
       real(c_double) :: exc, exc_other, exc_plus, exc_minus, exc_flipped
       real(c_double) :: VXCs(4), VXCz(4), VXCs_other(4), VXCz_other(4), VXCz_flipped(4)
       real(c_double) :: unused_s(4), unused_z(4), gradient(6), unused_gradient(6)
-      real(c_double) :: finite_difference, worst
+      real(c_double) :: finite_difference, worst, d_scalar(4), d_spin(4), potential_error
+      real(c_double) :: e_plus_s, e_minus_s, e_plus_z, e_minus_z, fd_scalar, fd_spin
       integer(c_int) :: status
       integer :: k
       character(len=64) :: why
@@ -508,6 +555,28 @@ contains
       end do
       if (worst > 1e-6_c_double .or. maxval(abs(gradient)) < 1e-3_c_double) goto 100
 
+      why = 'potentials differ from finite differences in the densities'
+      ! VXCs and VXCz are the derivatives of the energy with respect to Ps and Pz,
+      ! so a wrong sign or scale on either channel fails here.
+      d_scalar = [0.2_c_double, 0.05_c_double, 0.05_c_double, -0.1_c_double]
+      d_spin = [0.1_c_double, -0.03_c_double, -0.03_c_double, 0.05_c_double]
+      call h2_evaluate(xyz, .true., Ps + h*d_scalar, Pz, .false., e_plus_s, unused_s, unused_z, &
+                       unused_gradient, status)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps - h*d_scalar, Pz, .false., e_minus_s, unused_s, unused_z, &
+                       unused_gradient, status)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps, Pz + h*d_spin, .false., e_plus_z, unused_s, unused_z, &
+                       unused_gradient, status)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps, Pz - h*d_spin, .false., e_minus_z, unused_s, unused_z, &
+                       unused_gradient, status)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      fd_scalar = (e_plus_s - e_minus_s)/(2.0_c_double*h)
+      fd_spin = (e_plus_z - e_minus_z)/(2.0_c_double*h)
+      potential_error = max(abs(fd_scalar - sum(VXCs*d_scalar)), abs(fd_spin - sum(VXCz*d_spin)))
+      if (potential_error > 1e-6_c_double .or. abs(fd_spin) < 1e-6_c_double) goto 100
+
       why = 'spin potential missing or not odd in the spin density'
       call h2_evaluate(xyz, .true., Ps, -Pz, .false., exc_flipped, unused_s, VXCz_flipped, &
                        unused_gradient, status)
@@ -519,12 +588,100 @@ contains
 
 100   continue
       if (rc == 0) then
-         write (*, '(A,ES9.2)') '[PASS] Fortran H2 consistency (gradient vs finite difference, max error ', worst
+         write (*, '(A,ES9.2,A,ES9.2,A)') &
+            '[PASS] Fortran H2 consistency (max finite-difference error: gradient ', worst, &
+            ', potentials ', potential_error, ')'
       else
          write (*, '(A,A,A,A)') '[FAIL] Fortran H2 consistency: ', trim(why), ' : ', &
             trim(skalaxc_last_error())
       end if
    end function run_h2_consistency_case
+
+   !> @brief Optional arguments reach the library, and failed calls keep valid handles.
+   !> @details Each optional argument must change the result it controls: a coarser
+   !> grid changes the energy, normalize=0 changes the basis, the batch mode is
+   !> reported by the integrator. A failed re-creation must leave an existing valid
+   !> handle untouched, and a rejected gradient call must report why.
+   integer function run_optional_arguments_case() result(rc)
+      real(c_double) :: xyz(6), Ps(4), Pz(4), exc_default, exc_coarse, exc_normalized, exc_raw
+      real(c_double) :: VXCs(4), VXCz(4), gradient(6)
+      type(skalaxc_grid_settings_t) :: coarse
+      type(skalaxc_molecule_t) :: mol
+      integer(c_int) :: probe_status
+      integer(c_int32_t) :: conservative_mode, aggressive_mode
+      logical :: valid
+      integer(c_int64_t) :: atoms
+      integer(c_int) :: status
+      character(len=:), allocatable :: message
+      character(len=64) :: why
+
+      rc = 1
+      why = 'setup'
+      xyz = [-0.7_c_double, 0.2_c_double, 0.1_c_double, &
+             0.7_c_double, -0.3_c_double, 0.4_c_double]
+      Ps = [0.9_c_double, 0.3_c_double, 0.3_c_double, 0.7_c_double]
+      Pz = 0.0_c_double
+
+      why = 'grid settings are not forwarded'
+      coarse = skalaxc_grid_settings_default()
+      coarse%atomic_grid = skalaxc_atomicgridsize%finegrid
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_default, VXCs, VXCz, gradient, status)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_coarse, VXCs, VXCz, gradient, status, &
+                       grid=coarse)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      if (abs(exc_default - exc_coarse) < 1e-9_c_double) goto 100
+
+      why = 'normalize flag is not forwarded'
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_normalized, VXCs, VXCz, gradient, status, &
+                       normalize=1_c_int32_t)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_raw, VXCs, VXCz, gradient, status, &
+                       normalize=0_c_int32_t)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      if (abs(exc_normalized - exc_default) > 1e-10_c_double .or. &
+          abs(exc_normalized - exc_raw) < 1e-9_c_double) goto 100
+
+      why = 'domain batch mode is not forwarded'
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_default, VXCs, VXCz, gradient, status, &
+                       domain_batch_mode=skalaxc_domainbatchmode%conservative, &
+                       reported_batch_mode=conservative_mode)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_default, VXCs, VXCz, gradient, status, &
+                       domain_batch_mode=skalaxc_domainbatchmode%aggressive, &
+                       reported_batch_mode=aggressive_mode)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      if (conservative_mode /= int(skalaxc_domainbatchmode%conservative, c_int32_t) .or. &
+          aggressive_mode /= int(skalaxc_domainbatchmode%aggressive, c_int32_t)) goto 100
+
+      why = 'a failed re-creation must keep the existing handle'
+      status = mol%from_arrays([1_c_int64_t, 1_c_int64_t], xyz)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      status = mol%from_arrays([1_c_int64_t, 1_c_int64_t], xyz(1:5))
+      if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
+      atoms = mol%natoms()
+      valid = mol%is_valid()
+      if (.not. valid .or. atoms /= 2_c_int64_t) goto 100
+      status = mol%from_arrays([1_c_int64_t], xyz(1:3))
+      if (status /= SKALAXC_SUCCESS) goto 100
+      atoms = mol%natoms()
+      if (atoms /= 1_c_int64_t) goto 100
+
+      why = 'rejected gradient must report the expected size'
+      call h2_evaluate(xyz, .true., Ps, Pz, .false., exc_default, VXCs, VXCz, gradient, status, &
+                       probe_status=probe_status, probe_message=message)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      if (probe_status /= SKALAXC_ERROR .or. index(message, '3*natoms') == 0) goto 100
+      rc = 0
+
+100   continue
+      if (rc == 0) then
+         write (*, '(A)') '[PASS] Fortran optional arguments and failed re-creation'
+      else
+         write (*, '(A,A,A,A)') '[FAIL] Fortran optional arguments: ', trim(why), ' : ', &
+            trim(skalaxc_last_error())
+      end if
+   end function run_optional_arguments_case
 
    !> @brief Ownership of native handles: explicit release, self-move and intrinsic copies.
    integer function run_ownership_case() result(rc)
@@ -533,6 +690,7 @@ contains
       type(skalaxc_molecule_t), allocatable :: copy, copies(:)
       integer(c_int) :: status
       integer(c_int64_t) :: atoms, atoms_copy, atoms_copies
+      logical :: copy_valid(3), valid
       character(len=64) :: why
 
       rc = 1
@@ -546,7 +704,8 @@ contains
       alias => mol
       call mol%move_from(alias)
       atoms = mol%natoms()
-      if (.not. mol%is_valid() .or. atoms /= 1_c_int64_t) goto 100
+      valid = mol%is_valid()
+      if (.not. valid .or. atoms /= 1_c_int64_t) goto 100
 
       why = 'explicit destroy must be idempotent'
       status = fresh%create()
@@ -554,7 +713,8 @@ contains
       call fresh%destroy()
       call fresh%destroy()
       atoms = fresh%natoms()
-      if (fresh%is_valid() .or. atoms /= -1_c_int64_t) goto 100
+      valid = fresh%is_valid()
+      if (valid .or. atoms /= -1_c_int64_t) goto 100
 
       why = 'copy made by allocate(source=) must not free twice'
       allocate (copy, source=mol)
@@ -562,7 +722,8 @@ contains
       call mol%destroy()
       ! The native object is gone, so every copy must report that instead of
       ! reading freed memory.
-      if (copy%is_valid() .or. copies(1)%is_valid() .or. copies(2)%is_valid()) goto 100
+      copy_valid = [copy%is_valid(), copies(1)%is_valid(), copies(2)%is_valid()]
+      if (any(copy_valid)) goto 100
       atoms_copy = copy%natoms()
       atoms_copies = copies(2)%natoms()
       if (atoms_copy /= -1_c_int64_t .or. atoms_copies /= -1_c_int64_t) goto 100
@@ -575,7 +736,8 @@ contains
       allocate (copy, source=mol)
       deallocate (copy)
       atoms = mol%natoms()
-      if (mol%is_valid() .or. atoms /= -1_c_int64_t) goto 100
+      valid = mol%is_valid()
+      if (valid .or. atoms /= -1_c_int64_t) goto 100
       rc = 0
 
 100   continue
@@ -634,7 +796,13 @@ contains
       if (status == SKALAXC_SUCCESS) status = mw%modify_weights(lb)
       if (status == SKALAXC_SUCCESS) status = func%create('LDA')
       if (status == SKALAXC_SUCCESS) status = xc%create(skalaxc_executionspace%host, func, lb)
-      if (status == SKALAXC_SUCCESS) then
+      ! Every rank must agree that setup worked before any collective call, or a
+      ! rank that failed would leave the others waiting.
+      local_ok = merge(1, 0, status == SKALAXC_SUCCESS)
+      call MPI_Allreduce(local_ok, all_ok, 1, MPI_INTEGER, MPI_MIN, MPI_COMM_WORLD, mpi_error)
+      exc = 0.0_c_double
+      local_ok = 0
+      if (all_ok == 1) then
          if (rank == 1) then
             vxc_status = xc%eval_exc_vxc_uks(short_matrix, Pz, VXCs, VXCz, exc)
             grad_status = xc%eval_exc_grad_uks(Ps, Pz, gradient(1:5))

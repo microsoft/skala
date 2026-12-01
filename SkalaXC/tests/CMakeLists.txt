@@ -438,6 +438,17 @@ if(SKALAXC_BUILD_FORTRAN)
     PRIVATE "HANDLE_SHAPE=(2)")
   target_compile_definitions(skalaxc_fortran_assignment_rank2_test
     PRIVATE "HANDLE_SHAPE=(2,2)")
+  # Handles may be created and destroyed concurrently from several threads, so
+  # the ownership registry must be synchronized. The test needs OpenMP itself.
+  if(SKALAXC_ENABLE_OPENMP)
+    find_package(OpenMP REQUIRED COMPONENTS Fortran)
+    add_executable(skalaxc_fortran_threads_test skalaxc_fortran_threads_test.F90)
+    target_link_libraries(skalaxc_fortran_threads_test PRIVATE
+      skalaxc_fortran OpenMP::OpenMP_Fortran)
+    add_test(NAME skalaxc_fortran_threads COMMAND skalaxc_fortran_threads_test)
+    set_tests_properties(skalaxc_fortran_threads PROPERTIES TIMEOUT 120
+      ENVIRONMENT "OMP_NUM_THREADS=8")
+  endif()
   add_executable(skalaxc_fortran_assignment_test
     skalaxc_fortran_assignment_test.F90)
   target_link_libraries(skalaxc_fortran_assignment_test PRIVATE

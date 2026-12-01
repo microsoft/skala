@@ -25,6 +25,15 @@ endif()
 # Public C API only. `skalaxc` propagates just its public include dir (no GauXC).
 target_link_libraries(skalaxc_fortran PUBLIC skalaxc)
 
+# The handle-ownership registry in the module is protected by OpenMP critical
+# sections, which are only active when the module is compiled with OpenMP. That is
+# what makes it safe to create and destroy separate handles from several threads.
+# Link-only: consumers must not inherit -fopenmp for their own sources.
+if(SKALAXC_ENABLE_OPENMP)
+  find_package(OpenMP REQUIRED COMPONENTS Fortran)
+  target_link_libraries(skalaxc_fortran PRIVATE OpenMP::OpenMP_Fortran)
+endif()
+
 set_target_properties(skalaxc_fortran PROPERTIES
   Fortran_MODULE_DIRECTORY ${SKALAXC_Fortran_MODULE_DIR}
   POSITION_INDEPENDENT_CODE ON
