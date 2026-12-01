@@ -25,7 +25,6 @@ function(_skalaxc_enable_warnings target_name)
     "$<$<COMPILE_LANG_AND_ID:CUDA,Clang>:-Wextra>"
   )
 
-
   target_compile_options(${target_name} PRIVATE
     "$<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-Wall>"
     "$<$<COMPILE_LANG_AND_ID:Fortran,GNU>:-Wextra>"
@@ -208,16 +207,14 @@ endif()
 include(skalaxc-skala)   # LibTorch + nlohmann_json
 add_subdirectory(src)
 if(SKALAXC_BUILD_FORTRAN)
-add_subdirectory(src/fortran)
+  add_subdirectory(src/fortran)
 endif()
 # ML VXC/gradient CUDA kernels (option-gated; see src/device/CMakeLists.txt).
 # OFF by default -- never compiled on a host-only toolchain.
 # Minimal C/C++/Fortran consumer examples (option-gated; see examples/).
 if(SKALAXC_BUILD_EXAMPLES)
-add_subdirectory(examples)
+  add_subdirectory(examples)
 endif()
-
-
 
 # ----------------------------------------------------------------------------
 # Tests (white-box reference-integration harness; may use GauXC internals in-build).

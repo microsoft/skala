@@ -15,6 +15,7 @@
 
 program skalaxc_eval_fortran
    use, intrinsic :: iso_c_binding
+   use, intrinsic :: iso_fortran_env, only: error_unit
    use skalaxc
 #ifdef SKALAXC_HAS_MPI
    use mpi
@@ -156,7 +157,7 @@ contains
 #ifdef SKALAXC_HAS_MPI
       integer :: ierr
 #endif
-      write (*, '(A)') message
+      write (error_unit, '(A)') message
 #ifdef SKALAXC_HAS_MPI
       call MPI_Abort(MPI_COMM_WORLD, 1, ierr)
 #endif

@@ -2,7 +2,8 @@
 #
 # A thin iso_c_binding wrapper over the SkalaXC C API. It links ONLY the public
 # `skalaxc` shared library -- never GauXC or LibTorch -- so a Fortran consumer's
-# ABI surface is limited to the SkalaXC symbols exported by libskalaxc.
+# ABI surface is limited to the SkalaXC symbols exported by libskalaxc. The one
+# other dependency is the OpenMP runtime (link-only), see below.
 
 set(SKALAXC_Fortran_MODULE_DIR ${CMAKE_CURRENT_BINARY_DIR}/mod)
 

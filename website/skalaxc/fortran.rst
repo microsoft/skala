@@ -17,9 +17,9 @@ basis size, exchange-correlation energy and scalar-potential norm.
    :language: fortran
 
 Replace the fixture-reading section with the scalar and z-spin density
-arrays supplied by your SCF program. The example assumes a trusted bundled
-fixture; validate dataset dimensions and HDF5 return codes when accepting
-external data. Keep all API status checks and the scoped lifetime.
+arrays supplied by your SCF program. The example checks the dataset size and every HDF5 return code; keep
+those checks when reading external data, together with all API status checks
+and the scoped lifetime.
 
 For MPI, use ``gauxc-mpi-fortran``, configure ``SKALAXC_ENABLE_MPI=ON``, and
 launch the example with your MPI launcher. All ranks in the runtime

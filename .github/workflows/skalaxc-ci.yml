@@ -53,6 +53,8 @@ jobs:
       - name: Build and test
         run: |
           cmake --build SkalaXC/build --parallel 2
+          # The Fortran tests are skipped (not failed) without HDF5 Fortran; require them.
+          ctest --test-dir SkalaXC/build -N -R '^skalaxc_fortran$' | grep -q 'Total Tests: 1'
           ctest --test-dir SkalaXC/build --output-on-failure --no-tests=error
           cmake --install SkalaXC/build
           SkalaXC/build/examples/skalaxc_eval_cpp SkalaXC/tests/ref_data/skala_he_def2qzvp_pbe_uks.hdf5 PBE
