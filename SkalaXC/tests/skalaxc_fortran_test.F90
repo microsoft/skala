@@ -308,6 +308,10 @@ contains
                                     atom_xyz, shell_nprim, primitive_exponents, &
                                     primitive_coefficients)
          if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
+         status = basis%from_arrays(shell_l, shell_pure, atom_xyz, -shell_nprim, &
+                                    primitive_exponents, primitive_coefficients)
+         message = skalaxc_last_error()
+         if (status /= SKALAXC_INVALID_ARGUMENT .or. index(message, 'non-negative') == 0) goto 100
          status = mol%from_arrays(atomic_numbers, atom_xyz)
          if (status == SKALAXC_SUCCESS) then
             status = basis%from_arrays(shell_l, shell_pure, atom_xyz, &
@@ -367,6 +371,11 @@ contains
       Pz = 0.0_c_double
       status = xc%eval_exc_vxc_uks(Ps, Pz, VXCs, VXCz, exc)
       if (status /= SKALAXC_SUCCESS) goto 100
+      ! Check the results now: output arguments are undefined after a failing call.
+      if (.not. ieee_is_finite(exc) .or. .not. all(ieee_is_finite(VXCs)) .or. &
+          .not. all(ieee_is_finite(VXCz))) goto 100
+      if (abs(VXCs(2) - VXCs(3)) >= 1e-10_c_double .or. &
+          abs(VXCz(2) - VXCz(3)) >= 1e-10_c_double) goto 100
       status = xc%eval_exc_vxc_uks(short_matrix, Pz, VXCs, VXCz, exc)
       message = skalaxc_last_error()
       if (status /= SKALAXC_ERROR .or. index(message, 'nbf*nbf') == 0) goto 100
@@ -386,10 +395,6 @@ contains
           basis_functions /= 2_c_int64_t .or. &
           integrator_atoms /= 2_c_int64_t .or. &
           integrator_basis_functions /= 2_c_int64_t) goto 100
-      if (.not. ieee_is_finite(exc) .or. .not. all(ieee_is_finite(VXCs)) .or. &
-          .not. all(ieee_is_finite(VXCz))) goto 100
-      if (abs(VXCs(2) - VXCs(3)) >= 1e-10_c_double .or. &
-          abs(VXCz(2) - VXCz(3)) >= 1e-10_c_double) goto 100
       rc = 0
 
 100   continue

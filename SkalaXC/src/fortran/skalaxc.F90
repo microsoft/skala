@@ -704,6 +704,12 @@ module skalaxc
          integer(c_int)              :: status
       end function c_integrator_eval_grad
 
+      subroutine c_diagnostics_snapshot_init(snapshot) &
+         bind(C, name="skalaxc_diagnostics_snapshot_init")
+         import :: skalaxc_diagnostics_snapshot_t
+         type(skalaxc_diagnostics_snapshot_t), intent(inout) :: snapshot
+      end subroutine c_diagnostics_snapshot_init
+
       function c_integrator_diagnostics(xc, snapshot) &
          bind(C, name="skalaxc_xc_integrator_get_diagnostics") result(status)
          import :: c_ptr, c_int, skalaxc_diagnostics_snapshot_t
@@ -1122,7 +1128,7 @@ contains
       integer(c_int)                           :: status
       type(c_ptr)                              :: new_handle
       integer(c_int64_t)                       :: primitive_count
-      integer                                  :: shell
+      integer(c_int64_t)                       :: shell
       if (.not. is_contiguous(shell_l) .or. &
           .not. is_contiguous(shell_pure) .or. &
           .not. is_contiguous(shell_xyz) .or. &
@@ -1140,9 +1146,13 @@ contains
          return
       end if
       primitive_count = 0_c_int64_t
-      do shell = 1, size(shell_nprim)
-         if (shell_nprim(shell) < 0_c_int32_t .or. &
-             primitive_count > huge(primitive_count) - int(shell_nprim(shell), c_int64_t)) then
+      do shell = 1_c_int64_t, size(shell_nprim, kind=c_int64_t)
+         ! Separate tests: .or. need not short-circuit, and the subtraction overflows for negatives.
+         if (shell_nprim(shell) < 0_c_int32_t) then
+            status = argument_error("shell_nprim must be non-negative and its sum must not overflow")
+            return
+         end if
+         if (primitive_count > huge(primitive_count) - int(shell_nprim(shell), c_int64_t)) then
             status = argument_error("shell_nprim must be non-negative and its sum must not overflow")
             return
          end if
@@ -1306,7 +1316,9 @@ contains
       integer(c_int)                                     :: status
       type(c_ptr)                                        :: new_handle
       new_handle = c_null_ptr
-      status = c_load_balancer_create(ex, live_handle(rt%handle, rt%token), live_handle(mol%handle, mol%token), live_handle(mg%handle, mg%token), &
+      status = c_load_balancer_create(ex, live_handle(rt%handle, rt%token), &
+                                      live_handle(mol%handle, mol%token), &
+                                      live_handle(mg%handle, mg%token), &
                                       live_handle(basis%handle, basis%token), new_handle)
       if (status == SKALAXC_SUCCESS) then
          call lb_destroy(this)
@@ -1615,6 +1627,7 @@ contains
       class(skalaxc_xc_integrator_t), intent(in) :: this
       type(skalaxc_diagnostics_snapshot_t), intent(out) :: snapshot
       integer(c_int) :: status
+      call c_diagnostics_snapshot_init(snapshot)
       snapshot%struct_size = int(c_sizeof(snapshot), c_int32_t)
       status = c_integrator_diagnostics(live_handle(this%handle, this%token), snapshot)
    end function xc_diagnostics

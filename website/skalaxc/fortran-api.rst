@@ -30,6 +30,8 @@ Transfer ownership explicitly:
    call destination%move_from(source)
 
 This destroys any previous destination resource and empties the source.
+Moving an object onto itself, or onto a copy that shares its ownership, leaves
+both unchanged.
 For arrays, move individual elements. Scoped handles finalize automatically;
 ``call handle%destroy()`` releases one earlier and may be repeated. Use a
 ``block`` or procedure scope, as demonstrated in :doc:`fortran`, so resources
@@ -57,6 +59,9 @@ several calls appear in one ``.or.`` or ``.and.`` expression (the standard lets
 the compiler skip operands). Assign the results to logical variables first.
 
 Status-returning operations must be checked against ``SKALAXC_SUCCESS``.
+Output arguments of the evaluation functions (``VXCs``, ``VXCz``, ``exc`` and
+``gradient``) are undefined when they return an error status.
+
 Report ``skalaxc_last_error()`` on failure; it also describes arguments that the
 binding rejects before calling the library, such as arrays of the wrong length.
 Array storage is
