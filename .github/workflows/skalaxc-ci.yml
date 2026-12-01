@@ -79,6 +79,18 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
           cmake --build SkalaXC/build-installed-c-only
           ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
+      - name: Installed Fortran-only consumer
+        run: |
+          cmake -S SkalaXC/tests/installed_fortran_only -B SkalaXC/build-installed-fortran-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-fortran-only
+          ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
+      - name: Installed Fortran consumer on two ranks
+        if: matrix.mpi == 'ON'
+        timeout-minutes: 10
+        run: >-
+          env SKALAXC_MODEL_PATH="$PWD/SkalaXC/install/share/skalaxc/skala_models"
+          mpiexec --oversubscribe -n 2 SkalaXC/build-installed/installed_consumer_fortran
       - name: Check installed prefix contents and RPATH
         run: >-
           cmake -DPREFIX="$PWD/SkalaXC/install"
@@ -114,6 +126,60 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install-moved"
           cmake --build SkalaXC/build-relocated
           env -u SKALAXC_MODEL_PATH SkalaXC/build-relocated/installed_consumer_c_only
+
+  # Option combinations that the main matrix does not build: no Fortran
+  # compiler at all, and Fortran without OpenMP.
+  native-options:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no-fortran
+            environment: gauxc-openmp
+            options: -DSKALAXC_BUILD_FORTRAN=OFF
+            consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
+          - name: no-openmp
+            environment: gauxc-openmp-fortran
+            options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_OPENMP=OFF
+            consumer_options: ''
+    name: native-options (${{ matrix.name }})
+    env:
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-pixi
+        with:
+          environment: ${{ matrix.environment }}
+      - name: Configure
+        run: >-
+          cmake -S SkalaXC -B SkalaXC/build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON
+          ${{ matrix.options }}
+          -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/SkalaXC/install
+      - name: Build, test and install
+        run: |
+          cmake --build SkalaXC/build --parallel 2
+          ctest --test-dir SkalaXC/build --output-on-failure --no-tests=error
+          cmake --install SkalaXC/build
+      - name: Installed consumers
+        run: |
+          cmake -S SkalaXC/tests/installed -B SkalaXC/build-installed -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install" ${{ matrix.consumer_options }}
+          cmake --build SkalaXC/build-installed
+          ctest --test-dir SkalaXC/build-installed --output-on-failure --no-tests=error
+          cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-installed-c-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-c-only
+          ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
+      - name: Installed Fortran-only consumer
+        if: matrix.name == 'no-openmp'
+        run: |
+          cmake -S SkalaXC/tests/installed_fortran_only -B SkalaXC/build-installed-fortran-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-fortran-only
+          ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
 
   package:
     runs-on: ubuntu-latest
