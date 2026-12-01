@@ -859,4 +859,8 @@ void skalaxc_grid_settings_default(skalaxc_grid_settings_t* settings) {
 
 const char* skalaxc_last_error_message(void) { return g_last_error.data(); }
 
+void skalaxc_set_last_error_message(const char* message) {
+  set_error(message);
+}
+
 }  // extern "C"

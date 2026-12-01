@@ -418,6 +418,7 @@ if(SKALAXC_BUILD_FORTRAN AND SKALAXC_HAS_HDF5)
           ${CMAKE_CURRENT_SOURCE_DIR}/ref_data ${SKALAXC_GAUXC_REF_DATA_DIR}
           ${MPIEXEC_POSTFLAGS})
       set_tests_properties(skalaxc_fortran_mpi PROPERTIES
+        TIMEOUT 600
         ENVIRONMENT
           "OMP_NUM_THREADS=1;SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
     endif()

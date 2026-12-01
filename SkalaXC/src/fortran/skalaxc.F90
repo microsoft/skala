@@ -264,11 +264,13 @@ module skalaxc
    type :: skalaxc_runtime_environment_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: comm_rank => rt_comm_rank
       procedure :: comm_size => rt_comm_size
       procedure :: is_valid => rt_is_valid
       procedure :: move_from => rt_move_from
+      procedure :: destroy => rt_release
       procedure, private :: rt_assign
       generic, public :: assignment(=) => rt_assign
       final :: rt_destroy
@@ -278,6 +280,7 @@ module skalaxc
    type :: skalaxc_molecule_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => mol_create
       procedure :: add_atom => mol_add_atom
@@ -288,6 +291,7 @@ module skalaxc
       procedure :: natoms => mol_natoms
       procedure :: is_valid => mol_is_valid
       procedure :: move_from => mol_move_from
+      procedure :: destroy => mol_release
       procedure, private :: mol_assign
       generic, public :: assignment(=) => mol_assign
       final :: mol_destroy
@@ -297,6 +301,7 @@ module skalaxc
    type :: skalaxc_basisset_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => bas_create
       procedure :: add_shell => bas_add_shell
@@ -307,6 +312,7 @@ module skalaxc
       procedure :: nbf => bas_nbf
       procedure :: is_valid => bas_is_valid
       procedure :: move_from => bas_move_from
+      procedure :: destroy => bas_release
       procedure, private :: bas_assign
       generic, public :: assignment(=) => bas_assign
       final :: bas_destroy
@@ -316,10 +322,12 @@ module skalaxc
    type :: skalaxc_molgrid_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create_default => mg_create_default
       procedure :: is_valid => mg_is_valid
       procedure :: move_from => mg_move_from
+      procedure :: destroy => mg_release
       procedure, private :: mg_assign
       generic, public :: assignment(=) => mg_assign
       final :: mg_destroy
@@ -329,10 +337,12 @@ module skalaxc
    type :: skalaxc_load_balancer_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => lb_create
       procedure :: is_valid => lb_is_valid
       procedure :: move_from => lb_move_from
+      procedure :: destroy => lb_release
       procedure, private :: lb_assign
       generic, public :: assignment(=) => lb_assign
       final :: lb_destroy
@@ -342,11 +352,13 @@ module skalaxc
    type :: skalaxc_molecular_weights_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => mw_create
       procedure :: modify_weights => mw_modify_weights
       procedure :: is_valid => mw_is_valid
       procedure :: move_from => mw_move_from
+      procedure :: destroy => mw_release
       procedure, private :: mw_assign
       generic, public :: assignment(=) => mw_assign
       final :: mw_destroy
@@ -356,10 +368,12 @@ module skalaxc
    type :: skalaxc_functional_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => func_create
       procedure :: is_valid => func_is_valid
       procedure :: move_from => func_move_from
+      procedure :: destroy => func_release
       procedure, private :: func_assign
       generic, public :: assignment(=) => func_assign
       final :: func_destroy
@@ -372,6 +386,7 @@ module skalaxc
    type :: skalaxc_xc_integrator_t
       private
       type(c_ptr) :: handle = c_null_ptr
+      integer(c_int64_t) :: token = 0_c_int64_t
    contains
       procedure :: create => xc_create
       procedure :: nbf => xc_nbf
@@ -382,6 +397,7 @@ module skalaxc
       procedure :: reset_diagnostics => xc_reset_diagnostics
       procedure :: is_valid => xc_is_valid
       procedure :: move_from => xc_move_from
+      procedure :: destroy => xc_release
       procedure, private :: xc_assign
       generic, public :: assignment(=) => xc_assign
       final :: xc_destroy
@@ -670,10 +686,10 @@ module skalaxc
          bind(C, name="skalaxc_xc_integrator_eval_exc_vxc_uks") result(status)
          import :: c_ptr, c_double, c_int
          type(c_ptr), value          :: xc
-         real(c_double), intent(in)  :: Ps(*)
-         real(c_double), intent(in)  :: Pz(*)
-         real(c_double), intent(out) :: VXCs(*)
-         real(c_double), intent(out) :: VXCz(*)
+         type(c_ptr), value          :: Ps
+         type(c_ptr), value          :: Pz
+         type(c_ptr), value          :: VXCs
+         type(c_ptr), value          :: VXCz
          real(c_double), intent(out) :: exc_out
          integer(c_int)              :: status
       end function c_integrator_eval
@@ -682,9 +698,9 @@ module skalaxc
          bind(C, name="skalaxc_xc_integrator_eval_exc_grad_uks") result(status)
          import :: c_ptr, c_double, c_int
          type(c_ptr), value          :: xc
-         real(c_double), intent(in)  :: Ps(*)
-         real(c_double), intent(in)  :: Pz(*)
-         real(c_double), intent(out) :: gradient_out(*)
+         type(c_ptr), value          :: Ps
+         type(c_ptr), value          :: Pz
+         type(c_ptr), value          :: gradient_out
          integer(c_int)              :: status
       end function c_integrator_eval_grad
 
@@ -743,9 +759,88 @@ module skalaxc
          import :: c_ptr
          type(c_ptr) :: msg
       end function c_last_error
+
+      subroutine c_set_last_error(message) bind(C, name="skalaxc_set_last_error_message")
+         import :: c_char
+         character(kind=c_char), intent(in) :: message(*)
+      end subroutine c_set_last_error
    end interface
 
+   ! Ownership registry. Every owned native handle carries a token that is never
+   ! reused. Intrinsic copies of a handle (allocate(source=), array constructors)
+   ! duplicate the pointer but also the token, so only the first release frees
+   ! the object and every other copy sees that its token is no longer live.
+   integer(c_int64_t), allocatable, save :: live_tokens(:)
+   integer, save                         :: live_count = 0
+   integer(c_int64_t), save              :: last_token = 0_c_int64_t
+
 contains
+
+   !> @brief Record a newly created native handle and give it a fresh token.
+   subroutine acquire_handle(handle, token, new_handle)
+      type(c_ptr), intent(out)          :: handle
+      integer(c_int64_t), intent(out)   :: token
+      type(c_ptr), intent(in)           :: new_handle
+      integer(c_int64_t), allocatable   :: grown(:)
+      !$omp critical (skalaxc_handle_registry)
+      last_token = last_token + 1_c_int64_t
+      token = last_token
+      if (.not. allocated(live_tokens)) allocate (live_tokens(16))
+      if (live_count == size(live_tokens)) then
+         allocate (grown(2*size(live_tokens)))
+         grown(1:live_count) = live_tokens(1:live_count)
+         call move_alloc(grown, live_tokens)
+      end if
+      live_count = live_count + 1
+      live_tokens(live_count) = token
+      !$omp end critical (skalaxc_handle_registry)
+      handle = new_handle
+   end subroutine acquire_handle
+
+   !> @brief True if the token still owns a live native object.
+   logical function token_is_live(token)
+      integer(c_int64_t), intent(in) :: token
+      token_is_live = .false.
+      if (token == 0_c_int64_t) return
+      !$omp critical (skalaxc_handle_registry)
+      if (live_count > 0) token_is_live = any(live_tokens(1:live_count) == token)
+      !$omp end critical (skalaxc_handle_registry)
+   end function token_is_live
+
+   !> @brief Remove a token; true only for the first caller, who must free the object.
+   logical function release_token(token)
+      integer(c_int64_t), intent(in) :: token
+      integer :: i
+      release_token = .false.
+      if (token == 0_c_int64_t) return
+      !$omp critical (skalaxc_handle_registry)
+      do i = 1, live_count
+         if (live_tokens(i) == token) then
+            live_tokens(i) = live_tokens(live_count)
+            live_count = live_count - 1
+            release_token = .true.
+            exit
+         end if
+      end do
+      !$omp end critical (skalaxc_handle_registry)
+   end function release_token
+
+   !> @brief The native pointer, or a null pointer if its owner was already released.
+   function live_handle(handle, token) result(pointer)
+      type(c_ptr), intent(in)        :: handle
+      integer(c_int64_t), intent(in) :: token
+      type(c_ptr)                    :: pointer
+      pointer = c_null_ptr
+      if (token_is_live(token)) pointer = handle
+   end function live_handle
+
+   !> @brief Record a Fortran-side argument error so skalaxc_last_error reports it.
+   function argument_error(message) result(status)
+      character(len=*), intent(in) :: message
+      integer(c_int)               :: status
+      call c_set_last_error(trim(message)//c_null_char)
+      status = SKALAXC_INVALID_ARGUMENT
+   end function argument_error
 
    subroutine reject_handle_assignment(destination_valid, source_valid)
       logical, intent(in) :: destination_valid, source_valid
@@ -779,7 +874,7 @@ contains
       end if
       if (status == SKALAXC_SUCCESS) then
          call rt_destroy(rt)
-         rt%handle = new_handle
+         call acquire_handle(rt%handle, rt%token, new_handle)
       end if
    end function skalaxc_runtime_environment_create
 #else
@@ -796,7 +891,7 @@ contains
       end if
       if (status == SKALAXC_SUCCESS) then
          call rt_destroy(rt)
-         rt%handle = new_handle
+         call acquire_handle(rt%handle, rt%token, new_handle)
       end if
    end function skalaxc_runtime_environment_create
 #endif
@@ -805,23 +900,22 @@ contains
    function rt_comm_rank(this) result(r)
       class(skalaxc_runtime_environment_t), intent(in) :: this
       integer(c_int)                                   :: r
-      r = c_runtime_comm_rank(this%handle)
+      r = c_runtime_comm_rank(live_handle(this%handle, this%token))
    end function rt_comm_rank
 
    !> @brief Number of cooperating ranks (1 in serial builds).
    function rt_comm_size(this) result(s)
       class(skalaxc_runtime_environment_t), intent(in) :: this
       integer(c_int)                                   :: s
-      s = c_runtime_comm_size(this%handle)
+      s = c_runtime_comm_size(live_handle(this%handle, this%token))
    end function rt_comm_size
 
    !> @brief Finalize the handle (idempotent).
    impure elemental subroutine rt_destroy(this)
       type(skalaxc_runtime_environment_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_runtime_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_runtime_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine rt_destroy
 
    impure elemental subroutine rt_assign(lhs, rhs)
@@ -833,16 +927,26 @@ contains
    subroutine rt_move_from(this, source)
       class(skalaxc_runtime_environment_t), intent(inout) :: this
       class(skalaxc_runtime_environment_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call rt_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine rt_move_from
 
    !> @brief True if the handle is initialized.
    logical function rt_is_valid(this)
       class(skalaxc_runtime_environment_t), intent(in) :: this
-      rt_is_valid = c_associated(this%handle)
+      rt_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function rt_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine rt_release(this)
+      class(skalaxc_runtime_environment_t), intent(inout) :: this
+      call rt_destroy(this)
+   end subroutine rt_release
 
    ! ==========================================================================
    ! Molecule
@@ -857,7 +961,7 @@ contains
       status = c_molecule_create(new_handle)
       if (status == SKALAXC_SUCCESS) then
          call mol_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function mol_create
 
@@ -868,7 +972,7 @@ contains
       integer(c_int64_t), intent(in)           :: atnum
       real(c_double), intent(in)               :: x, y, z
       integer(c_int)                           :: status
-      status = c_molecule_add_atom(this%handle, atnum, x, y, z)
+      status = c_molecule_add_atom(live_handle(this%handle, this%token), atnum, x, y, z)
    end function mol_add_atom
 
    !> @brief Create a molecule from native arrays.
@@ -882,14 +986,15 @@ contains
           size(Z, kind=c_int64_t) > &
           (huge(0_c_int64_t) - modulo(huge(0_c_int64_t), 3_c_int64_t))/3_c_int64_t .or. &
           size(atom_xyz, kind=c_int64_t) /= 3_c_int64_t*size(Z, kind=c_int64_t)) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error( &
+                  "Z and atom_xyz must be contiguous and atom_xyz must hold 3*size(Z) coordinates")
          return
       end if
       new_handle = c_null_ptr
-      status = c_molecule_from_arrays(int(size(Z), c_int64_t), Z, atom_xyz, new_handle)
+      status = c_molecule_from_arrays(size(Z, kind=c_int64_t), Z, atom_xyz, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call mol_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function mol_from_arrays
 
@@ -906,7 +1011,7 @@ contains
                                     trim(dset)//c_null_char, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call mol_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function mol_from_hdf5
 #endif
@@ -915,16 +1020,15 @@ contains
    function mol_natoms(this) result(n)
       class(skalaxc_molecule_t), intent(in) :: this
       integer(c_int64_t)                    :: n
-      n = c_molecule_natoms(this%handle)
+      n = c_molecule_natoms(live_handle(this%handle, this%token))
    end function mol_natoms
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine mol_destroy(this)
       type(skalaxc_molecule_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_molecule_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_molecule_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine mol_destroy
 
    impure elemental subroutine mol_assign(lhs, rhs)
@@ -936,16 +1040,26 @@ contains
    subroutine mol_move_from(this, source)
       class(skalaxc_molecule_t), intent(inout) :: this
       class(skalaxc_molecule_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call mol_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine mol_move_from
 
    !> @brief True if the handle is initialized.
    logical function mol_is_valid(this)
       class(skalaxc_molecule_t), intent(in) :: this
-      mol_is_valid = c_associated(this%handle)
+      mol_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function mol_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine mol_release(this)
+      class(skalaxc_molecule_t), intent(inout) :: this
+      call mol_destroy(this)
+   end subroutine mol_release
 
    ! ==========================================================================
    ! Basis set
@@ -960,7 +1074,7 @@ contains
       status = c_basisset_create(new_handle)
       if (status == SKALAXC_SUCCESS) then
          call bas_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function bas_create
 
@@ -982,12 +1096,13 @@ contains
           size(center_xyz, kind=c_int64_t) /= 3_c_int64_t .or. &
           size(exponents, kind=c_int64_t) /= size(coefficients, kind=c_int64_t) .or. &
           size(exponents, kind=c_int64_t) > int(huge(0_c_int32_t), c_int64_t)) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error( &
+                  "center_xyz must hold 3 values; exponents and coefficients must be contiguous and equally long")
          return
       end if
       norm = 1
       if (present(normalize)) norm = normalize
-      status = c_basisset_add_shell(this%handle, l, pure, center_xyz, &
+      status = c_basisset_add_shell(live_handle(this%handle, this%token), l, pure, center_xyz, &
                                     int(size(exponents), c_int32_t), &
                                     exponents, coefficients, norm)
    end function bas_add_shell
@@ -1018,29 +1133,30 @@ contains
           (huge(0_c_int64_t) - modulo(huge(0_c_int64_t), 3_c_int64_t))/3_c_int64_t .or. &
           size(shell_xyz, kind=c_int64_t) /= 3_c_int64_t*size(shell_l, kind=c_int64_t) .or. &
           size(prim_exp, kind=c_int64_t) /= size(prim_coeff, kind=c_int64_t)) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error( &
+                  "shell arrays must be contiguous, per-shell arrays equally long, shell_xyz 3*nshells long")
          return
       end if
       primitive_count = 0_c_int64_t
       do shell = 1, size(shell_nprim)
          if (shell_nprim(shell) < 0_c_int32_t .or. &
              primitive_count > huge(primitive_count) - int(shell_nprim(shell), c_int64_t)) then
-            status = SKALAXC_INVALID_ARGUMENT
+            status = argument_error("shell_nprim must be non-negative and its sum must not overflow")
             return
          end if
          primitive_count = primitive_count + int(shell_nprim(shell), c_int64_t)
       end do
       if (primitive_count /= size(prim_exp, kind=c_int64_t)) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error("sum(shell_nprim) must equal size(prim_exp)")
          return
       end if
       new_handle = c_null_ptr
-      status = c_basisset_from_arrays(int(size(shell_l), c_int64_t), shell_l, &
+      status = c_basisset_from_arrays(size(shell_l, kind=c_int64_t), shell_l, &
                                       shell_pure, shell_xyz, shell_nprim, &
                                       prim_exp, prim_coeff, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call bas_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function bas_from_arrays
 
@@ -1057,7 +1173,7 @@ contains
                                     trim(dset)//c_null_char, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call bas_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function bas_from_hdf5
 #endif
@@ -1066,16 +1182,15 @@ contains
    function bas_nbf(this) result(n)
       class(skalaxc_basisset_t), intent(in) :: this
       integer(c_int64_t)                    :: n
-      n = c_basisset_nbf(this%handle)
+      n = c_basisset_nbf(live_handle(this%handle, this%token))
    end function bas_nbf
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine bas_destroy(this)
       type(skalaxc_basisset_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_basisset_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_basisset_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine bas_destroy
 
    impure elemental subroutine bas_assign(lhs, rhs)
@@ -1087,16 +1202,26 @@ contains
    subroutine bas_move_from(this, source)
       class(skalaxc_basisset_t), intent(inout) :: this
       class(skalaxc_basisset_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call bas_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine bas_move_from
 
    !> @brief True if the handle is initialized.
    logical function bas_is_valid(this)
       class(skalaxc_basisset_t), intent(in) :: this
-      bas_is_valid = c_associated(this%handle)
+      bas_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function bas_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine bas_release(this)
+      class(skalaxc_basisset_t), intent(inout) :: this
+      call bas_destroy(this)
+   end subroutine bas_release
 
    ! ==========================================================================
    ! Molecular grid
@@ -1117,20 +1242,19 @@ contains
          grid_local = grid
          grid_ptr = c_loc(grid_local)
       end if
-      status = c_molgrid_create_default(mol%handle, grid_ptr, new_handle)
+      status = c_molgrid_create_default(live_handle(mol%handle, mol%token), grid_ptr, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call mg_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function mg_create_default
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine mg_destroy(this)
       type(skalaxc_molgrid_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_molgrid_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_molgrid_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine mg_destroy
 
    impure elemental subroutine mg_assign(lhs, rhs)
@@ -1142,16 +1266,26 @@ contains
    subroutine mg_move_from(this, source)
       class(skalaxc_molgrid_t), intent(inout) :: this
       class(skalaxc_molgrid_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call mg_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine mg_move_from
 
    !> @brief True if the handle is initialized.
    logical function mg_is_valid(this)
       class(skalaxc_molgrid_t), intent(in) :: this
-      mg_is_valid = c_associated(this%handle)
+      mg_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function mg_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine mg_release(this)
+      class(skalaxc_molgrid_t), intent(inout) :: this
+      call mg_destroy(this)
+   end subroutine mg_release
 
    ! ==========================================================================
    ! Load balancer
@@ -1168,21 +1302,20 @@ contains
       integer(c_int)                                     :: status
       type(c_ptr)                                        :: new_handle
       new_handle = c_null_ptr
-      status = c_load_balancer_create(ex, rt%handle, mol%handle, mg%handle, &
-                                      basis%handle, new_handle)
+      status = c_load_balancer_create(ex, live_handle(rt%handle, rt%token), live_handle(mol%handle, mol%token), live_handle(mg%handle, mg%token), &
+                                      live_handle(basis%handle, basis%token), new_handle)
       if (status == SKALAXC_SUCCESS) then
          call lb_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function lb_create
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine lb_destroy(this)
       type(skalaxc_load_balancer_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_load_balancer_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_load_balancer_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine lb_destroy
 
    impure elemental subroutine lb_assign(lhs, rhs)
@@ -1194,16 +1327,26 @@ contains
    subroutine lb_move_from(this, source)
       class(skalaxc_load_balancer_t), intent(inout) :: this
       class(skalaxc_load_balancer_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call lb_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine lb_move_from
 
    !> @brief True if the handle is initialized.
    logical function lb_is_valid(this)
       class(skalaxc_load_balancer_t), intent(in) :: this
-      lb_is_valid = c_associated(this%handle)
+      lb_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function lb_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine lb_release(this)
+      class(skalaxc_load_balancer_t), intent(inout) :: this
+      call lb_destroy(this)
+   end subroutine lb_release
 
    ! ==========================================================================
    ! Molecular weights
@@ -1220,7 +1363,7 @@ contains
       status = c_molecular_weights_create(ex, weight_alg, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call mw_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function mw_create
 
@@ -1229,16 +1372,15 @@ contains
       class(skalaxc_molecular_weights_t), intent(in) :: this
       type(skalaxc_load_balancer_t), intent(in)      :: lb
       integer(c_int)                                 :: status
-      status = c_molecular_weights_modify_weights(this%handle, lb%handle)
+      status = c_molecular_weights_modify_weights(live_handle(this%handle, this%token), live_handle(lb%handle, lb%token))
    end function mw_modify_weights
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine mw_destroy(this)
       type(skalaxc_molecular_weights_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_molecular_weights_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_molecular_weights_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine mw_destroy
 
    impure elemental subroutine mw_assign(lhs, rhs)
@@ -1250,16 +1392,26 @@ contains
    subroutine mw_move_from(this, source)
       class(skalaxc_molecular_weights_t), intent(inout) :: this
       class(skalaxc_molecular_weights_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call mw_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine mw_move_from
 
    !> @brief True if the handle is initialized.
    logical function mw_is_valid(this)
       class(skalaxc_molecular_weights_t), intent(in) :: this
-      mw_is_valid = c_associated(this%handle)
+      mw_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function mw_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine mw_release(this)
+      class(skalaxc_molecular_weights_t), intent(inout) :: this
+      call mw_destroy(this)
+   end subroutine mw_release
 
    ! ==========================================================================
    ! Functional
@@ -1275,17 +1427,16 @@ contains
       status = c_functional_create(trim(model)//c_null_char, new_handle)
       if (status == SKALAXC_SUCCESS) then
          call func_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function func_create
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine func_destroy(this)
       type(skalaxc_functional_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_functional_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_functional_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine func_destroy
 
    impure elemental subroutine func_assign(lhs, rhs)
@@ -1297,16 +1448,26 @@ contains
    subroutine func_move_from(this, source)
       class(skalaxc_functional_t), intent(inout) :: this
       class(skalaxc_functional_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call func_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine func_move_from
 
    !> @brief True if the handle is initialized.
    logical function func_is_valid(this)
       class(skalaxc_functional_t), intent(in) :: this
-      func_is_valid = c_associated(this%handle)
+      func_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function func_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine func_release(this)
+      class(skalaxc_functional_t), intent(inout) :: this
+      call func_destroy(this)
+   end subroutine func_release
 
    ! ==========================================================================
    ! XC integrator
@@ -1331,14 +1492,14 @@ contains
             & integrator_settings%timing = timing_settings
          if (present(domain_batch_mode)) &
             & integrator_settings%domain_batch_mode = domain_batch_mode
-         status = c_integrator_create_with_settings(ex, func%handle, &
-            & lb%handle, integrator_settings, new_handle)
+         status = c_integrator_create_with_settings(ex, live_handle(func%handle, func%token), &
+            & live_handle(lb%handle, lb%token), integrator_settings, new_handle)
       else
-         status = c_integrator_create(ex, func%handle, lb%handle, new_handle)
+         status = c_integrator_create(ex, live_handle(func%handle, func%token), live_handle(lb%handle, lb%token), new_handle)
       end if
       if (status == SKALAXC_SUCCESS) then
          call xc_destroy(this)
-         this%handle = new_handle
+         call acquire_handle(this%handle, this%token, new_handle)
       end if
    end function xc_create
 
@@ -1346,14 +1507,14 @@ contains
    function xc_nbf(this) result(n)
       class(skalaxc_xc_integrator_t), intent(in) :: this
       integer(c_int64_t)                         :: n
-      n = c_integrator_nbf(this%handle)
+      n = c_integrator_nbf(live_handle(this%handle, this%token))
    end function xc_nbf
 
    !> @brief Number of atoms (-1 if the handle is null).
    function xc_natoms(this) result(n)
       class(skalaxc_xc_integrator_t), intent(in) :: this
       integer(c_int64_t)                         :: n
-      n = c_integrator_natoms(this%handle)
+      n = c_integrator_natoms(live_handle(this%handle, this%token))
    end function xc_natoms
 
    !> @brief Evaluate the UKS ML exchange-correlation energy and potential.
@@ -1362,64 +1523,84 @@ contains
    !> @param VXCs [out] Scalar XC potential, length nbf*nbf, column-major.
    !> @param VXCz [out] Z XC potential, length nbf*nbf, column-major.
    !> @param exc [out] Exchange-correlation energy.
+   !> @details An array of the wrong size, or one that is not contiguous, makes the
+   !> call return SKALAXC_ERROR on every rank of the communicator, like any other
+   !> invalid matrix, because the call is collective. An invalid integrator handle
+   !> is rejected on the calling rank only.
    function xc_eval_exc_vxc_uks(this, Ps, Pz, VXCs, VXCz, exc) result(status)
       class(skalaxc_xc_integrator_t), intent(in) :: this
-      real(c_double), intent(in)  :: Ps(:)
-      real(c_double), intent(in)  :: Pz(:)
-      real(c_double), intent(out) :: VXCs(:)
-      real(c_double), intent(out) :: VXCz(:)
-      real(c_double), intent(out) :: exc
-      integer(c_int)              :: status
-      integer(c_int64_t)          :: nbf, matrix_size
+      real(c_double), intent(in), target  :: Ps(:)
+      real(c_double), intent(in), target  :: Pz(:)
+      real(c_double), intent(out), target :: VXCs(:)
+      real(c_double), intent(out), target :: VXCz(:)
+      real(c_double), intent(out)         :: exc
+      integer(c_int)                      :: status
+      integer(c_int64_t)                  :: nbf, matrix_size
+      logical                             :: shape_ok
       nbf = this%nbf()
       if (nbf < 0_c_int64_t .or. &
           nbf > huge(0_c_int64_t)/max(1_c_int64_t, nbf)) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error("the integrator handle is not valid")
          return
       end if
       matrix_size = nbf*nbf
-      if (.not. is_contiguous(Ps) .or. .not. is_contiguous(Pz) .or. &
-          .not. is_contiguous(VXCs) .or. .not. is_contiguous(VXCz) .or. &
-          size(Ps, kind=c_int64_t) /= matrix_size .or. &
-          size(Pz, kind=c_int64_t) /= matrix_size .or. &
-          size(VXCs, kind=c_int64_t) /= matrix_size .or. &
-          size(VXCz, kind=c_int64_t) /= matrix_size) then
-         status = SKALAXC_INVALID_ARGUMENT
-         return
+      shape_ok = is_contiguous(Ps) .and. is_contiguous(Pz) .and. &
+                 is_contiguous(VXCs) .and. is_contiguous(VXCz) .and. &
+                 size(Ps, kind=c_int64_t) == matrix_size .and. &
+                 size(Pz, kind=c_int64_t) == matrix_size .and. &
+                 size(VXCs, kind=c_int64_t) == matrix_size .and. &
+                 size(VXCz, kind=c_int64_t) == matrix_size
+      if (shape_ok) then
+         status = c_integrator_eval(live_handle(this%handle, this%token), &
+                                    c_loc(Ps), c_loc(Pz), c_loc(VXCs), c_loc(VXCz), exc)
+      else
+         ! Forward null matrices instead of returning early: the C layer then
+         ! rejects the call collectively, so one rank with a bad array cannot
+         ! leave the others waiting.
+         status = c_integrator_eval(live_handle(this%handle, this%token), &
+                                    c_null_ptr, c_null_ptr, c_null_ptr, c_null_ptr, exc)
+         call c_set_last_error( &
+            "Ps, Pz, VXCs and VXCz must be contiguous with nbf*nbf elements"//c_null_char)
       end if
-      status = c_integrator_eval(this%handle, Ps, Pz, VXCs, VXCz, exc)
    end function xc_eval_exc_vxc_uks
 
    !> @brief Evaluate the UKS ML exchange-correlation energy gradient.
    !> @param Ps Scalar spin-density matrix, length nbf*nbf, column-major.
    !> @param Pz Z spin-density matrix, length nbf*nbf, column-major.
    !> @param gradient [out] Atom-major Cartesian gradient, length 3*natoms.
+   !> @details Arrays of the wrong size are handled as in xc_eval_exc_vxc_uks.
    function xc_eval_exc_grad_uks(this, Ps, Pz, gradient) result(status)
       class(skalaxc_xc_integrator_t), intent(in) :: this
-      real(c_double), intent(in)  :: Ps(:)
-      real(c_double), intent(in)  :: Pz(:)
-      real(c_double), intent(out) :: gradient(:)
-      integer(c_int)              :: status
-      integer(c_int64_t)          :: nbf, natoms, matrix_size
+      real(c_double), intent(in), target  :: Ps(:)
+      real(c_double), intent(in), target  :: Pz(:)
+      real(c_double), intent(out), target :: gradient(:)
+      integer(c_int)                      :: status
+      integer(c_int64_t)                  :: nbf, natoms, matrix_size
+      logical                             :: shape_ok
       nbf = this%nbf()
       natoms = this%natoms()
       if (nbf < 0_c_int64_t .or. natoms < 0_c_int64_t .or. &
           nbf > huge(0_c_int64_t)/max(1_c_int64_t, nbf) .or. &
           natoms > (huge(0_c_int64_t) - &
                     modulo(huge(0_c_int64_t), 3_c_int64_t))/3_c_int64_t) then
-         status = SKALAXC_INVALID_ARGUMENT
+         status = argument_error("the integrator handle is not valid")
          return
       end if
       matrix_size = nbf*nbf
-      if (.not. is_contiguous(Ps) .or. .not. is_contiguous(Pz) .or. &
-          .not. is_contiguous(gradient) .or. &
-          size(Ps, kind=c_int64_t) /= matrix_size .or. &
-          size(Pz, kind=c_int64_t) /= matrix_size .or. &
-          size(gradient, kind=c_int64_t) /= 3_c_int64_t*natoms) then
-         status = SKALAXC_INVALID_ARGUMENT
-         return
+      shape_ok = is_contiguous(Ps) .and. is_contiguous(Pz) .and. &
+                 is_contiguous(gradient) .and. &
+                 size(Ps, kind=c_int64_t) == matrix_size .and. &
+                 size(Pz, kind=c_int64_t) == matrix_size .and. &
+                 size(gradient, kind=c_int64_t) == 3_c_int64_t*natoms
+      if (shape_ok) then
+         status = c_integrator_eval_grad(live_handle(this%handle, this%token), &
+                                         c_loc(Ps), c_loc(Pz), c_loc(gradient))
+      else
+         status = c_integrator_eval_grad(live_handle(this%handle, this%token), &
+                                         c_null_ptr, c_null_ptr, c_null_ptr)
+         call c_set_last_error( &
+            "Ps and Pz must be contiguous with nbf*nbf elements and gradient with 3*natoms"//c_null_char)
       end if
-      status = c_integrator_eval_grad(this%handle, Ps, Pz, gradient)
    end function xc_eval_exc_grad_uks
 
    !> @brief Retrieve rank-local diagnostics without an MPI collective.
@@ -1428,23 +1609,22 @@ contains
       type(skalaxc_diagnostics_snapshot_t), intent(out) :: snapshot
       integer(c_int) :: status
       snapshot%struct_size = int(c_sizeof(snapshot), c_int32_t)
-      status = c_integrator_diagnostics(this%handle, snapshot)
+      status = c_integrator_diagnostics(live_handle(this%handle, this%token), snapshot)
    end function xc_diagnostics
 
    !> @brief Clear evaluation timings and counters.
    function xc_reset_diagnostics(this) result(status)
       class(skalaxc_xc_integrator_t), intent(in) :: this
       integer(c_int) :: status
-      status = c_integrator_reset_diagnostics(this%handle)
+      status = c_integrator_reset_diagnostics(live_handle(this%handle, this%token))
    end function xc_reset_diagnostics
 
    !> @brief Destroy the handle (idempotent).
    impure elemental subroutine xc_destroy(this)
       type(skalaxc_xc_integrator_t), intent(inout) :: this
-      if (c_associated(this%handle)) then
-         call c_integrator_destroy(this%handle)
-         this%handle = c_null_ptr
-      end if
+      if (release_token(this%token)) call c_integrator_destroy(this%handle)
+      this%handle = c_null_ptr
+      this%token = 0_c_int64_t
    end subroutine xc_destroy
 
    impure elemental subroutine xc_assign(lhs, rhs)
@@ -1456,16 +1636,26 @@ contains
    subroutine xc_move_from(this, source)
       class(skalaxc_xc_integrator_t), intent(inout) :: this
       class(skalaxc_xc_integrator_t), intent(inout) :: source
+      ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
+      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
       call xc_destroy(this)
       this%handle = source%handle
+      this%token = source%token
       source%handle = c_null_ptr
+      source%token = 0_c_int64_t
    end subroutine xc_move_from
 
    !> @brief True if the handle is initialized.
    logical function xc_is_valid(this)
       class(skalaxc_xc_integrator_t), intent(in) :: this
-      xc_is_valid = c_associated(this%handle)
+      xc_is_valid = c_associated(this%handle) .and. token_is_live(this%token)
    end function xc_is_valid
+
+   !> @brief Release the handle now (idempotent); the finalizer then has nothing to do.
+   subroutine xc_release(this)
+      class(skalaxc_xc_integrator_t), intent(inout) :: this
+      call xc_destroy(this)
+   end subroutine xc_release
 
    ! ==========================================================================
    ! Utilities

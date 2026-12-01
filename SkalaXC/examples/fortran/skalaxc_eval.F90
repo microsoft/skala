@@ -55,8 +55,7 @@ program skalaxc_eval_fortran
       type(skalaxc_functional_t)          :: func
       type(skalaxc_xc_integrator_t)       :: xc
       integer(c_int64_t) :: nbf, n2, i
-      integer(hid_t)     :: file_id, dset_id
-      integer(hsize_t)   :: dims(1)
+      integer(hid_t)     :: file_id
       real(c_double), allocatable :: Ps(:), Pz(:), VXCs(:), VXCz(:)
       real(c_double) :: exc, vs
 
@@ -93,15 +92,11 @@ program skalaxc_eval_fortran
 
       ! 8. Load the input spin densities (your data; here from the same file).
       call h5fopen_f(trim(path), H5F_ACC_RDONLY_F, file_id, ierr)
-      if (ierr /= 0) stop 'h5fopen failed'
-      dims(1) = int(n2, hsize_t)
-      call h5dopen_f(file_id, '/DENSITY_SCALAR', dset_id, ierr)
-      call h5dread_f(dset_id, H5T_NATIVE_DOUBLE, Ps, dims, ierr)
-      call h5dclose_f(dset_id, ierr)
-      call h5dopen_f(file_id, '/DENSITY_Z', dset_id, ierr)
-      call h5dread_f(dset_id, H5T_NATIVE_DOUBLE, Pz, dims, ierr)
-      call h5dclose_f(dset_id, ierr)
+      if (ierr /= 0) call fail('h5fopen failed for ' // trim(path))
+      call read_density(file_id, '/DENSITY_SCALAR', Ps)
+      call read_density(file_id, '/DENSITY_Z', Pz)
       call h5fclose_f(file_id, ierr)
+      if (ierr /= 0) call fail('h5fclose failed')
 
       ! 9. Evaluate the ML exchange-correlation energy and potential (UKS).
       call check(xc%eval_exc_vxc_uks(Ps, Pz, VXCs, VXCz, exc))
@@ -123,13 +118,46 @@ program skalaxc_eval_fortran
 
 contains
 
+   !> @brief Read a dataset that must hold exactly size(buffer) values.
+   subroutine read_density(file_id, name, buffer)
+      integer(hid_t), intent(in)    :: file_id
+      character(len=*), intent(in)  :: name
+      real(c_double), intent(out)   :: buffer(:)
+      integer(hid_t)   :: dset_id, space_id
+      integer(hsize_t) :: dims(1)
+      integer          :: ierr
+      integer(hssize_t) :: npoints
+
+      dims(1) = int(size(buffer), hsize_t)
+      call h5dopen_f(file_id, name, dset_id, ierr)
+      if (ierr /= 0) call fail('dataset ' // name // ' not found')
+      call h5dget_space_f(dset_id, space_id, ierr)
+      if (ierr /= 0) call fail('cannot query the shape of ' // name)
+      call h5sget_simple_extent_npoints_f(space_id, npoints, ierr)
+      call h5sclose_f(space_id, ierr)
+      if (npoints /= int(size(buffer), hssize_t)) call fail('dataset ' // name // ' does not hold nbf*nbf values')
+      call h5dread_f(dset_id, H5T_NATIVE_DOUBLE, buffer, dims, ierr)
+      if (ierr /= 0) call fail('cannot read ' // name)
+      call h5dclose_f(dset_id, ierr)
+   end subroutine read_density
+
    !> @brief Abort with the SkalaXC error message if status is not success.
    subroutine check(status)
       integer(c_int), intent(in) :: status
-      if (status /= SKALAXC_SUCCESS) then
-         write (*, '(A,A)') 'SkalaXC error: ', trim(skalaxc_last_error())
-         stop 1
-      end if
+      if (status /= SKALAXC_SUCCESS) call fail('SkalaXC error: ' // trim(skalaxc_last_error()))
    end subroutine check
+
+   !> @brief Report an error and end the whole job, including every MPI rank.
+   subroutine fail(message)
+      character(len=*), intent(in) :: message
+#ifdef SKALAXC_HAS_MPI
+      integer :: ierr
+#endif
+      write (*, '(A)') message
+#ifdef SKALAXC_HAS_MPI
+      call MPI_Abort(MPI_COMM_WORLD, 1, ierr)
+#endif
+      stop 1
+   end subroutine fail
 
 end program skalaxc_eval_fortran

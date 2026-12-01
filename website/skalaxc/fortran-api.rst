@@ -31,15 +31,29 @@ Transfer ownership explicitly:
 
 This destroys any previous destination resource and empties the source.
 For arrays, move individual elements. Scoped handles finalize automatically;
-explicit ``%destroy()`` is safe before scope exit. Use a ``block`` or procedure
-scope, as demonstrated in :doc:`fortran`, so resources are finalized before
-``MPI_Finalize``. Do not copy enclosing structures containing owned handles.
+``call handle%destroy()`` releases one earlier and may be repeated. Use a
+``block`` or procedure scope, as demonstrated in :doc:`fortran`, so resources
+are finalized before ``MPI_Finalize``, or call ``%destroy()`` explicitly.
+Do not copy enclosing structures containing owned handles.
+
+Fortran cannot forbid every copy: ``allocate(copy, source=handle)`` and array
+constructors such as ``[handle]`` duplicate the handle without calling the
+assignment check. A copy does not own a second resource. Each native object is
+released once, by whichever of the original and its copies is finalized or
+destroyed first, and every other copy then reports ``is_valid() == .false.``
+and fails its operations with an error status instead of touching freed memory.
+Treat such copies as invalid after the original is released.
 
 Status-returning operations must be checked against ``SKALAXC_SUCCESS``.
-Report ``skalaxc_last_error()`` on failure. Array storage is
+Report ``skalaxc_last_error()`` on failure; it also describes arguments that the
+binding rejects before calling the library, such as arrays of the wrong length.
+Array storage is
 ``real(c_double)``, column-major, with ``nbf * nbf`` values for each scalar
 or z-spin density/potential channel; gradients contain ``3 * natoms``
-atom-major xyz values. The evaluation methods accept flat contiguous arrays.
+atom-major xyz values. The evaluation methods accept flat contiguous arrays. Because evaluation is
+collective, an array of the wrong size makes the call return ``SKALAXC_ERROR``
+on every rank of the communicator (an invalid integrator handle is rejected on
+the calling rank only, as in the C API).
 
 Public handle operations
 ------------------------------------------------------------

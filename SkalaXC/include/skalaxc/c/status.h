@@ -43,6 +43,16 @@ enum {
  */
 const char* skalaxc_last_error_message(void) SKALAXC_EXPORT;
 
+/**
+ * @brief Set the message returned by skalaxc_last_error_message on this thread.
+ *
+ * For language bindings that reject an argument before calling into the
+ * library and want their diagnostic reported through the same channel. The
+ * message is truncated like library messages. NULL clears it.
+ * @param message Null-terminated message.
+ */
+void skalaxc_set_last_error_message(const char* message) SKALAXC_EXPORT;
+
 #ifdef __cplusplus
 }  // extern "C"
 #endif
