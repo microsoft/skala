@@ -49,6 +49,15 @@ set(GAUXC_ENABLE_MAGMA  OFF                      CACHE BOOL "" FORCE)
 # CMake packages in the SkalaXC prefix and could overwrite a user's own copies.
 set(CMAKE_SKIP_INSTALL_RULES TRUE)
 
+# They must also be static even when the user configures BUILD_SHARED_LIBS=ON:
+# libskalaxc would otherwise record shared GauXC, ExchCXX and IntegratorXX
+# libraries as NEEDED even though they are never installed.
+if(DEFINED BUILD_SHARED_LIBS)
+  set(_skalaxc_build_shared_libs "${BUILD_SHARED_LIBS}")
+  set(_skalaxc_build_shared_libs_defined TRUE)
+endif()
+set(BUILD_SHARED_LIBS OFF)
+
 # Installed packages may be shared libraries. These private C++ dependencies
 # must instead use GauXC's pinned source builds and our static/hidden settings.
 set(CMAKE_DISABLE_FIND_PACKAGE_ExchCXX TRUE)
@@ -207,6 +216,13 @@ unset(_skalaxc_integratorxx_populated)
 unset(_skalaxc_integratorxx_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)
+if(_skalaxc_build_shared_libs_defined)
+  set(BUILD_SHARED_LIBS "${_skalaxc_build_shared_libs}")
+else()
+  unset(BUILD_SHARED_LIBS)
+endif()
+unset(_skalaxc_build_shared_libs)
+unset(_skalaxc_build_shared_libs_defined)
 # CMake does not generate an install script for a directory configured with
 # CMAKE_SKIP_INSTALL_RULES, but this directory's parent still includes it, so
 # provide an empty script to keep `cmake --install` working.
