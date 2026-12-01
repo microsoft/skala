@@ -23,10 +23,17 @@ program skalaxc_fortran_threads_test
    block
       type(skalaxc_molecule_t) :: mol, other
       type(skalaxc_molecule_t), allocatable :: copy
+      type(skalaxc_molecule_t) :: held(4)
+      integer :: k
       integer(c_int) :: status
       integer(c_int64_t) :: natoms
       logical :: valid
       do iteration = 1, iterations
+         ! Several live handles per thread push the registry past its initial capacity.
+         do k = 1, size(held)
+            status = held(k)%create()
+            if (status /= SKALAXC_SUCCESS) failures = failures + 1
+         end do
          status = mol%create()
          if (status /= SKALAXC_SUCCESS) then
             failures = failures + 1
@@ -47,6 +54,11 @@ program skalaxc_fortran_threads_test
          valid = other%is_valid()
          if (status /= SKALAXC_SUCCESS .or. .not. valid) failures = failures + 1
          call other%destroy()
+         do k = 1, size(held)
+            valid = held(k)%is_valid()
+            if (.not. valid) failures = failures + 1
+            call held(k)%destroy()
+         end do
       end do
    end block
    !$omp end parallel

@@ -1143,11 +1143,11 @@ contains
       do shell = 1_c_int64_t, size(shell_nprim, kind=c_int64_t)
          ! Separate tests: .or. need not short-circuit, and the subtraction overflows for negatives.
          if (shell_nprim(shell) < 0_c_int32_t) then
-            status = argument_error("shell_nprim must be non-negative and its sum must not overflow")
+            status = argument_error("shell_nprim must be non-negative")
             return
          end if
          if (primitive_count > huge(primitive_count) - int(shell_nprim(shell), c_int64_t)) then
-            status = argument_error("shell_nprim must be non-negative and its sum must not overflow")
+            status = argument_error("the sum of shell_nprim overflows")
             return
          end if
          primitive_count = primitive_count + int(shell_nprim(shell), c_int64_t)

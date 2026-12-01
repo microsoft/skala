@@ -80,6 +80,16 @@ program installed_consumer_fortran
        .not. all(ieee_is_finite(scalar_potential)) .or. &
        .not. all(ieee_is_finite(spin_potential))) stop 1
 
+   ! Release the native objects before MPI is finalized.
+   call integrator%destroy()
+   call functional%destroy()
+   call weights%destroy()
+   call load_balancer%destroy()
+   call grid%destroy()
+   call basis%destroy()
+   call molecule%destroy()
+   call runtime%destroy()
+
 #ifdef SKALAXC_HAS_MPI
    call MPI_Finalize(mpi_error)
    if (mpi_error /= MPI_SUCCESS) stop 1
