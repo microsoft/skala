@@ -621,6 +621,12 @@ contains
       type(skalaxc_molecule_t) :: mol
       integer(c_int) :: probe_status
       integer(c_int32_t) :: conservative_mode, aggressive_mode
+      type(skalaxc_xc_integrator_t) :: empty_xc
+      type(skalaxc_diagnostics_snapshot_t) :: snapshot
+#ifndef SKALAXC_HAS_CUDA
+      type(skalaxc_runtime_environment_t) :: device_rt
+      type(skalaxc_device_runtime_settings_t) :: device_settings
+#endif
       logical :: valid
       integer(c_int64_t) :: atoms
       integer(c_int) :: status
@@ -684,6 +690,28 @@ contains
                        probe_status=probe_status, probe_message=message)
       if (status /= SKALAXC_SUCCESS) goto 100
       if (probe_status /= SKALAXC_ERROR .or. index(message, '3*natoms') == 0) goto 100
+
+      why = 'diagnostics snapshot must be zeroed and sized by the caller'
+      snapshot%points = 12345_c_int64_t
+      snapshot%rank = 7_c_int32_t
+      snapshot%timings(1)%last_nanoseconds = 99_c_int64_t
+      status = empty_xc%diagnostics(snapshot)
+      if (status == SKALAXC_SUCCESS) goto 100
+      if (snapshot%struct_size /= int(c_sizeof(snapshot), c_int32_t) .or. &
+          snapshot%points /= 0_c_int64_t .or. snapshot%rank /= 0_c_int32_t .or. &
+          snapshot%timings(1)%last_nanoseconds /= 0_c_int64_t) goto 100
+
+#ifndef SKALAXC_HAS_CUDA
+      why = 'device settings are not forwarded'
+      device_settings = skalaxc_device_runtime_settings_default()
+#ifdef SKALAXC_HAS_MPI
+      status = skalaxc_runtime_environment_create(device_rt, MPI_COMM_WORLD, device_settings)
+#else
+      status = skalaxc_runtime_environment_create(device_rt, device_settings)
+#endif
+      message = skalaxc_last_error()
+      if (status /= SKALAXC_ERROR .or. index(message, 'CUDA') == 0) goto 100
+#endif
       rc = 0
 
 100   continue
@@ -750,6 +778,18 @@ contains
       atoms = mol%natoms()
       valid = mol%is_valid()
       if (valid .or. atoms /= -1_c_int64_t) goto 100
+
+      why = 'move_from onto a copy sharing ownership must keep both'
+      status = mol%create()
+      if (status /= SKALAXC_SUCCESS) goto 100
+      allocate (copy, source=mol)
+      call copy%move_from(mol)
+      copy_valid(1) = mol%is_valid()
+      copy_valid(2) = copy%is_valid()
+      if (.not. copy_valid(1) .or. .not. copy_valid(2)) goto 100
+      deallocate (copy)
+      valid = mol%is_valid()
+      if (valid) goto 100
       rc = 0
 
 100   continue

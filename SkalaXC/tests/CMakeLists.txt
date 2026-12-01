@@ -449,6 +449,21 @@ if(SKALAXC_BUILD_FORTRAN)
     set_tests_properties(skalaxc_fortran_threads PROPERTIES TIMEOUT 120
       ENVIRONMENT "OMP_NUM_THREADS=8")
   endif()
+  # The timing settings reach the library: debug logging is observable on stderr.
+  add_executable(skalaxc_fortran_timing_test skalaxc_fortran_timing_test.F90)
+  target_link_libraries(skalaxc_fortran_timing_test PRIVATE skalaxc_fortran)
+  add_test(NAME skalaxc_fortran_timing.debug_logging
+    COMMAND skalaxc_fortran_timing_test debug)
+  add_test(NAME skalaxc_fortran_timing.quiet
+    COMMAND skalaxc_fortran_timing_test quiet)
+  set_tests_properties(skalaxc_fortran_timing.debug_logging PROPERTIES
+    PASS_REGULAR_EXPRESSION "phase="
+    FAIL_REGULAR_EXPRESSION "\\[FAIL\\]|ERROR STOP|SIGSEGV|Segmentation"
+    ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
+  set_tests_properties(skalaxc_fortran_timing.quiet PROPERTIES
+    PASS_REGULAR_EXPRESSION "\\[PASS\\] Fortran timing settings, mode: quiet"
+    FAIL_REGULAR_EXPRESSION "phase=|\\[FAIL\\]"
+    ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
   add_executable(skalaxc_fortran_assignment_test
     skalaxc_fortran_assignment_test.F90)
   target_link_libraries(skalaxc_fortran_assignment_test PRIVATE
