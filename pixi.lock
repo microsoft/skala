@@ -2315,6 +2315,7 @@ environments:
       - pypi: ./model
       - pypi: ./skala
       - pypi: https://files.pythonhosted.org/packages/15/c0/fc0644b7ddcfb969e95845837143cb5173ddd6e06ee4ba5fc493cd9329b7/types_pyyaml-6.0.12.20260906-py3-none-any.whl
+      - pypi: https://files.pythonhosted.org/packages/2c/ed/b4ad748e72bab08eaeb43d73b04e3d5d7170f34daa5872250d81437a5731/gpu4pyscf_cuda12x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/2f/d4/c6a2b043e33f0dd012486dcebe0593585588d400175d22aad42049c88321/optype-0.17.1-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/40/2f/10a2e9ad81bd5c2479a255d18c4f02c734a3a21bf4b36a236ba615919592/pyscf_dispersion-1.5.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/4d/57/f53eb30c38aa4eeabddc3bddf283f4c10616de65d95fcd1f43900721f425/geometric-1.1.1.tar.gz
@@ -2325,7 +2326,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/88/30/8e48717aff32f11fd78f981192d0b567971eb285ea048414b7dac2a211cf/pyscf-2.14.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/8e/93/f0904fa7d954ecc4c0db17c8d63d185d442dd59fc6757f1d1f448c59c256/cuda_pathfinder-1.8.4-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9a/cb/5ad79e02a556cc23fed5816de0109fa8af660c66cfa5f4af74c3e8d4cd26/pandas_stubs-3.0.5.260914-py3-none-any.whl
-      - pypi: https://files.pythonhosted.org/packages/db/f2/f726a60d285ef32a2d54f499ec9fe99d099d262834df38c2573c26563247/gpu4pyscf_cuda12x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/e1/26/d4bc2ba3427a623f79a6c10c8f427c7a55b56eb8b3eddc369319d97f741b/scipy_stubs-1.17.1.5-py3-none-any.whl
   docs:
     channels:
@@ -4360,6 +4360,7 @@ environments:
       - pypi: ./benchmark
       - pypi: ./model
       - pypi: ./skala
+      - pypi: https://files.pythonhosted.org/packages/2c/ed/b4ad748e72bab08eaeb43d73b04e3d5d7170f34daa5872250d81437a5731/gpu4pyscf_cuda12x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/40/2f/10a2e9ad81bd5c2479a255d18c4f02c734a3a21bf4b36a236ba615919592/pyscf_dispersion-1.5.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/4d/57/f53eb30c38aa4eeabddc3bddf283f4c10616de65d95fcd1f43900721f425/geometric-1.1.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/63/b5/ff337f8db80e67c464846a7d10f7f6bc1039c40a2c8b57ecb90d6b0c11d9/gpu4pyscf_libxc_cuda12x-0.8.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
@@ -4367,7 +4368,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/88/30/8e48717aff32f11fd78f981192d0b567971eb285ea048414b7dac2a211cf/pyscf-2.14.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/8e/93/f0904fa7d954ecc4c0db17c8d63d185d442dd59fc6757f1d1f448c59c256/cuda_pathfinder-1.8.4-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9e/e9/1a19e42cd43cc1365e127db6aae85e1c671da1d9a5d746f4d34a50edb577/h5py-3.16.0-cp312-cp312-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/db/f2/f726a60d285ef32a2d54f499ec9fe99d099d262834df38c2573c26563247/gpu4pyscf_cuda12x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
   gpu-cuda12-torch213:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -4627,6 +4627,7 @@ environments:
       - pypi: ./benchmark
       - pypi: ./model
       - pypi: ./skala
+      - pypi: https://files.pythonhosted.org/packages/2c/ed/b4ad748e72bab08eaeb43d73b04e3d5d7170f34daa5872250d81437a5731/gpu4pyscf_cuda12x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/40/2f/10a2e9ad81bd5c2479a255d18c4f02c734a3a21bf4b36a236ba615919592/pyscf_dispersion-1.5.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/4d/57/f53eb30c38aa4eeabddc3bddf283f4c10616de65d95fcd1f43900721f425/geometric-1.1.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/63/b5/ff337f8db80e67c464846a7d10f7f6bc1039c40a2c8b57ecb90d6b0c11d9/gpu4pyscf_libxc_cuda12x-0.8.1-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
@@ -4634,7 +4635,6 @@ environments:
       - pypi: https://files.pythonhosted.org/packages/88/30/8e48717aff32f11fd78f981192d0b567971eb285ea048414b7dac2a211cf/pyscf-2.14.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/8e/93/f0904fa7d954ecc4c0db17c8d63d185d442dd59fc6757f1d1f448c59c256/cuda_pathfinder-1.8.4-py3-none-any.whl
       - pypi: https://files.pythonhosted.org/packages/9e/e9/1a19e42cd43cc1365e127db6aae85e1c671da1d9a5d746f4d34a50edb577/h5py-3.16.0-cp312-cp312-manylinux_2_28_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/db/f2/f726a60d285ef32a2d54f499ec9fe99d099d262834df38c2573c26563247/gpu4pyscf_cuda12x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
   gpu-cuda13-torch213:
     channels:
     - url: https://conda.anaconda.org/conda-forge/
@@ -4896,7 +4896,7 @@ environments:
       - pypi: ./model
       - pypi: ./skala
       - pypi: https://files.pythonhosted.org/packages/1c/49/111ad64ded03f8f844e77cd886f4a0e5f28acef565a8b489e981c1a9988c/gpu4pyscf_libxc_cuda13x-0.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-      - pypi: https://files.pythonhosted.org/packages/3e/ba/797d017f0a76a9f93234aa387c955d480a1a68e6bec69f7c68d9fb1ae024/gpu4pyscf_cuda13x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+      - pypi: https://files.pythonhosted.org/packages/2e/2d/4d1bfc23ef8da20b2e3e2140bf9c792cfebe8374ac581f21b609f3587575/gpu4pyscf_cuda13x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/40/2f/10a2e9ad81bd5c2479a255d18c4f02c734a3a21bf4b36a236ba615919592/pyscf_dispersion-1.5.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
       - pypi: https://files.pythonhosted.org/packages/4d/57/f53eb30c38aa4eeabddc3bddf283f4c10616de65d95fcd1f43900721f425/geometric-1.1.1.tar.gz
       - pypi: https://files.pythonhosted.org/packages/7e/bf/c4c25e97552320451afdcd459d4b6e0b715459594e998b23051c06db64c3/cupy_cuda13x-14.2.0-cp312-cp312-manylinux2014_x86_64.whl
@@ -20561,6 +20561,28 @@ packages:
   name: gpu4pyscf-libxc-cuda13x
   version: 0.9.0
   sha256: b2083498d54f8ca79c11dcdf5c5c669a26ee905d9882253655a1cce836ec76cb
+- pypi: https://files.pythonhosted.org/packages/2c/ed/b4ad748e72bab08eaeb43d73b04e3d5d7170f34daa5872250d81437a5731/gpu4pyscf_cuda12x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+  name: gpu4pyscf-cuda12x
+  version: 1.9.3
+  sha256: b794295cd645126e602642334b7d26e5d11b4d94bd5d9eedd1ac918ff87c6784
+  requires_dist:
+  - pyscf>=2.8.0
+  - cupy-cuda12x>=13.0,!=13.4.0
+  - geometric
+  - gpu4pyscf-libxc-cuda12x>=0.8.1
+  - packaging
+  - pyscf-dispersion ; extra == 'dispersion'
+- pypi: https://files.pythonhosted.org/packages/2e/2d/4d1bfc23ef8da20b2e3e2140bf9c792cfebe8374ac581f21b609f3587575/gpu4pyscf_cuda13x-1.9.3-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
+  name: gpu4pyscf-cuda13x
+  version: 1.9.3
+  sha256: c35a9f1d8823b5f525804c3366bbb1225facbbe52e2138f3bf5aa0eb6f59316b
+  requires_dist:
+  - pyscf>=2.8.0
+  - cupy-cuda13x>=13.0,!=13.4.0
+  - geometric
+  - gpu4pyscf-libxc-cuda13x>=0.8.1
+  - packaging
+  - pyscf-dispersion ; extra == 'dispersion'
 - pypi: https://files.pythonhosted.org/packages/2f/d4/c6a2b043e33f0dd012486dcebe0593585588d400175d22aad42049c88321/optype-0.17.1-py3-none-any.whl
   name: optype
   version: 0.17.1
@@ -20570,17 +20592,6 @@ packages:
   - numpy>=1.26,<2.7 ; extra == 'numpy'
   - numpy-typing-compat>=20250818.1.25,<20251207 ; extra == 'numpy'
   requires_python: '>=3.11'
-- pypi: https://files.pythonhosted.org/packages/3e/ba/797d017f0a76a9f93234aa387c955d480a1a68e6bec69f7c68d9fb1ae024/gpu4pyscf_cuda13x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-  name: gpu4pyscf-cuda13x
-  version: 1.9.0
-  sha256: 265c052a75603d61d83a8716208bc6a4b55384dfc350fabcd316b7710e844c5d
-  requires_dist:
-  - pyscf>=2.8.0
-  - cupy-cuda13x>=13.0,!=13.4.0
-  - geometric
-  - gpu4pyscf-libxc-cuda13x>=0.8.1
-  - packaging
-  - pyscf-dispersion ; extra == 'dispersion'
 - pypi: https://files.pythonhosted.org/packages/40/2f/10a2e9ad81bd5c2479a255d18c4f02c734a3a21bf4b36a236ba615919592/pyscf_dispersion-1.5.0-py3-none-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
   name: pyscf-dispersion
   version: 1.5.0
@@ -20783,17 +20794,6 @@ packages:
   requires_dist:
   - numpy>=1.21.2
   requires_python: '>=3.10'
-- pypi: https://files.pythonhosted.org/packages/db/f2/f726a60d285ef32a2d54f499ec9fe99d099d262834df38c2573c26563247/gpu4pyscf_cuda12x-1.9.0-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl
-  name: gpu4pyscf-cuda12x
-  version: 1.9.0
-  sha256: 8b79e3a68be8b7fedf371f8d6d402ab3577012b4f611c4c4a58599b2409f5f26
-  requires_dist:
-  - pyscf>=2.8.0
-  - cupy-cuda12x>=13.0,!=13.4.0
-  - geometric
-  - gpu4pyscf-libxc-cuda12x>=0.8.1
-  - packaging
-  - pyscf-dispersion ; extra == 'dispersion'
 - pypi: https://files.pythonhosted.org/packages/e1/26/d4bc2ba3427a623f79a6c10c8f427c7a55b56eb8b3eddc369319d97f741b/scipy_stubs-1.17.1.5-py3-none-any.whl
   name: scipy-stubs
   version: 1.17.1.5
