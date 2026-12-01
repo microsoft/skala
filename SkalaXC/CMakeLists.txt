@@ -40,7 +40,9 @@ option(SKALAXC_ENABLE_CUDA   "Enable the CUDA (GPU) backend"                 OFF
 option(SKALAXC_ENABLE_MPI    "Enable MPI support"                            OFF)
 option(SKALAXC_ENABLE_OPENMP "Enable OpenMP support"                         ON)
 option(SKALAXC_ENABLE_HDF5   "Enable HDF5 molecule and basis-set I/O"         ON)
-option(SKALAXC_BUILD_FORTRAN "Build the SkalaXC Fortran API (iso_c_binding)" ON)
+set(SKALAXC_BUILD_FORTRAN "AUTO" CACHE STRING
+  "Build the SkalaXC Fortran API (iso_c_binding): ON, OFF, or AUTO (build if a Fortran compiler exists)")
+set_property(CACHE SKALAXC_BUILD_FORTRAN PROPERTY STRINGS AUTO ON OFF)
 option(SKALAXC_BUILD_TESTS   "Build SkalaXC tests"                           OFF)
 option(SKALAXC_BUILD_EXAMPLES "Build the SkalaXC C/C++/Fortran example programs" OFF)
 option(SKALAXC_BUILD_DOCS "Build project-wide SkalaXC Doxygen documentation" OFF)
@@ -98,18 +100,29 @@ if(SKALAXC_BUILD_DOCS)
 endif()
 
 # The Fortran API binds only to the C API via iso_c_binding; enable the language
-# lazily so C/C++-only consumers never need a Fortran compiler.
-if(SKALAXC_BUILD_FORTRAN)
+# lazily so C/C++-only consumers never need a Fortran compiler. AUTO builds it
+# when a compiler exists; only an explicit ON makes a missing compiler an error.
+# The resolved ON/OFF value shadows the cache entry for this directory tree.
+string(TOUPPER "${SKALAXC_BUILD_FORTRAN}" _skalaxc_fortran_mode)
+if(_skalaxc_fortran_mode STREQUAL "AUTO" OR _skalaxc_fortran_mode)
   include(CheckLanguage)
   check_language(Fortran)
-  if(NOT CMAKE_Fortran_COMPILER)
+  if(CMAKE_Fortran_COMPILER)
+    enable_language(Fortran)
+    set(SKALAXC_BUILD_FORTRAN ON)
+  elseif(_skalaxc_fortran_mode STREQUAL "AUTO")
+    message(STATUS "SkalaXC: no Fortran compiler found; skipping the Fortran API")
+    set(SKALAXC_BUILD_FORTRAN OFF)
+  else()
     message(FATAL_ERROR
       "SKALAXC_BUILD_FORTRAN=ON but no Fortran compiler was found. "
       "Install a Fortran compiler (for example gfortran) or rerun with "
-      "-DSKALAXC_BUILD_FORTRAN=OFF.")
+      "-DSKALAXC_BUILD_FORTRAN=OFF (or leave it unset to build Fortran only when available).")
   endif()
-  enable_language(Fortran)
+else()
+  set(SKALAXC_BUILD_FORTRAN OFF)
 endif()
+unset(_skalaxc_fortran_mode)
 
 # The CUDA (GPU) backend is optional and OFF by default. Enable the CUDA language
 # lazily and only if a CUDA compiler is actually present, so the host build is

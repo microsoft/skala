@@ -32,8 +32,10 @@ source builds to avoid leaking installed shared C++ dependencies.
 The GauXC submodule is pinned; an uninitialized
 checkout uses the same pinned revision through FetchContent.
 
-Fortran is enabled by default and needs a Fortran compiler. For C/C++ only,
-configure `SKALAXC_BUILD_FORTRAN=OFF` and use the `gauxc-openmp` environment.
+`SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
+Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler
+an error and `OFF` never builds it. For C/C++ only, use the `gauxc-openmp`
+environment (or pass `-DSKALAXC_BUILD_FORTRAN=OFF`).
 
 ## API and tutorial
 

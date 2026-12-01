@@ -15,9 +15,10 @@ Build from the repository root with the locked native toolchain:
      ctest --test-dir SkalaXC/build --output-on-failure
    pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
 
-The Fortran API is enabled by default and requires a Fortran compiler.
-C/C++-only builds can use ``gauxc-openmp`` with
-``-DSKALAXC_BUILD_FORTRAN=OFF`` and do not need a Fortran compiler.
+``SKALAXC_BUILD_FORTRAN`` is ``AUTO`` by default: the Fortran API is built when
+a Fortran compiler is found and skipped otherwise. ``-DSKALAXC_BUILD_FORTRAN=ON``
+makes a missing compiler an error and ``OFF`` never builds it. C/C++-only builds
+can use ``gauxc-openmp``, which has no Fortran compiler.
 
 The public library requires C++17 and CMake 3.21 or newer. LibTorch, BLAS, and
 HDF5 must be available to the build. GauXC is a private source dependency, not

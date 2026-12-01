@@ -15,7 +15,8 @@ The module is compiler-specific: build the library and consumer with
 compatible Fortran compilers. No GauXC or LibTorch include paths are needed.
 The locked Fortran environments set ``FC`` to their own compiler so HDF5
 modules are not accidentally consumed by an incompatible system compiler.
-``SKALAXC_BUILD_FORTRAN=OFF`` omits the module and its CMake component.
+``SKALAXC_BUILD_FORTRAN=OFF`` (or ``AUTO`` without a Fortran compiler) omits the
+module and its CMake component.
 The ``Fortran`` component is available only after the consuming project has enabled
 Fortran (``project(... LANGUAGES Fortran)`` or ``enable_language(Fortran)``), and when
 the package was built with OpenMP it requires CMake's ``OpenMP`` for Fortran.

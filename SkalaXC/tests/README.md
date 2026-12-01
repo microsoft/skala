@@ -7,8 +7,8 @@ C and C++, while the export allowlist admits only those public surfaces.
 Fortran coverage adds numerical and installed-module consumers, scalar and
 rank-1/rank-2 assignment rejection for all eight handle types, and exact-once
 array finalization tests. MPI builds additionally run the Fortran numerical
-test on two ranks. Disable the optional module with `SKALAXC_BUILD_FORTRAN=OFF`
-when testing a C/C++-only installation.
+test on two ranks. Pass `-DSKALAXC_BUILD_FORTRAN=OFF` to test a C/C++-only installation
+even where a Fortran compiler exists.
 
 The Catch2 units protect array views, atomic-domain ordering, task limits,
 model interfaces, diagnostics, and communicator behavior. Host numerical
