@@ -11,11 +11,15 @@ program skalaxc_fortran_threads_test
    implicit none
 
    integer, parameter :: iterations = 300
-   integer :: failures, iteration
+   integer :: failures, iteration, max_threads_seen
 
    failures = 0
+   max_threads_seen = 1
 
    !$omp parallel default(shared) private(iteration) reduction(+:failures)
+   !$omp single
+   !$ max_threads_seen = omp_get_num_threads()
+   !$omp end single
    block
       type(skalaxc_molecule_t) :: mol, other
       type(skalaxc_molecule_t), allocatable :: copy
@@ -47,6 +51,11 @@ program skalaxc_fortran_threads_test
    end block
    !$omp end parallel
 
+   ! Without several threads this test would not exercise the registry at all.
+   if (max_threads_seen < 2) then
+      write (*, '(A)') '[FAIL] Fortran concurrent handle ownership ran on a single thread'
+      stop 1
+   end if
    if (failures /= 0) then
       write (*, '(A,I0)') '[FAIL] Fortran concurrent handle ownership, failures: ', failures
       stop 1

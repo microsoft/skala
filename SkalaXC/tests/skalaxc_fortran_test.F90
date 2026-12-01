@@ -496,6 +496,13 @@ contains
       if (status /= SKALAXC_SUCCESS) return
       if (want_gradient) status = xc%eval_exc_grad_uks(Ps, Pz, gradient)
       if (status /= SKALAXC_SUCCESS) return
+      ! Ordered comparisons with NaN are false, so reject non-finite results here.
+      if (.not. ieee_is_finite(exc) .or. .not. all(ieee_is_finite(VXCs)) .or. &
+          .not. all(ieee_is_finite(VXCz))) status = SKALAXC_ERROR
+      if (want_gradient .and. status == SKALAXC_SUCCESS) then
+         if (.not. all(ieee_is_finite(gradient))) status = SKALAXC_ERROR
+      end if
+      if (status /= SKALAXC_SUCCESS) return
       if (present(reported_batch_mode)) then
          status = xc%diagnostics(diagnostics)
          reported_batch_mode = diagnostics%domain_batch_mode
@@ -898,13 +905,13 @@ contains
       real(c_double), intent(out)  :: buf(:)
       integer(hsize_t), intent(in) :: dims(1)
       integer(hid_t) :: dset_id
-      integer :: e
+      integer :: e, close_error
       read_dset = .false.
       call h5dopen_f(file_id, name, dset_id, e)
       if (e /= 0) return
       call h5dread_f(dset_id, H5T_NATIVE_DOUBLE, buf, dims, e)
-      call h5dclose_f(dset_id, e)
-      read_dset = (e == 0)
+      call h5dclose_f(dset_id, close_error)
+      read_dset = (e == 0 .and. close_error == 0)
    end function read_dset
 
    !> @brief Evaluate one EXC/VXC reference case. Returns 0 on pass, 1 on fail.

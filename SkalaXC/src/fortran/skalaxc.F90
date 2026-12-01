@@ -704,12 +704,6 @@ module skalaxc
          integer(c_int)              :: status
       end function c_integrator_eval_grad
 
-      subroutine c_diagnostics_snapshot_init(snapshot) &
-         bind(C, name="skalaxc_diagnostics_snapshot_init")
-         import :: skalaxc_diagnostics_snapshot_t
-         type(skalaxc_diagnostics_snapshot_t), intent(inout) :: snapshot
-      end subroutine c_diagnostics_snapshot_init
-
       function c_integrator_diagnostics(xc, snapshot) &
          bind(C, name="skalaxc_xc_integrator_get_diagnostics") result(status)
          import :: c_ptr, c_int, skalaxc_diagnostics_snapshot_t
@@ -934,7 +928,7 @@ contains
       class(skalaxc_runtime_environment_t), intent(inout) :: this
       class(skalaxc_runtime_environment_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call rt_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1048,7 +1042,7 @@ contains
       class(skalaxc_molecule_t), intent(inout) :: this
       class(skalaxc_molecule_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call mol_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1215,7 +1209,7 @@ contains
       class(skalaxc_basisset_t), intent(inout) :: this
       class(skalaxc_basisset_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call bas_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1280,7 +1274,7 @@ contains
       class(skalaxc_molgrid_t), intent(inout) :: this
       class(skalaxc_molgrid_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call mg_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1344,7 +1338,7 @@ contains
       class(skalaxc_load_balancer_t), intent(inout) :: this
       class(skalaxc_load_balancer_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call lb_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1410,7 +1404,7 @@ contains
       class(skalaxc_molecular_weights_t), intent(inout) :: this
       class(skalaxc_molecular_weights_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call mw_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1467,7 +1461,7 @@ contains
       class(skalaxc_functional_t), intent(inout) :: this
       class(skalaxc_functional_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call func_destroy(this)
       this%handle = source%handle
       this%token = source%token
@@ -1627,7 +1621,8 @@ contains
       class(skalaxc_xc_integrator_t), intent(in) :: this
       type(skalaxc_diagnostics_snapshot_t), intent(out) :: snapshot
       integer(c_int) :: status
-      call c_diagnostics_snapshot_init(snapshot)
+      ! Zero in Fortran: the C helper would clear the library's, not this binary's, struct size.
+      snapshot = transfer(repeat(achar(0), int(c_sizeof(snapshot))), snapshot)
       snapshot%struct_size = int(c_sizeof(snapshot), c_int32_t)
       status = c_integrator_diagnostics(live_handle(this%handle, this%token), snapshot)
    end function xc_diagnostics
@@ -1657,7 +1652,7 @@ contains
       class(skalaxc_xc_integrator_t), intent(inout) :: this
       class(skalaxc_xc_integrator_t), intent(inout) :: source
       ! Moving an object onto itself (or onto a copy that shares its token) keeps it.
-      if (this%token /= 0_c_int64_t .and. this%token == source%token) return
+      if (this%token == source%token) return
       call xc_destroy(this)
       this%handle = source%handle
       this%token = source%token
