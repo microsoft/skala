@@ -237,21 +237,14 @@ def test_molecule_and_basis_use_python_sequence_indexing() -> None:
 
 def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
-    # Loading the model is what reads the variable, so build an integrator.
+    # Loading the model is what reads the variable, so build an integrator. The
+    # helper creates the runtime environment the way this build requires.
     code = (
-        "import os, skalaxc\n"
-        f"fixture = {str(fixture)!r}\n"
-        "molecule = skalaxc.Molecule.from_hdf5(fixture)\n"
-        "basis = skalaxc.BasisSet.from_hdf5(fixture)\n"
-        "grid = skalaxc.MolGridFactory.create_default(molecule)\n"
-        "host = skalaxc.ExecutionSpace.HOST\n"
-        "runtime = skalaxc.RuntimeEnvironment()\n"
-        "balancer = skalaxc.LoadBalancerFactory(host).get_instance("
-        "runtime, molecule, grid, basis)\n"
-        "skalaxc.MolecularWeightsFactory(host).get_instance()"
-        ".modify_weights(balancer)\n"
-        "skalaxc.XCIntegratorFactory(host).get_instance("
-        "skalaxc.Functional('LDA'), balancer)\n"
+        "import os, sys\n"
+        f"sys.path.insert(0, {str(Path(__file__).parent)!r})\n"
+        "import skalaxc\n"
+        "from test_integration import build_integrator\n"
+        f"build_integrator(__import__('pathlib').Path({str(fixture)!r}))\n"
         "assert os.environ['SKALAXC_MODEL_PATH'] == str(skalaxc.MODEL_DIR)\n"
     )
     result = subprocess.run(
