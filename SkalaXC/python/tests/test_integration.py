@@ -315,14 +315,8 @@ def test_density_inputs_are_coerced_to_float64_fortran_order() -> None:
 
 
 def test_gradient_is_atom_major_and_tracks_diagnostics() -> None:
-    fixture = (
-        Path(__file__).parents[2]
-        / "external"
-        / "GauXC"
-        / "tests"
-        / "ref_data"
-        / "h2o2_def2-tzvp.hdf5"
-    )
+    # Copy of GauXC's tests/ref_data/h2o2_def2-tzvp.hdf5 (commit 554bef7).
+    fixture = REFERENCE_DATA / "h2o2_def2-tzvp.hdf5"
     integrator = build_integrator(fixture, "TPSS")
     with h5py.File(fixture) as reference:
         scalar_density = np.asfortranarray(reference["/DENSITY"])

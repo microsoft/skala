@@ -84,8 +84,6 @@ jobs:
           SkalaXC_DIR: ${{ github.workspace }}/SkalaXC/install/lib/cmake/SkalaXC
           SKALAXC_PYTHON_LAYOUT: WHEEL
         run: python -m pip install SkalaXC/python --no-build-isolation --no-deps
-      - name: Initialize upstream Python test fixtures
-        run: git submodule update --init SkalaXC/external/GauXC
       - name: Test installed Python API and generated stubs
         env:
           EXPECT_MPI: ${{ matrix.mpi }}
