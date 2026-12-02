@@ -12,6 +12,7 @@ PYTHON_LAYOUT: str
 SKALAXC_VERSION: str
 TORCH_VERSION: str
 TORCH_CUDA_VERSION: str
+TORCH_CXX11_ABI: str
 __version__: str
 
 def _cuda_versions_compatible(build_version: str, runtime_version: str) -> bool: ...

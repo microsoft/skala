@@ -52,7 +52,7 @@ if CUDA_ENABLED:
         raise ImportError(
             "CUDA-enabled SkalaXC requires a CUDA-enabled Torch installation"
         )
-    if not _cuda_versions_compatible(_torch.version.cuda, TORCH_CUDA_VERSION):
+    if not _cuda_versions_compatible(TORCH_CUDA_VERSION, _torch.version.cuda):
         raise ImportError(
             "SkalaXC was built for the Torch CUDA "
             f"{TORCH_CUDA_VERSION}, but this environment provides "
@@ -68,7 +68,9 @@ elif PYTHON_LAYOUT == "CONDA":
     MODEL_DIR = _Path(_sys.prefix) / "share" / "skalaxc" / "skala_models"
 else:
     raise ImportError(f"Unsupported SkalaXC Python layout: {PYTHON_LAYOUT}")
-_os.environ.setdefault("SKALAXC_MODEL_PATH", str(MODEL_DIR))
+if not _os.environ.get("SKALAXC_MODEL_PATH"):
+    # An empty value would make the library fall back to its build-time path.
+    _os.environ["SKALAXC_MODEL_PATH"] = str(MODEL_DIR)
 
 from ._skalaxc import (  # noqa: E402
     Atom,
@@ -116,6 +118,7 @@ __all__ = [
     "PYTHON_LAYOUT",
     "SKALAXC_VERSION",
     "TORCH_CUDA_VERSION",
+    "TORCH_CXX11_ABI",
     "TORCH_VERSION",
     "Atom",
     "AtomicGridSize",

@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import hashlib
+import os
+import subprocess
 import sys
 from pathlib import Path
 
@@ -133,8 +135,98 @@ def test_density_validation_rejects_wrong_shape() -> None:
     wrong_shape = np.zeros((integrator.nbf, integrator.nbf - 1), order="F")
     density = np.zeros((integrator.nbf, integrator.nbf), order="F")
 
-    with pytest.raises(ValueError, match="shape"):
+    # The integrator rejects the shape (collectively under MPI), not the binding.
+    with pytest.raises(skalaxc.SkalaXCError, match="nbf"):
         integrator.eval_exc_vxc(wrong_shape, density)
+    with pytest.raises(skalaxc.SkalaXCError, match="nbf"):
+        integrator.eval_exc_vxc(density, wrong_shape)
+    with pytest.raises(skalaxc.SkalaXCError, match="nbf|gradient"):
+        integrator.eval_exc_grad(wrong_shape, density)
+    with pytest.raises(skalaxc.SkalaXCError, match="nbf|gradient"):
+        integrator.eval_exc_grad(density, wrong_shape)
+
+
+def test_open_shell_density_has_an_odd_spin_potential() -> None:
+    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+    integrator = build_integrator(fixture)
+    with h5py.File(fixture) as reference:
+        scalar_density = np.asfortranarray(reference["/DENSITY_SCALAR"])
+    # The reference fixtures are closed shell; polarize the density by hand.
+    spin_density = np.asfortranarray(0.2 * scalar_density)
+
+    energy, _, spin_potential = integrator.eval_exc_vxc(scalar_density, spin_density)
+    flipped_energy, _, flipped_spin_potential = integrator.eval_exc_vxc(
+        scalar_density, -spin_density
+    )
+
+    assert np.abs(spin_potential).max() > 1e-4
+    assert flipped_energy == pytest.approx(energy, rel=1e-10)
+    np.testing.assert_allclose(flipped_spin_potential, -spin_potential, atol=1e-10)
+
+
+def test_reset_diagnostics_clears_evaluation_counters() -> None:
+    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+    integrator = build_integrator(fixture)
+    with h5py.File(fixture) as reference:
+        density = np.asfortranarray(reference["/DENSITY_SCALAR"])
+    integrator.eval_exc_vxc(density, np.zeros_like(density, order="F"))
+    before = integrator.diagnostics()
+    assert before.exc_vxc_calls == 1
+    assert before.domains > 0
+    assert before.model_batches > 0
+
+    integrator.reset_diagnostics()
+
+    # Evaluation counters are cleared; setup topology such as points persists.
+    after = integrator.diagnostics()
+    assert after.exc_vxc_calls == 0
+    assert after.domains == 0
+    assert after.model_batches == 0
+    assert after.points == before.points
+
+
+def test_diagnostics_expose_every_field_of_the_native_snapshot() -> None:
+    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+    integrator = build_integrator(fixture)
+    diagnostics = integrator.diagnostics()
+    for name in (
+        "configured_model_batches",
+        "task_points_min",
+        "task_points_max",
+        "task_basis_min",
+        "task_basis_max",
+        "model_batch_points_min",
+        "model_batch_points_max",
+        "max_domains_per_model_batch",
+    ):
+        assert isinstance(getattr(diagnostics, name), int)
+
+
+def test_molecule_and_basis_accept_negative_indices() -> None:
+    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+    molecule = skalaxc.Molecule.from_hdf5(str(fixture))
+    basis = skalaxc.BasisSet.from_hdf5(str(fixture))
+    assert molecule[-1].atomic_number == molecule[len(molecule) - 1].atomic_number
+    assert basis[-1].angular_momentum == basis[len(basis) - 1].angular_momentum
+    with pytest.raises(IndexError):
+        molecule[-len(molecule) - 1]
+    with pytest.raises(IndexError):
+        basis[len(basis)]
+
+
+def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
+    code = (
+        "import skalaxc; skalaxc.Functional('LDA'); "
+        "import os; assert os.environ['SKALAXC_MODEL_PATH'] == str(skalaxc.MODEL_DIR)"
+    )
+    result = subprocess.run(
+        [sys.executable, "-c", code],
+        env={**os.environ, "SKALAXC_MODEL_PATH": ""},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stderr
 
 
 def test_density_inputs_are_coerced_to_float64_fortran_order() -> None:

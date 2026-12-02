@@ -6,14 +6,15 @@ import sys
 import h5py
 import numpy as np
 import pytest
-from mpi4py import MPI
 from test_integration import REFERENCE_DATA, build_integrator
 
 import skalaxc
 
-pytestmark = pytest.mark.skipif(
-    not skalaxc.MPI_ENABLED, reason="SkalaXC was built without MPI"
-)
+# mpi4py is only installed in the MPI environments; skip before importing it.
+if not skalaxc.MPI_ENABLED:
+    pytest.skip("SkalaXC was built without MPI", allow_module_level=True)
+
+from mpi4py import MPI  # noqa: E402
 
 
 def test_runtime_requires_valid_explicit_intracommunicator() -> None:
@@ -57,6 +58,7 @@ def test_integrator_retains_communicator_owner() -> None:
 def test_explicit_subcommunicator_evaluation() -> None:
     world = MPI.COMM_WORLD
     communicator = world.Split(color=0, key=world.size - world.rank)
+    runtime = integrator = None
     try:
         runtime = skalaxc.RuntimeEnvironment(communicator)
         assert runtime.rank == communicator.rank
@@ -70,6 +72,8 @@ def test_explicit_subcommunicator_evaluation() -> None:
         energies = communicator.allgather(energy)
         assert energies == pytest.approx([energies[0]] * communicator.size)
     finally:
+        # Objects built on a communicator must go before the communicator is freed.
+        del integrator, runtime
         communicator.Free()
 
 

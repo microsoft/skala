@@ -8,7 +8,9 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <new>
 #include <stdexcept>
@@ -127,11 +129,24 @@ struct PythonIntegrator {
   std::int64_t natoms;
 };
 
-Matrix matrix_view(const InputMatrix& array, std::int64_t expected_size) {
-  if (array.shape(0) != static_cast<std::size_t>(expected_size) ||
-      array.shape(1) != static_cast<std::size_t>(expected_size))
-    throw nb::value_error("density matrices must have shape (nbf, nbf)");
-  return Matrix(expected_size, expected_size, array.data());
+// Python sequence indexing: negative indices count from the end.
+std::size_t sequence_index(std::ptrdiff_t index, std::size_t size) {
+  if (index < 0) index += static_cast<std::ptrdiff_t>(size);
+  if (index < 0 || static_cast<std::size_t>(index) >= size)
+    throw nb::index_error();
+  return static_cast<std::size_t>(index);
+}
+
+// Wrap the array with its own extents. A matrix of the wrong shape is rejected
+// by the integrator inside its collective error handling, so one rank passing a
+// bad array fails every rank instead of leaving the others in a collective.
+Matrix matrix_view(const InputMatrix& array) {
+  constexpr auto limit =
+      static_cast<std::size_t>(std::numeric_limits<std::int64_t>::max());
+  if (array.shape(0) > limit || array.shape(1) > limit)
+    throw nb::value_error("density matrix is too large");
+  return Matrix(static_cast<std::int64_t>(array.shape(0)),
+                static_cast<std::int64_t>(array.shape(1)), array.data());
 }
 
 OutputMatrix move_matrix_to_numpy(Matrix&& matrix) {
@@ -317,6 +332,18 @@ NB_MODULE(_skalaxc, module) {
       .def_ro("tasks", &SkalaXC::DiagnosticsSnapshot::tasks)
       .def_ro("points", &SkalaXC::DiagnosticsSnapshot::points)
       .def_ro("local_atoms", &SkalaXC::DiagnosticsSnapshot::local_atoms)
+      .def_ro("configured_model_batches",
+              &SkalaXC::DiagnosticsSnapshot::configured_model_batches)
+      .def_ro("task_points_min", &SkalaXC::DiagnosticsSnapshot::task_points_min)
+      .def_ro("task_points_max", &SkalaXC::DiagnosticsSnapshot::task_points_max)
+      .def_ro("task_basis_min", &SkalaXC::DiagnosticsSnapshot::task_basis_min)
+      .def_ro("task_basis_max", &SkalaXC::DiagnosticsSnapshot::task_basis_max)
+      .def_ro("model_batch_points_min",
+              &SkalaXC::DiagnosticsSnapshot::model_batch_points_min)
+      .def_ro("model_batch_points_max",
+              &SkalaXC::DiagnosticsSnapshot::model_batch_points_max)
+      .def_ro("max_domains_per_model_batch",
+              &SkalaXC::DiagnosticsSnapshot::max_domains_per_model_batch)
       .def("timing", &SkalaXC::DiagnosticsSnapshot::timing,
            nb::rv_policy::reference_internal, "metric"_a);
 
@@ -358,15 +385,13 @@ NB_MODULE(_skalaxc, module) {
       .def("__len__", &SkalaXC::Molecule::natoms)
       .def("__getitem__",
            [](const SkalaXC::Molecule& molecule,
-              std::size_t index) -> SkalaXC::Atom {
-             if (index >= molecule.size()) throw nb::index_error();
-             return molecule[index];
+              std::ptrdiff_t index) -> SkalaXC::Atom {
+             return molecule[sequence_index(index, molecule.size())];
            })
       .def("__setitem__",
-           [](SkalaXC::Molecule& molecule, std::size_t index,
+           [](SkalaXC::Molecule& molecule, std::ptrdiff_t index,
               const SkalaXC::Atom& atom) {
-             if (index >= molecule.size()) throw nb::index_error();
-             molecule[index] = atom;
+             molecule[sequence_index(index, molecule.size())] = atom;
            })
       .def_prop_ro("natoms", &SkalaXC::Molecule::natoms);
 
@@ -434,15 +459,13 @@ NB_MODULE(_skalaxc, module) {
            [](const SkalaXC::BasisSet<double>& basis) { return basis.size(); })
       .def("__getitem__",
            [](const SkalaXC::BasisSet<double>& basis,
-              std::size_t index) -> Shell {
-             if (index >= basis.size()) throw nb::index_error();
-             return basis[index];
+              std::ptrdiff_t index) -> Shell {
+             return basis[sequence_index(index, basis.size())];
            })
       .def("__setitem__",
-           [](SkalaXC::BasisSet<double>& basis, std::size_t index,
+           [](SkalaXC::BasisSet<double>& basis, std::ptrdiff_t index,
               const Shell& shell) {
-             if (index >= basis.size()) throw nb::index_error();
-             basis[index] = shell;
+             basis[sequence_index(index, basis.size())] = shell;
            })
       .def_prop_ro("nshells", &SkalaXC::BasisSet<double>::nshells)
       .def_prop_ro("nbf", &SkalaXC::BasisSet<double>::nbf)
@@ -559,8 +582,8 @@ NB_MODULE(_skalaxc, module) {
           "eval_exc_vxc",
           [](PythonIntegrator& integrator, const InputMatrix& scalar_density,
              const InputMatrix& spin_density) {
-            Matrix scalar = matrix_view(scalar_density, integrator.nbf);
-            Matrix spin = matrix_view(spin_density, integrator.nbf);
+            Matrix scalar = matrix_view(scalar_density);
+            Matrix spin = matrix_view(spin_density);
             auto result = [&] {
               nb::gil_scoped_release release;
               return integrator.value.eval_exc_vxc(scalar, spin);
@@ -578,8 +601,8 @@ NB_MODULE(_skalaxc, module) {
           "eval_exc_grad",
           [](PythonIntegrator& integrator, const InputMatrix& scalar_density,
              const InputMatrix& spin_density) {
-            Matrix scalar = matrix_view(scalar_density, integrator.nbf);
-            Matrix spin = matrix_view(spin_density, integrator.nbf);
+            Matrix scalar = matrix_view(scalar_density);
+            Matrix spin = matrix_view(spin_density);
 
             auto result = [&] {
               nb::gil_scoped_release release;
