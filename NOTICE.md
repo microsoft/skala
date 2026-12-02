@@ -30,9 +30,11 @@ THE SOFTWARE.
 
 #### Component.
 
-GauXC reference data in SkalaXC/tests/ref_data (h2o2_def2-tzvp.hdf5 and the
-skala_he_def2qzvp_*_uks.hdf5 files, copied from the GauXC repository,
-https://github.com/wavefunction91/GauXC)
+GauXC (https://github.com/wavefunction91/GauXC): the SkalaXC library
+(SkalaXC/) is built on, and statically embeds, GauXC, and its reference data in
+SkalaXC/tests/ref_data was copied from GauXC (h2o2_def2-tzvp.hdf5 from the
+GauXC repository; skala_he_def2qzvp_*_uks.hdf5 from the GauXC-Skala release,
+where they are named onedft_he_def2qzvp_*_uks.hdf5)
 
 #### Open Source License/Copyright Notice.
 
