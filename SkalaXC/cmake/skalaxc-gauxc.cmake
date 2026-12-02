@@ -4,9 +4,9 @@
 # SkalaXC can reuse GauXC's internal components (LocalWorkDriver, LoadBalancer,
 # MolecularWeights, collocation, HDF5 I/O, ...).
 #
-# GauXC is vendored as a git submodule at SkalaXC/external/GauXC, pinned to the
-# exact commit the ML port was validated against. Initialize it with:
-#     git submodule update --init SkalaXC/external/GauXC
+# GauXC is fetched at the exact commit the ML port was validated against
+# (SKALAXC_GAUXC_GIT_TAG). To build against an existing checkout instead, set
+# SKALAXC_GAUXC_SOURCE_DIR.
 #
 # GauXC's `gauxc` target publishes ${GauXC}/src on its PUBLIC BUILD_INTERFACE
 # include path, so a source-tree (add_subdirectory) build is what grants SkalaXC
@@ -15,21 +15,14 @@
 #
 # GauXC is never modified. All SkalaXC-specific code lives under skala/SkalaXC.
 
-# Path to the GauXC master source tree. Defaults to the bundled submodule; can
-# be overridden to point at an existing checkout.
-set(SKALAXC_GAUXC_SOURCE_DIR "${PROJECT_SOURCE_DIR}/external/GauXC"
-    CACHE PATH "Path to an unmodified GauXC master source tree")
+# Optional path to an existing, unmodified GauXC master source tree. When empty
+# (the default) the pinned revision below is fetched.
+set(SKALAXC_GAUXC_SOURCE_DIR "" CACHE PATH
+    "Use this GauXC source tree instead of fetching the pinned revision")
 
-# Resolved path to GauXC test fixtures used by SkalaXC integration tests.
-# This may differ from SKALAXC_GAUXC_SOURCE_DIR when GauXC is acquired through
-# FetchContent fallback.
-set(SKALAXC_GAUXC_REF_DATA_DIR "${SKALAXC_GAUXC_SOURCE_DIR}/tests/ref_data"
-  CACHE PATH "Path to GauXC reference fixture directory")
-
-# Commit the submodule is pinned to; also used to pin the FetchContent fallback
-# so both acquisition paths yield an identical, reproducible GauXC.
+# The GauXC commit SkalaXC is validated against.
 set(SKALAXC_GAUXC_GIT_TAG "554bef7495b2a93f16a2fdedabf4e1cdcb3a1faf"
-    CACHE STRING "GauXC commit to use when fetching (fallback only)")
+    CACHE STRING "GauXC commit to fetch")
 
 # GauXC build options. Master has no ONEDFT/skala option -- SkalaXC provides the
 # ML functional itself. Match GauXC's HDF5 support to the public SkalaXC option
@@ -142,25 +135,22 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR
   set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 endif()
 
-if(EXISTS "${SKALAXC_GAUXC_SOURCE_DIR}/CMakeLists.txt")
+if(SKALAXC_GAUXC_SOURCE_DIR)
+  if(NOT EXISTS "${SKALAXC_GAUXC_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR
+      "SKALAXC_GAUXC_SOURCE_DIR=${SKALAXC_GAUXC_SOURCE_DIR} is not a GauXC "
+      "source tree (no CMakeLists.txt). Unset it to fetch ${SKALAXC_GAUXC_GIT_TAG}.")
+  endif()
   message(STATUS "SkalaXC: using GauXC source tree at ${SKALAXC_GAUXC_SOURCE_DIR}")
   set(_skalaxc_gauxc_source_dir "${SKALAXC_GAUXC_SOURCE_DIR}")
   set(_skalaxc_gauxc_binary_dir "${CMAKE_BINARY_DIR}/gauxc-master")
-  set(SKALAXC_GAUXC_REF_DATA_DIR "${SKALAXC_GAUXC_SOURCE_DIR}/tests/ref_data"
-      CACHE PATH "Path to GauXC reference fixture directory" FORCE)
   add_subdirectory(
     ${SKALAXC_GAUXC_SOURCE_DIR}
     ${CMAKE_BINARY_DIR}/gauxc-master
     EXCLUDE_FROM_ALL
   )
 else()
-  # The submodule has not been initialized (and no override was given). Fall back
-  # to fetching the pinned commit so the build still works (e.g. from a source
-  # tarball) -- but `git submodule update --init` is the intended path.
-  message(STATUS
-    "SkalaXC: GauXC not found at ${SKALAXC_GAUXC_SOURCE_DIR} "
-    "(run: git submodule update --init SkalaXC/external/GauXC). "
-    "Falling back to FetchContent at ${SKALAXC_GAUXC_GIT_TAG}.")
+  message(STATUS "SkalaXC: fetching GauXC at ${SKALAXC_GAUXC_GIT_TAG}")
   include(FetchContent)
   set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Disable FC Updates")
   FetchContent_Declare(
@@ -171,8 +161,6 @@ else()
   FetchContent_MakeAvailable(gauxc)
   set(_skalaxc_gauxc_source_dir "${gauxc_SOURCE_DIR}")
   set(_skalaxc_gauxc_binary_dir "${gauxc_BINARY_DIR}")
-  set(SKALAXC_GAUXC_REF_DATA_DIR "${gauxc_SOURCE_DIR}/tests/ref_data"
-      CACHE PATH "Path to GauXC reference fixture directory" FORCE)
 endif()
 
 # Keep the requested source path distinct from the acquired checkout.

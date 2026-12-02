@@ -48,7 +48,7 @@ OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,sm ctest --test-dir SkalaXC/build-mpi --timeo
 OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,tcp OMPI_MCA_btl_tcp_if_include=lo ctest ...
 ```
 
-Native CI covers serial and MPI host builds. The serial job exercises the
-GauXC FetchContent fallback; MPI uses the pinned submodule. Parser sources
-and fixtures use the resolved source directory for both routes. Existing
+Native CI covers serial and MPI host builds, which fetch the pinned GauXC
+revision. The test basis parser sources come from that GauXC tree; the
+numerical fixtures live in `ref_data/`. Existing
 GauXC, LibTorch, and FTorch workflows remain separate and unchanged.

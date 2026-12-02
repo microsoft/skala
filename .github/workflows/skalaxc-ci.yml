@@ -32,18 +32,14 @@ jobs:
         include:
           - environment: skalaxc-python-host
             mpi: 'OFF'
-            submodules: 'false'
           - environment: skalaxc-python-mpi
             mpi: 'ON'
-            submodules: recursive
     env:
       OMP_NUM_THREADS: '4'
       OMPI_MCA_pml: ob1
       OMPI_MCA_btl: self,tcp
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          submodules: ${{ matrix.submodules }}
       - uses: ./.github/actions/setup-pixi
         with:
           environment: ${{ matrix.environment }}
