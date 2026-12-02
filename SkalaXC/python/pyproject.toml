@@ -30,6 +30,7 @@ minimum-version = "build-system.requires"
 cmake.version = ">=3.21"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/skalaxc"]
+wheel.exclude = ["**/_build_info.py.in"]
 
 [tool.scikit-build.cmake.define]
 SkalaXC_DIR = { env = "SkalaXC_DIR" }

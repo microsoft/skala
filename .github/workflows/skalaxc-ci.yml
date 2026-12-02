@@ -56,6 +56,7 @@ jobs:
           -DSKALAXC_ENABLE_MPI=${{ matrix.mpi }}
           -DMPIEXEC_PREFLAGS=--oversubscribe
           -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/SkalaXC/install
+          $(python SkalaXC/python/tools/torch_config.py --format cmake)
       - name: Build and test
         run: |
           cmake --build SkalaXC/build --parallel 2

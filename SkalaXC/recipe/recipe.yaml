@@ -159,6 +159,7 @@ outputs:
         file: build-python.sh
       files:
         - lib/python*/site-packages/skalaxc/**
+        - lib/python*/site-packages/skalaxc-*.dist-info/**
     requirements:
       build:
         - if: cuda == "cpu"

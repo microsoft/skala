@@ -20,7 +20,8 @@ then select that exact installation for the Python build:
    pixi install --locked -e skalaxc-python-host
    pixi run -e skalaxc-python-host cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
      -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_BUILD_TESTS=ON \
-     -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-python"
+     -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-python" \
+     $(pixi run -e skalaxc-python-host python SkalaXC/python/tools/torch_config.py --format cmake)
    pixi run -e skalaxc-python-host cmake --build SkalaXC/build-python --parallel 4
    pixi run -e skalaxc-python-host cmake --install SkalaXC/build-python
    SkalaXC_DIR="$PWD/SkalaXC/install-python/lib/cmake/SkalaXC" \
