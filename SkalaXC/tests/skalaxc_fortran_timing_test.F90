@@ -6,8 +6,31 @@
 program skalaxc_fortran_timing_test
    use, intrinsic :: iso_c_binding
    use skalaxc
+#ifdef SKALAXC_HAS_MPI
+   use mpi
+#endif
    implicit none
 
+#ifdef SKALAXC_HAS_MPI
+   integer :: ierr
+#endif
+   character(len=16) :: mode
+
+   mode = ''
+   if (command_argument_count() >= 1) call get_command_argument(1, mode)
+#ifdef SKALAXC_HAS_MPI
+   call MPI_Init(ierr)
+#endif
+   ! The handles are scoped so they are released before MPI_Finalize.
+   call run(trim(mode))
+#ifdef SKALAXC_HAS_MPI
+   call MPI_Finalize(ierr)
+#endif
+
+contains
+
+   subroutine run(mode)
+   character(len=*), intent(in) :: mode
    type(skalaxc_runtime_environment_t) :: rt
    type(skalaxc_molecule_t) :: mol
    type(skalaxc_basisset_t) :: basis
@@ -21,11 +44,7 @@ program skalaxc_fortran_timing_test
    integer(c_int32_t) :: shell_l(2), shell_pure(2), shell_nprim(2)
    real(c_double) :: xyz(6), exponents(6), coefficients(6)
    real(c_double) :: Ps(4), Pz(4), VXCs(4), VXCz(4), exc
-   character(len=16) :: mode
    integer(c_int) :: status
-
-   mode = ''
-   if (command_argument_count() >= 1) call get_command_argument(1, mode)
 
    atomic_numbers = [1_c_int64_t, 1_c_int64_t]
    shell_l = 0_c_int32_t
@@ -40,9 +59,13 @@ program skalaxc_fortran_timing_test
    Pz = 0.0_c_double
 
    timing = skalaxc_timing_settings_default()
-   if (trim(mode) == 'debug') timing%debug_logging = 1_c_int32_t
+   if (mode == 'debug') timing%debug_logging = 1_c_int32_t
 
+#ifdef SKALAXC_HAS_MPI
+   status = skalaxc_runtime_environment_create(rt, MPI_COMM_SELF)
+#else
    status = skalaxc_runtime_environment_create(rt)
+#endif
    if (status == SKALAXC_SUCCESS) status = mol%from_arrays(atomic_numbers, xyz)
    if (status == SKALAXC_SUCCESS) status = basis%from_arrays(shell_l, shell_pure, xyz, &
                                                              shell_nprim, exponents, coefficients)
@@ -58,5 +81,6 @@ program skalaxc_fortran_timing_test
       write (*, '(A,A)') '[FAIL] Fortran timing settings: ', trim(skalaxc_last_error())
       stop 1
    end if
-   write (*, '(A,A)') '[PASS] Fortran timing settings, mode: ', trim(mode)
+   write (*, '(A,A)') '[PASS] Fortran timing settings, mode: ', mode
+   end subroutine run
 end program skalaxc_fortran_timing_test

@@ -448,6 +448,11 @@ if(SKALAXC_BUILD_FORTRAN)
   # The timing settings reach the library: debug logging is observable on stderr.
   add_executable(skalaxc_fortran_timing_test skalaxc_fortran_timing_test.F90)
   target_link_libraries(skalaxc_fortran_timing_test PRIVATE skalaxc_fortran)
+  if(SKALAXC_ENABLE_MPI)
+    find_package(MPI REQUIRED COMPONENTS Fortran)
+    target_compile_definitions(skalaxc_fortran_timing_test PRIVATE SKALAXC_HAS_MPI)
+    target_link_libraries(skalaxc_fortran_timing_test PRIVATE MPI::MPI_Fortran)
+  endif()
   add_test(NAME skalaxc_fortran_timing.debug_logging
     COMMAND skalaxc_fortran_timing_test debug)
   add_test(NAME skalaxc_fortran_timing.quiet
