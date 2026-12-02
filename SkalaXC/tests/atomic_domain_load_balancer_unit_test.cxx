@@ -29,7 +29,7 @@ TEST_CASE("atomic domains belong to one runtime rank",
 #endif
 
   const std::string fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
   GauXC::Molecule molecule;
   GauXC::BasisSet<double> basis;
   GauXC::read_hdf5_record(molecule, fixture, "/MOLECULE");

@@ -21,7 +21,7 @@ program skalaxc_fortran_test
    use hdf5
    implicit none
 
-   character(len=1024) :: ref_dir, gauxc_dir
+   character(len=1024) :: ref_dir
    integer :: nargs, herr, failures, total
 #ifdef SKALAXC_HAS_MPI
    integer :: mpi_err
@@ -29,12 +29,11 @@ program skalaxc_fortran_test
    character(len=1024) :: path
 
    nargs = command_argument_count()
-   if (nargs < 2) then
-      write (*, *) 'usage: skalaxc_fortran_test <ref_data_dir> <gauxc_ref_dir>'
+   if (nargs < 1) then
+      write (*, *) 'usage: skalaxc_fortran_test <ref_data_dir>'
       stop 2
    end if
    call get_command_argument(1, ref_dir)
-   call get_command_argument(2, gauxc_dir)
 
 #ifdef SKALAXC_HAS_MPI
    block
@@ -133,7 +132,7 @@ program skalaxc_fortran_test
    total = total + 1
 #endif
 
-   path = trim(gauxc_dir)//'/h2o2_def2-tzvp.hdf5'
+   path = trim(ref_dir)//'/h2o2_def2-tzvp.hdf5'
    failures = failures + run_gradient_case(trim(path), 'TPSS', &
                                            skalaxc_executionspace%host, 'H2O2 gradient')
    total = total + 1
@@ -144,7 +143,7 @@ program skalaxc_fortran_test
                                   'HE/def2-qzvp/tpss [cuda]', skalaxc_executionspace%device)
    total = total + 1
 
-   path = trim(gauxc_dir)//'/h2o2_def2-tzvp.hdf5'
+   path = trim(ref_dir)//'/h2o2_def2-tzvp.hdf5'
    ! The current TPSS trace can exceed sm_120 resources during backward.
    ! PBE keeps this language-binding test focused on the public gradient API
    ! until TPSS is retraced with a smaller TensorExpr kernel.

@@ -754,7 +754,7 @@ int main() {
   }
 
   const std::string gradient_fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
   if (!gradient_api_works(gradient_fixture)) {
     std::printf("[FAIL] public gradient API validation failed\n");
     ++failures;

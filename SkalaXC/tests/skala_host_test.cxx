@@ -284,7 +284,7 @@ TEST_CASE("Host domain batching modes are numerically equivalent",
           "[skala][host-batching]") {
   GauXC::RuntimeEnvironment rt{GAUXC_MPI_CODE(MPI_COMM_WORLD)};
   const std::string fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
 
   GauXC::Molecule molecule;
   GauXC::BasisSet<double> basis;
@@ -354,7 +354,7 @@ TEST_CASE("Host domain batching modes are numerically equivalent",
 TEST_CASE("Skala host gradient", "[skala][host-gradient]") {
   GauXC::RuntimeEnvironment rt{GAUXC_MPI_CODE(MPI_COMM_WORLD)};
   const std::string fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
 
   GauXC::Molecule mol;
   GauXC::BasisSet<double> basis;

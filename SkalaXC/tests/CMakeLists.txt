@@ -97,9 +97,9 @@ add_executable(skalaxc_unit_test
   skala_mpi_subcomm_unit_test.cxx
   skala_traditional_integration_test.cxx
   # GauXC's Gaussian-94 basis parser lives in its test tree and is not part of
-  # the `gauxc` library target. Use the resolved checkout for either acquisition
-  # route, so listing this file here compiles the parser directly
-  # into the integration-test executable without modifying the submodule.
+  # the `gauxc` library target. Use the resolved GauXC source tree, so listing
+  # this file here compiles the parser directly into the integration-test
+  # executable without modifying GauXC.
   ${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/tests/basis/parse_basis.cxx
 )
 if(SKALAXC_HAS_HDF5)
@@ -138,7 +138,6 @@ target_link_libraries(skalaxc_unit_test PRIVATE
 target_compile_features(skalaxc_unit_test PRIVATE cxx_std_17)
 target_compile_definitions(skalaxc_unit_test PRIVATE
   SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data"
-  SKALAXC_GAUXC_REF_DATA_PATH="${SKALAXC_GAUXC_REF_DATA_DIR}"
   SKALAXC_TEST_BASIS_PATH="${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/tests/basis/old"
   SKALAXC_MODEL_PATH="${SKALAXC_MODEL_PATH}"
 )
@@ -277,7 +276,6 @@ if(SKALAXC_HAS_HDF5)
   target_compile_definitions(skalaxc_public_api_test PRIVATE
     SKALAXC_EXPECTED_VERSION="${PROJECT_VERSION}"
     SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data"
-    SKALAXC_GAUXC_REF_DATA_PATH="${SKALAXC_GAUXC_REF_DATA_DIR}"
   )
   add_test(NAME skalaxc_public_api COMMAND skalaxc_public_api_test)
   set_tests_properties(skalaxc_public_api PROPERTIES
@@ -316,8 +314,7 @@ if(SKALAXC_HAS_HDF5 AND HDF5_FOUND AND HDF5_C_LIBRARIES)
   endif()
   target_compile_definitions(skalaxc_c_api_test PRIVATE
     SKALAXC_EXPECTED_VERSION="${PROJECT_VERSION}"
-    SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data"
-    SKALAXC_GAUXC_REF_DATA_PATH="${SKALAXC_GAUXC_REF_DATA_DIR}")
+    SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data")
   add_test(NAME skalaxc_c_api COMMAND skalaxc_c_api_test)
   set_tests_properties(skalaxc_c_api PROPERTIES
     ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
@@ -406,8 +403,7 @@ if(SKALAXC_BUILD_FORTRAN AND SKALAXC_HAS_HDF5)
       skalaxc_fortran ${HDF5_Fortran_LIBRARIES})
     target_include_directories(skalaxc_fortran_test PRIVATE ${HDF5_Fortran_INCLUDE_DIRS})
     add_test(NAME skalaxc_fortran
-      COMMAND skalaxc_fortran_test ${CMAKE_CURRENT_SOURCE_DIR}/ref_data
-        ${SKALAXC_GAUXC_REF_DATA_DIR})
+      COMMAND skalaxc_fortran_test ${CMAKE_CURRENT_SOURCE_DIR}/ref_data)
     set_tests_properties(skalaxc_fortran PROPERTIES
       ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
 
@@ -415,7 +411,7 @@ if(SKALAXC_BUILD_FORTRAN AND SKALAXC_HAS_HDF5)
       add_test(NAME skalaxc_fortran_mpi
         COMMAND ${MPIEXEC_EXECUTABLE} ${MPIEXEC_NUMPROC_FLAG} 2
           ${MPIEXEC_PREFLAGS} $<TARGET_FILE:skalaxc_fortran_test>
-          ${CMAKE_CURRENT_SOURCE_DIR}/ref_data ${SKALAXC_GAUXC_REF_DATA_DIR}
+          ${CMAKE_CURRENT_SOURCE_DIR}/ref_data
           ${MPIEXEC_POSTFLAGS})
       set_tests_properties(skalaxc_fortran_mpi PROPERTIES
         TIMEOUT 600
