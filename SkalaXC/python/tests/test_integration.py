@@ -13,6 +13,9 @@ import pytest
 import skalaxc
 
 REFERENCE_DATA = Path(__file__).parents[2] / "tests" / "ref_data"
+requires_hdf5 = pytest.mark.skipif(
+    not skalaxc.HDF5_ENABLED, reason="SkalaXC was built without HDF5 support"
+)
 SKALA_1_1_REV1_SHA256 = (
     "7f3e8622e1eb520ccd88a55464c3e359ac4d7e5ccbd1fb77a26afa1e1c20a5cd"
 )
@@ -84,6 +87,7 @@ def build_integrator(
         ("skala_he_def2qzvp_tpss_uks.hdf5", "TPSS"),
     ],
 )
+@requires_hdf5
 def test_exc_vxc_matches_native_reference(filename: str, model: str) -> None:
     fixture = REFERENCE_DATA / filename
     integrator = build_integrator(fixture, model)
@@ -110,6 +114,7 @@ def test_exc_vxc_matches_native_reference(filename: str, model: str) -> None:
     assert integrator.diagnostics().exc_vxc_calls == 1
 
 
+@requires_hdf5
 def test_packaged_skala_1_1_model_evaluates() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_tpss_uks.hdf5"
     model = skalaxc.MODEL_DIR / "skala-1.1.fun"
@@ -129,6 +134,7 @@ def test_packaged_skala_1_1_model_evaluates() -> None:
     assert spin_potential.shape == (integrator.nbf, integrator.nbf)
 
 
+@requires_hdf5
 def test_density_validation_rejects_wrong_shape() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     integrator = build_integrator(fixture)
@@ -146,6 +152,7 @@ def test_density_validation_rejects_wrong_shape() -> None:
         integrator.eval_exc_grad(density, wrong_shape)
 
 
+@requires_hdf5
 def test_open_shell_density_has_an_odd_spin_potential() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     integrator = build_integrator(fixture)
@@ -164,6 +171,7 @@ def test_open_shell_density_has_an_odd_spin_potential() -> None:
     np.testing.assert_allclose(flipped_spin_potential, -spin_potential, atol=1e-10)
 
 
+@requires_hdf5
 def test_reset_diagnostics_clears_evaluation_counters() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     integrator = build_integrator(fixture)
@@ -185,6 +193,7 @@ def test_reset_diagnostics_clears_evaluation_counters() -> None:
     assert after.points == before.points
 
 
+@requires_hdf5
 def test_diagnostics_expose_every_field_of_the_native_snapshot() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     integrator = build_integrator(fixture)
@@ -219,10 +228,13 @@ def test_molecule_and_basis_use_python_sequence_indexing() -> None:
         with pytest.raises(IndexError):
             molecule[bad] = skalaxc.Atom(1, 0.0, 0.0, 0.0)
 
-    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
-    basis = skalaxc.BasisSet.from_hdf5(str(fixture))
+    basis = skalaxc.BasisSet()
+    for angular_momentum in (0, 1, 2):
+        basis.append(
+            skalaxc.Shell(angular_momentum, True, [1.0], [1.0], [0.0, 0.0, 0.0])
+        )
     moments = [basis[index].angular_momentum for index in range(len(basis))]
-    assert len(set(moments)) > 1
+    assert moments == [0, 1, 2]
     for offset in range(1, len(basis) + 1):
         assert basis[-offset].angular_momentum == moments[-offset]
     first = basis[0]
@@ -235,6 +247,7 @@ def test_molecule_and_basis_use_python_sequence_indexing() -> None:
             basis[bad] = first
 
 
+@requires_hdf5
 def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     # Loading the model is what reads the variable, so build an integrator. The
@@ -249,7 +262,15 @@ def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
     )
     result = subprocess.run(
         [sys.executable, "-c", code],
-        env={**os.environ, "SKALAXC_MODEL_PATH": ""},
+        env={
+            **{
+                key: value
+                for key, value in os.environ.items()
+                # A child started under mpiexec must not join the parent's job.
+                if not key.startswith(("OMPI_", "PMIX_", "PMI_"))
+            },
+            "SKALAXC_MODEL_PATH": "",
+        },
         capture_output=True,
         text=True,
         check=False,
@@ -257,6 +278,7 @@ def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
     assert result.returncode == 0, result.stderr
 
 
+@requires_hdf5
 def test_density_inputs_are_coerced_to_float64_fortran_order() -> None:
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
     integrator = build_integrator(fixture)
@@ -307,6 +329,7 @@ def test_density_inputs_are_coerced_to_float64_fortran_order() -> None:
         assert actual[2].flags.f_contiguous
 
 
+@requires_hdf5
 def test_gradient_is_atom_major_and_tracks_diagnostics() -> None:
     # Copy of GauXC's tests/ref_data/h2o2_def2-tzvp.hdf5 (commit 554bef7).
     fixture = REFERENCE_DATA / "h2o2_def2-tzvp.hdf5"

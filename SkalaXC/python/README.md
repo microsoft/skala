@@ -21,8 +21,10 @@ directory with `SkalaXC_DIR` set to that prefix's CMake package directory.
 This contract is the same for pip, uv, conda, pixi, or another frontend.
 Binary recipes also set `SKALAXC_INSTALL_RPATH` while building the native stage:
 wheel layouts use `$ORIGIN/../torch/lib`, while conda/pixi layouts use
-`$ORIGIN/../../..` to reach the environment's `lib` directory. Multiple
-relative entries may be supplied as a CMake list. Packaged binaries must not
+`$ORIGIN` because `libskalaxc` is installed in the environment's `lib`
+directory next to Torch. (The Python extension sets its own RPATH: `$ORIGIN`
+for wheels, `$ORIGIN/../../..` for conda.) Multiple relative entries may be
+supplied as a CMake list. Packaged binaries must not
 retain staging-prefix paths.
 
 ## Evaluation

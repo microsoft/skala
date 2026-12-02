@@ -6,7 +6,7 @@ import sys
 import h5py
 import numpy as np
 import pytest
-from test_integration import REFERENCE_DATA, build_integrator
+from test_integration import REFERENCE_DATA, build_integrator, requires_hdf5
 
 import skalaxc
 
@@ -26,6 +26,10 @@ def test_runtime_requires_valid_explicit_intracommunicator() -> None:
         skalaxc.RuntimeEnvironment()
     with pytest.raises(TypeError, match="explicit mpi4py"):
         skalaxc.RuntimeEnvironment(None)
+    with pytest.raises(TypeError):
+        skalaxc.RuntimeEnvironment(123)
+    with pytest.raises(TypeError):
+        skalaxc.RuntimeEnvironment("world")
     with pytest.raises(ValueError, match="COMM_NULL"):
         skalaxc.RuntimeEnvironment(MPI.COMM_NULL)
 
@@ -35,6 +39,7 @@ def test_runtime_requires_valid_explicit_intracommunicator() -> None:
         skalaxc.RuntimeEnvironment(freed)
 
 
+@requires_hdf5
 def test_integrator_retains_communicator_owner() -> None:
     communicator = MPI.COMM_SELF.Dup()
     references_before = sys.getrefcount(communicator)
@@ -55,6 +60,7 @@ def test_integrator_retains_communicator_owner() -> None:
     communicator.Free()
 
 
+@requires_hdf5
 def test_explicit_subcommunicator_evaluation() -> None:
     world = MPI.COMM_WORLD
     communicator = world.Split(color=0, key=world.size - world.rank)
@@ -68,11 +74,45 @@ def test_explicit_subcommunicator_evaluation() -> None:
         with h5py.File(fixture) as reference:
             scalar_density = np.asfortranarray(reference["/DENSITY_SCALAR"])
             spin_density = np.asfortranarray(reference["/DENSITY_Z"])
+            energy_reference = float(np.asarray(reference["/EXC"]).reshape(-1)[0])
         energy, _, _ = integrator.eval_exc_vxc(scalar_density, spin_density)
+        assert energy == pytest.approx(energy_reference, rel=1e-5)
         energies = communicator.allgather(energy)
         assert energies == pytest.approx([energies[0]] * communicator.size)
     finally:
         # Objects built on a communicator must go before the communicator is freed.
+        del integrator, runtime
+        communicator.Free()
+
+
+@requires_hdf5
+def test_bad_density_on_one_rank_fails_every_rank() -> None:
+    world = MPI.COMM_WORLD
+    if world.size < 2:
+        pytest.skip("a collective failure needs at least two ranks")
+    communicator = world.Dup()
+    runtime = integrator = None
+    try:
+        runtime = skalaxc.RuntimeEnvironment(communicator)
+        fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+        integrator = build_integrator(fixture, runtime=runtime)
+        with h5py.File(fixture) as reference:
+            scalar_density = np.asfortranarray(reference["/DENSITY_SCALAR"])
+            spin_density = np.asfortranarray(reference["/DENSITY_Z"])
+            energy_reference = float(np.asarray(reference["/EXC"]).reshape(-1)[0])
+        # Rank 1 passes a matrix of the wrong shape. The integrator rejects it
+        # inside its collective error handling, so every rank must fail and none
+        # may be left waiting in the collective.
+        bad = np.zeros((integrator.nbf, integrator.nbf - 1), order="F")
+        scalar = bad if world.rank == 1 else scalar_density
+        with pytest.raises(skalaxc.SkalaXCError):
+            integrator.eval_exc_vxc(scalar, spin_density)
+        with pytest.raises(skalaxc.SkalaXCError):
+            integrator.eval_exc_grad(scalar, spin_density)
+        # The failure must leave the integrator usable.
+        energy, _, _ = integrator.eval_exc_vxc(scalar_density, spin_density)
+        assert energy == pytest.approx(energy_reference, rel=1e-5)
+    finally:
         del integrator, runtime
         communicator.Free()
 
