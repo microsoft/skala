@@ -16,7 +16,6 @@ then select that exact installation for the Python build:
 
 .. code-block:: bash
 
-   git submodule update --init SkalaXC/external/GauXC
    pixi install --locked -e skalaxc-python-host
    pixi run -e skalaxc-python-host cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
      -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_BUILD_TESTS=ON \
@@ -31,7 +30,6 @@ then select that exact installation for the Python build:
      python -m pytest -v SkalaXC/python/tests
 
 The package requires Python 3.11--3.13 and the supported Torch 2.13 minor line.
-The test suite uses additional numerical fixtures from the GauXC submodule.
 The native library and runtime Torch must have compatible versions and C++
 ABIs. The binding itself does not link Torch directly. The default wheel
 layout bundles the native library and models; conda packages use the
