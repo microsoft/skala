@@ -202,22 +202,57 @@ def test_diagnostics_expose_every_field_of_the_native_snapshot() -> None:
         assert isinstance(getattr(diagnostics, name), int)
 
 
-def test_molecule_and_basis_accept_negative_indices() -> None:
+def test_molecule_and_basis_use_python_sequence_indexing() -> None:
+    molecule = skalaxc.Molecule()
+    for atomic_number in (1, 2, 3):
+        molecule.append(skalaxc.Atom(atomic_number, 0.1 * atomic_number, 0.0, 0.0))
+    numbers = [molecule[index].atomic_number for index in range(len(molecule))]
+    assert numbers == [1, 2, 3]
+    for offset in range(1, len(molecule) + 1):
+        assert molecule[-offset].atomic_number == numbers[-offset]
+    molecule[-1] = skalaxc.Atom(4, 0.0, 0.0, 0.0)
+    molecule[-3] = skalaxc.Atom(5, 0.0, 0.0, 0.0)
+    assert [molecule[index].atomic_number for index in range(3)] == [5, 2, 4]
+    for bad in (3, -4):
+        with pytest.raises(IndexError):
+            molecule[bad]
+        with pytest.raises(IndexError):
+            molecule[bad] = skalaxc.Atom(1, 0.0, 0.0, 0.0)
+
     fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
-    molecule = skalaxc.Molecule.from_hdf5(str(fixture))
     basis = skalaxc.BasisSet.from_hdf5(str(fixture))
-    assert molecule[-1].atomic_number == molecule[len(molecule) - 1].atomic_number
-    assert basis[-1].angular_momentum == basis[len(basis) - 1].angular_momentum
-    with pytest.raises(IndexError):
-        molecule[-len(molecule) - 1]
-    with pytest.raises(IndexError):
-        basis[len(basis)]
+    moments = [basis[index].angular_momentum for index in range(len(basis))]
+    assert len(set(moments)) > 1
+    for offset in range(1, len(basis) + 1):
+        assert basis[-offset].angular_momentum == moments[-offset]
+    first = basis[0]
+    basis[-1] = first
+    assert basis[len(basis) - 1].angular_momentum == first.angular_momentum
+    for bad in (len(basis), -len(basis) - 1):
+        with pytest.raises(IndexError):
+            basis[bad]
+        with pytest.raises(IndexError):
+            basis[bad] = first
 
 
 def test_empty_model_path_variable_falls_back_to_the_package_models() -> None:
+    fixture = REFERENCE_DATA / "skala_he_def2qzvp_lda_uks.hdf5"
+    # Loading the model is what reads the variable, so build an integrator.
     code = (
-        "import skalaxc; skalaxc.Functional('LDA'); "
-        "import os; assert os.environ['SKALAXC_MODEL_PATH'] == str(skalaxc.MODEL_DIR)"
+        "import os, skalaxc\n"
+        f"fixture = {str(fixture)!r}\n"
+        "molecule = skalaxc.Molecule.from_hdf5(fixture)\n"
+        "basis = skalaxc.BasisSet.from_hdf5(fixture)\n"
+        "grid = skalaxc.MolGridFactory.create_default(molecule)\n"
+        "host = skalaxc.ExecutionSpace.HOST\n"
+        "runtime = skalaxc.RuntimeEnvironment()\n"
+        "balancer = skalaxc.LoadBalancerFactory(host).get_instance("
+        "runtime, molecule, grid, basis)\n"
+        "skalaxc.MolecularWeightsFactory(host).get_instance()"
+        ".modify_weights(balancer)\n"
+        "skalaxc.XCIntegratorFactory(host).get_instance("
+        "skalaxc.Functional('LDA'), balancer)\n"
+        "assert os.environ['SKALAXC_MODEL_PATH'] == str(skalaxc.MODEL_DIR)\n"
     )
     result = subprocess.run(
         [sys.executable, "-c", code],
