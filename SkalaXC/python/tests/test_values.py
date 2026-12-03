@@ -65,3 +65,22 @@ def test_container_index_bounds() -> None:
         _ = basis[1]
     with pytest.raises(IndexError):
         basis[1] = shell
+
+
+@pytest.mark.parametrize("angular_momentum", [-5, 7, 46340, 1073741824])
+def test_shell_rejects_unsupported_angular_momentum(angular_momentum: int) -> None:
+    # An out-of-range value would give a negative or overflowing basis size.
+    with pytest.raises(skalaxc.SkalaXCError, match="angular momentum"):
+        skalaxc.Shell(angular_momentum, True, [1.0], [1.0], [0.0, 0.0, 0.0])
+
+
+@pytest.mark.parametrize("atomic_number", [0, -1, 119])
+def test_atom_rejects_unsupported_atomic_number(atomic_number: int) -> None:
+    with pytest.raises(skalaxc.SkalaXCError, match="[Aa]tomic number"):
+        skalaxc.Atom(atomic_number, 0.0, 0.0, 0.0)
+
+
+def test_shell_accepts_every_supported_angular_momentum() -> None:
+    for angular_momentum in range(7):
+        shell = skalaxc.Shell(angular_momentum, True, [1.0], [1.0], [0.0, 0.0, 0.0])
+        assert shell.angular_momentum == angular_momentum
