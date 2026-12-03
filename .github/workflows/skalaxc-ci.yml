@@ -124,7 +124,7 @@ jobs:
           env -u SKALAXC_MODEL_PATH SkalaXC/build-relocated/installed_consumer_c_only
 
   # Option combinations that the main matrix does not build: no Fortran
-  # compiler at all, and Fortran without OpenMP.
+  # compiler at all, no HDF5, and Fortran without OpenMP.
   native-options:
     runs-on: ubuntu-latest
     strategy:
@@ -134,6 +134,10 @@ jobs:
           - name: no-fortran
             environment: gauxc-openmp
             options: -DSKALAXC_BUILD_FORTRAN=OFF
+            consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
+          - name: no-hdf5
+            environment: gauxc-openmp
+            options: -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_ENABLE_HDF5=OFF
             consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
           - name: no-openmp
             environment: gauxc-openmp-fortran

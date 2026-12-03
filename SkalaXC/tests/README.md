@@ -48,6 +48,11 @@ OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,sm ctest --test-dir SkalaXC/build-mpi --timeo
 OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,tcp OMPI_MCA_btl_tcp_if_include=lo ctest ...
 ```
 
+To run the C and C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer,
+configure with `-DSKALAXC_ENABLE_SANITIZERS=ON -DSKALAXC_BUILD_FORTRAN=OFF` and run
+`ASAN_OPTIONS=detect_leaks=0 ctest` (LibTorch reports leaks that are not SkalaXC's).
+The instrumented GauXC build takes a long time, so CI does not run it.
+
 Native CI covers serial and MPI host builds, which fetch the pinned GauXC
 revision. The test basis parser sources come from that GauXC tree; the
 numerical fixtures live in `ref_data/`. Existing
