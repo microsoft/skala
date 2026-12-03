@@ -51,6 +51,19 @@ if(DEFINED BUILD_SHARED_LIBS)
 endif()
 set(BUILD_SHARED_LIBS OFF)
 
+# GauXC puts __FILE__ into its exception messages, which SkalaXC re-throws.
+# Make those paths relative too, instead of naming the build machine's
+# directories. The flag only applies to the directories configured below.
+set(_skalaxc_saved_cxx_flags "${CMAKE_CXX_FLAGS}")
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  string(APPEND CMAKE_CXX_FLAGS
+    " -fmacro-prefix-map=${CMAKE_BINARY_DIR}/_deps=_deps")
+  if(SKALAXC_GAUXC_SOURCE_DIR)
+    string(APPEND CMAKE_CXX_FLAGS
+      " -fmacro-prefix-map=${SKALAXC_GAUXC_SOURCE_DIR}=GauXC")
+  endif()
+endif()
+
 # Installed packages may be shared libraries. These private C++ dependencies
 # must instead use GauXC's pinned source builds and our static/hidden settings.
 set(CMAKE_DISABLE_FIND_PACKAGE_ExchCXX TRUE)
@@ -204,6 +217,8 @@ unset(_skalaxc_integratorxx_populated)
 unset(_skalaxc_integratorxx_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)
+set(CMAKE_CXX_FLAGS "${_skalaxc_saved_cxx_flags}")
+unset(_skalaxc_saved_cxx_flags)
 if(_skalaxc_build_shared_libs_defined)
   set(BUILD_SHARED_LIBS "${_skalaxc_build_shared_libs}")
 else()

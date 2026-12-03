@@ -185,6 +185,10 @@ TEST_CASE("Model grid layout throws the SkalaXC exception type",
     REQUIRE(message.find("SkalaXC Exception (Invalid task parent atom)") !=
             std::string::npos);
     REQUIRE(message.find("model_grid_layout.cxx") != std::string::npos);
+#ifdef SKALAXC_EXPECT_RELATIVE_SOURCE_PATHS
+    // The message must not reveal the path of the machine that built the library.
+    REQUIRE(message.find("  File     SkalaXC/src/") != std::string::npos);
+#endif
     REQUIRE(message.find("  Function ") != std::string::npos);
     REQUIRE(message.find("  Line     ") != std::string::npos);
   }

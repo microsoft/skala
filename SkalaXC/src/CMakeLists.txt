@@ -152,6 +152,32 @@ unset(_skalaxc_interface_value)
 target_compile_features(skalaxc PUBLIC cxx_std_17)
 target_compile_definitions(skalaxc PRIVATE SKALAXC_BUILDING_LIBRARY)
 
+# SKALAXC_EXCEPTION puts __FILE__ into messages that reach users (through
+# skalaxc_last_error_message and the Python and Fortran bindings). Report paths
+# relative to the SkalaXC source directory, so neither those messages nor the
+# library carry the path of the machine that built it. Unlike
+# -ffile-prefix-map this leaves debug information alone. The same is done for
+# the private dependencies in cmake/skalaxc-gauxc.cmake.
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  # GauXC headers included from these sources can report their own paths too.
+  set(_skalaxc_path_maps
+    "-fmacro-prefix-map=${PROJECT_SOURCE_DIR}=SkalaXC"
+    "-fmacro-prefix-map=${CMAKE_BINARY_DIR}/_deps=_deps")
+  if(SKALAXC_GAUXC_SOURCE_DIR)
+    list(APPEND _skalaxc_path_maps
+      "-fmacro-prefix-map=${SKALAXC_GAUXC_SOURCE_DIR}=GauXC")
+  endif()
+  foreach(_skalaxc_target skalaxc skalaxc_core)
+    foreach(_skalaxc_map IN LISTS _skalaxc_path_maps)
+      target_compile_options(${_skalaxc_target} PRIVATE
+        "$<$<COMPILE_LANGUAGE:CXX>:${_skalaxc_map}>")
+    endforeach()
+  endforeach()
+  unset(_skalaxc_map)
+  unset(_skalaxc_target)
+  unset(_skalaxc_path_maps)
+endif()
+
 set_target_properties(skalaxc PROPERTIES
   CXX_VISIBILITY_PRESET       hidden
   VISIBILITY_INLINES_HIDDEN   ON

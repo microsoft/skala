@@ -191,6 +191,12 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # ----------------------------------------------------------------------------
 # GauXC master (source-tree dependency) -> provides target `gauxc`
 # ----------------------------------------------------------------------------
+# Source paths that reach users through exception messages are made relative
+# with -fmacro-prefix-map (GCC 8+, Clang 10+); see src/CMakeLists.txt.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag(
+  "-fmacro-prefix-map=${PROJECT_SOURCE_DIR}=SkalaXC"
+  SKALAXC_HAS_MACRO_PREFIX_MAP)
 include(skalaxc-gauxc)
 if(SKALAXC_ENABLE_HDF5 AND NOT GAUXC_HAS_HDF5)
   message(FATAL_ERROR

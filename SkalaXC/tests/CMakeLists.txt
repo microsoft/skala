@@ -137,6 +137,7 @@ target_link_libraries(skalaxc_unit_test PRIVATE
 )
 target_compile_features(skalaxc_unit_test PRIVATE cxx_std_17)
 target_compile_definitions(skalaxc_unit_test PRIVATE
+  $<$<BOOL:${SKALAXC_HAS_MACRO_PREFIX_MAP}>:SKALAXC_EXPECT_RELATIVE_SOURCE_PATHS>
   SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data"
   SKALAXC_TEST_BASIS_PATH="${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/tests/basis/old"
   SKALAXC_MODEL_PATH="${SKALAXC_MODEL_PATH}"
