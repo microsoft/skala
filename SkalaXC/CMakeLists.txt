@@ -192,11 +192,25 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # GauXC master (source-tree dependency) -> provides target `gauxc`
 # ----------------------------------------------------------------------------
 # Source paths that reach users through exception messages are made relative
-# with -fmacro-prefix-map (GCC 8+, Clang 10+); see src/CMakeLists.txt.
+# with -fmacro-prefix-map (GCC 8+, Clang 10+); see src/CMakeLists.txt. Probe the
+# flag with constant paths, so a directory name cannot confuse the check.
 include(CheckCXXCompilerFlag)
-check_cxx_compiler_flag(
-  "-fmacro-prefix-map=${PROJECT_SOURCE_DIR}=SkalaXC"
-  SKALAXC_HAS_MACRO_PREFIX_MAP)
+check_cxx_compiler_flag("-fmacro-prefix-map=/=." SKALAXC_HAS_MACRO_PREFIX_MAP)
+# "old=new" pairs. Where prefixes overlap (a build directory inside the source
+# tree) GCC applies the last matching map, so the dependencies come after
+# SkalaXC. Directories that CMake or the compiler would mishandle are skipped.
+set(SKALAXC_PATH_PREFIX_MAPS)
+function(_skalaxc_add_prefix_map directory replacement)
+  string(REGEX REPLACE "/+$" "" directory "${directory}")
+  if(NOT directory MATCHES "^/" OR directory MATCHES "[;<>,$=]")
+    return()
+  endif()
+  set(SKALAXC_PATH_PREFIX_MAPS ${SKALAXC_PATH_PREFIX_MAPS}
+    "${directory}=${replacement}" PARENT_SCOPE)
+endfunction()
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  _skalaxc_add_prefix_map("${PROJECT_SOURCE_DIR}" "SkalaXC")
+endif()
 include(skalaxc-gauxc)
 if(SKALAXC_ENABLE_HDF5 AND NOT GAUXC_HAS_HDF5)
   message(FATAL_ERROR

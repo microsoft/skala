@@ -158,25 +158,16 @@ target_compile_definitions(skalaxc PRIVATE SKALAXC_BUILDING_LIBRARY)
 # library carry the path of the machine that built it. Unlike
 # -ffile-prefix-map this leaves debug information alone. The same is done for
 # the private dependencies in cmake/skalaxc-gauxc.cmake.
-if(SKALAXC_HAS_MACRO_PREFIX_MAP)
-  # GauXC headers included from these sources can report their own paths too.
-  set(_skalaxc_path_maps
-    "-fmacro-prefix-map=${PROJECT_SOURCE_DIR}=SkalaXC"
-    "-fmacro-prefix-map=${CMAKE_BINARY_DIR}/_deps=_deps")
-  if(SKALAXC_GAUXC_SOURCE_DIR)
-    list(APPEND _skalaxc_path_maps
-      "-fmacro-prefix-map=${SKALAXC_GAUXC_SOURCE_DIR}=GauXC")
-  endif()
-  foreach(_skalaxc_target skalaxc skalaxc_core)
-    foreach(_skalaxc_map IN LISTS _skalaxc_path_maps)
-      target_compile_options(${_skalaxc_target} PRIVATE
-        "$<$<COMPILE_LANGUAGE:CXX>:${_skalaxc_map}>")
-    endforeach()
+# GauXC headers included from these sources can report their own paths too, so
+# the dependency maps apply here as well. Not applied to the CUDA sources.
+foreach(_skalaxc_target skalaxc skalaxc_core)
+  foreach(_skalaxc_map IN LISTS SKALAXC_PATH_PREFIX_MAPS)
+    target_compile_options(${_skalaxc_target} PRIVATE
+      "$<$<COMPILE_LANGUAGE:CXX>:-fmacro-prefix-map=${_skalaxc_map}>")
   endforeach()
-  unset(_skalaxc_map)
-  unset(_skalaxc_target)
-  unset(_skalaxc_path_maps)
-endif()
+endforeach()
+unset(_skalaxc_map)
+unset(_skalaxc_target)
 
 set_target_properties(skalaxc PROPERTIES
   CXX_VISIBILITY_PRESET       hidden
