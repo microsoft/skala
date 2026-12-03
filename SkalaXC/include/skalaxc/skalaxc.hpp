@@ -849,6 +849,12 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC energy and potential (scalar, z).
+   *
+   * Atomic units. Ps = Pa + Pb and Pz = Pa - Pb for the alpha and beta density
+   * matrices in the AO basis. Basis functions follow the BasisSet shell order,
+   * with GauXC's order inside a shell (PySCF's, if l = 1 shells are Cartesian).
+   * The energy is in Hartree; the potentials are its derivatives with respect
+   * to Ps and Pz.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC energy, scalar potential matrix, and spin potential matrix.
@@ -885,6 +891,10 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC nuclear gradient (atom-major xyz).
+   *
+   * Ps and Pz follow the conventions of eval_exc_vxc. The gradient is the
+   * derivative of the XC energy with respect to the nuclear coordinates in
+   * Hartree/bohr (not a force: the sign is not flipped).
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC nuclear gradient with exactly three values per atom, including
@@ -899,6 +909,8 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC nuclear gradient into caller-owned storage.
+   *
+   * Conventions and units are those of the returning overload above.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @param gradient Pre-sized `3 * natoms` atom-major xyz output.

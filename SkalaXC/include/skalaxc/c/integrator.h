@@ -108,8 +108,17 @@ int64_t skalaxc_xc_integrator_natoms(skalaxc_xc_integrator_t xc) SKALAXC_EXPORT;
 /**
  * @brief Evaluate the UKS ML exchange-correlation energy and potential.
  *
- * Ps/Pz are the input scalar/z spin-density matrices; VXCs/VXCz receive the
- * corresponding potentials. All are nbf x nbf, column-major, leading dim nbf.
+ * Conventions (atomic units throughout):
+ *  - Ps = Pa + Pb and Pz = Pa - Pb, where Pa and Pb are the alpha and beta
+ *    density matrices (real, symmetric) in the atomic-orbital basis. They are
+ *    not the alpha/beta matrices themselves.
+ *  - Basis functions are ordered shell by shell as in the BasisSet, each
+ *    shell's functions contiguous. Within a shell the order is GauXC's, which
+ *    matches PySCF when l = 1 shells are declared Cartesian (pure = 0).
+ *  - exc_out is the exchange-correlation energy in Hartree. VXCs and VXCz are
+ *    its derivatives with respect to Ps and Pz.
+ *  - All matrices are nbf x nbf, column-major, leading dimension nbf.
+ *
  * Under MPI the call is collective. A NULL matrix pointer returns
  * SKALAXC_ERROR on every rank of the communicator. A NULL xc or exc_out is
  * rejected locally (SKALAXC_INVALID_ARGUMENT) before the collective, so if it
@@ -130,9 +139,11 @@ skalaxc_status_t skalaxc_xc_integrator_eval_exc_vxc_uks(
 /**
  * @brief Evaluate the UKS ML exchange-correlation energy gradient.
  *
- * Ps/Pz are nbf x nbf column-major density matrices. The caller must provide
- * space for 3 * natoms doubles in gradient_out, ordered xyz per atom. Under
- * MPI the call is collective, and a NULL matrix or gradient pointer returns
+ * Ps and Pz follow the conventions of skalaxc_xc_integrator_eval_exc_vxc_uks.
+ * gradient_out is the derivative of the exchange-correlation energy with
+ * respect to the nuclear coordinates in Hartree/bohr (not a force: the sign is
+ * not flipped). The caller must provide space for 3 * natoms doubles, ordered
+ * xyz per atom. Under MPI the call is collective, and a NULL matrix or gradient pointer returns
  * SKALAXC_ERROR on every rank. A NULL xc is rejected locally
  * (SKALAXC_INVALID_ARGUMENT) before the collective, so if it happens on only
  * some ranks the remaining ranks wait indefinitely.
