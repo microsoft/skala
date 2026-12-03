@@ -458,16 +458,15 @@ if(SKALAXC_BUILD_FORTRAN)
     target_link_libraries(skalaxc_fortran_timing_test PRIVATE MPI::MPI_Fortran)
   endif()
   add_test(NAME skalaxc_fortran_timing.debug_logging
-    COMMAND skalaxc_fortran_timing_test debug)
+    COMMAND ${CMAKE_COMMAND}
+      -DEXECUTABLE=$<TARGET_FILE:skalaxc_fortran_timing_test> -DMODE=debug
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/check_timing_output.cmake)
   add_test(NAME skalaxc_fortran_timing.quiet
-    COMMAND skalaxc_fortran_timing_test quiet)
-  set_tests_properties(skalaxc_fortran_timing.debug_logging PROPERTIES
-    PASS_REGULAR_EXPRESSION "phase="
-    FAIL_REGULAR_EXPRESSION "\\[FAIL\\]|ERROR STOP|SIGSEGV|Segmentation"
-    ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
-  set_tests_properties(skalaxc_fortran_timing.quiet PROPERTIES
-    PASS_REGULAR_EXPRESSION "\\[PASS\\] Fortran timing settings, mode: quiet"
-    FAIL_REGULAR_EXPRESSION "phase=|\\[FAIL\\]"
+    COMMAND ${CMAKE_COMMAND}
+      -DEXECUTABLE=$<TARGET_FILE:skalaxc_fortran_timing_test> -DMODE=quiet
+      -P ${CMAKE_CURRENT_SOURCE_DIR}/check_timing_output.cmake)
+  set_tests_properties(skalaxc_fortran_timing.debug_logging
+    skalaxc_fortran_timing.quiet PROPERTIES
     ENVIRONMENT "SKALAXC_MODEL_PATH=${SKALAXC_MODEL_PATH}")
   add_executable(skalaxc_fortran_assignment_test
     skalaxc_fortran_assignment_test.F90)

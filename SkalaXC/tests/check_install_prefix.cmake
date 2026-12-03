@@ -12,27 +12,40 @@ endif()
 # build inputs; their headers and packages must not leak into the prefix.
 file(GLOB include_entries RELATIVE "${PREFIX}/include" "${PREFIX}/include/*")
 # skalaxc.mod is the module file of SkalaXC's own Fortran binding.
-list(REMOVE_ITEM include_entries skalaxc skalaxc.mod)
+list(REMOVE_ITEM include_entries skalaxc skalaxc.mod SKALAXC.mod)
 if(include_entries)
   message(FATAL_ERROR
     "Unexpected entries in ${PREFIX}/include: ${include_entries}")
 endif()
 
-# libskalaxc_fortran.a is SkalaXC's own Fortran binding; any other archive is a
-# leaked dependency.
-file(GLOB static_archives "${PREFIX}/lib/*.a" "${PREFIX}/lib64/*.a")
-list(FILTER static_archives EXCLUDE REGEX "/libskalaxc[^/]*\\.a$")
-if(static_archives)
-  message(FATAL_ERROR "Unexpected static archives installed: ${static_archives}")
+# The library directory is lib, lib64 or a multiarch lib/<triplet>. Only
+# libskalaxc and its Fortran archive may be installed there: any other library
+# is a leaked dependency.
+file(GLOB_RECURSE libraries_found
+  "${PREFIX}/lib/*.a" "${PREFIX}/lib/*.so" "${PREFIX}/lib/*.so.*"
+  "${PREFIX}/lib/*.dylib" "${PREFIX}/lib64/*.a" "${PREFIX}/lib64/*.so"
+  "${PREFIX}/lib64/*.so.*" "${PREFIX}/lib64/*.dylib")
+list(FILTER libraries_found EXCLUDE REGEX "/libskalaxc[^/]*$")
+if(libraries_found)
+  message(FATAL_ERROR "Unexpected libraries installed: ${libraries_found}")
 endif()
 
-foreach(dir IN ITEMS lib lib64)
-  file(GLOB cmake_entries RELATIVE "${PREFIX}/${dir}/cmake"
-    "${PREFIX}/${dir}/cmake/*")
+# Nor may there be tools, pkg-config files or foreign CMake packages.
+file(GLOB tools "${PREFIX}/bin/*" "${PREFIX}/sbin/*")
+file(GLOB_RECURSE pkgconfig_files "${PREFIX}/lib*/pkgconfig/*")
+if(tools OR pkgconfig_files)
+  message(FATAL_ERROR
+    "Unexpected files installed: ${tools} ${pkgconfig_files}")
+endif()
+
+file(GLOB cmake_dirs "${PREFIX}/lib/cmake" "${PREFIX}/lib64/cmake"
+  "${PREFIX}/lib/*/cmake")
+foreach(cmake_dir IN LISTS cmake_dirs)
+  file(GLOB cmake_entries RELATIVE "${cmake_dir}" "${cmake_dir}/*")
   list(REMOVE_ITEM cmake_entries SkalaXC)
   if(cmake_entries)
     message(FATAL_ERROR
-      "Unexpected CMake packages in ${PREFIX}/${dir}/cmake: ${cmake_entries}")
+      "Unexpected CMake packages in ${cmake_dir}: ${cmake_entries}")
   endif()
 endforeach()
 
@@ -45,7 +58,8 @@ endif()
 # RPATH hygiene: no empty entries (which mean the current directory) and no
 # absolute entries that do not exist.
 if(READELF_EXECUTABLE)
-  file(GLOB libraries "${PREFIX}/lib/libskalaxc.so.*" "${PREFIX}/lib64/libskalaxc.so.*")
+  file(GLOB_RECURSE libraries
+    "${PREFIX}/lib/libskalaxc.so.*" "${PREFIX}/lib64/libskalaxc.so.*")
   if(NOT libraries)
     message(FATAL_ERROR "No installed libskalaxc.so found under ${PREFIX}")
   endif()
@@ -61,6 +75,9 @@ if(READELF_EXECUTABLE)
     path_lines "${readelf_output}")
   foreach(line IN LISTS path_lines)
     string(REGEX REPLACE "^[^[]*\\[(.*)\\]$" "\\1" path_value "${line}")
+    if(path_value STREQUAL "")
+      message(FATAL_ERROR "${library} has an empty RPATH/RUNPATH")
+    endif()
     string(REPLACE ":" ";" path_entries "${path_value}")
     # A trailing or doubled ':' is an empty entry; list() drops those, so
     # test the raw string as well.
