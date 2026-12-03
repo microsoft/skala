@@ -113,8 +113,11 @@ int64_t skalaxc_xc_integrator_natoms(skalaxc_xc_integrator_t xc) SKALAXC_EXPORT;
  *    density matrices (real, symmetric) in the atomic-orbital basis. They are
  *    not the alpha/beta matrices themselves.
  *  - Basis functions are ordered shell by shell as in the BasisSet, each
- *    shell's functions contiguous. Within a shell the order is GauXC's, which
- *    matches PySCF when l = 1 shells are declared Cartesian (pure = 0).
+ *    shell's functions contiguous. Within a shell the order is GauXC's. A
+ *    PySCF density in a spherical basis is used unchanged when the l = 1 shells
+ *    are declared Cartesian (pure = 0) and the others pure. Cartesian shells with
+ *    l >= 2 are normalized differently from PySCF's, so a PySCF density in a
+ *    Cartesian basis is not compatible.
  *  - exc_out is the exchange-correlation energy in Hartree. VXCs and VXCz are
  *    its derivatives with respect to Ps and Pz.
  *  - All matrices are nbf x nbf, column-major, leading dimension nbf.

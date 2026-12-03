@@ -23,7 +23,8 @@ tests cover LDA/PBE/TPSS energy, both potential channels, nuclear gradients,
 finite-difference gradients, batching, and OpenMP invariance.
 
 `skalaxc_public_api` is a black-box C++ consumer linking only the public target
-and its own Eigen/HDF5 fixture readers. `tests/installed` and `tests/installed_c_only` (a C-only project) independently
+and its own Eigen/HDF5 fixture readers. `tests/installed`, `tests/installed_c_only` (a C-only project) and
+`tests/installed_fortran_only` (a Fortran-only project) independently
 check the exported CMake package. ABI tests reject leaked private dependency symbols.
 CUDA tests, when enabled, cover device parity, batching, streams, idle ranks,
 and subcommunicators. MPI tests require actual multi-rank execution.

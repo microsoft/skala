@@ -9,7 +9,7 @@
 ! load balancer -> molecular weights -> functional -> integrator), mirroring
 ! the C++ and C surfaces.
 !
-! Usage: skalaxc_fortran_test <ref_data_dir> <gauxc_ref_data_dir>
+! Usage: skalaxc_fortran_test <ref_data_dir>
 
 program skalaxc_fortran_test
    use, intrinsic :: iso_c_binding

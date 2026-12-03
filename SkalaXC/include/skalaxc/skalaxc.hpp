@@ -852,7 +852,9 @@ class XCIntegrator {
    *
    * Atomic units. Ps = Pa + Pb and Pz = Pa - Pb for the alpha and beta density
    * matrices in the AO basis. Basis functions follow the BasisSet shell order,
-   * with GauXC's order inside a shell (PySCF's, if l = 1 shells are Cartesian).
+   * with GauXC's order inside a shell. A PySCF density in a spherical basis is
+   * used unchanged when l = 1 shells are Cartesian and the others pure; Cartesian
+   * l >= 2 shells are normalized differently from PySCF's.
    * The energy is in Hartree; the potentials are its derivatives with respect
    * to Ps and Pz.
    * @param Ps Scalar density matrix in column-major storage.
