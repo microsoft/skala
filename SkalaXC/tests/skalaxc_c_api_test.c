@@ -1215,7 +1215,7 @@ int main(void) {
                        SkalaXC_ExecutionSpace_Host);
   ++total;
 
-  snprintf(path, sizeof(path), "%s/%s", SKALAXC_GAUXC_REF_DATA_PATH,
+  snprintf(path, sizeof(path), "%s/%s", SKALAXC_TEST_REF_DATA_PATH,
            "h2o2_def2-tzvp.hdf5");
   failures += run_gradient_case(path, "TPSS", "H2O2 gradient",
                                 SkalaXC_ExecutionSpace_Host);
@@ -1227,7 +1227,7 @@ int main(void) {
                        SkalaXC_ExecutionSpace_Device);
   ++total;
 
-  snprintf(path, sizeof(path), "%s/%s", SKALAXC_GAUXC_REF_DATA_PATH,
+  snprintf(path, sizeof(path), "%s/%s", SKALAXC_TEST_REF_DATA_PATH,
            "h2o2_def2-tzvp.hdf5");
   /* The current TPSS trace can exceed sm_120 resources during backward.
    * PBE keeps this language-binding test focused on the public gradient API

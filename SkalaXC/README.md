@@ -14,7 +14,6 @@ remain available unchanged.
 Use the existing locked native toolchain from the repository root:
 
 ```bash
-git submodule update --init SkalaXC/external/GauXC
 pixi install --locked -e gauxc-openmp-fortran
 pixi run -e gauxc-openmp-fortran cmake -S SkalaXC -B SkalaXC/build -G Ninja \
   -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
@@ -29,8 +28,8 @@ Alternatively provide CMake 3.21+, a C++17 compiler, LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
 are fetched when unavailable. ExchCXX and IntegratorXX always use GauXC's pinned
 source builds to avoid leaking installed shared C++ dependencies.
-The GauXC submodule is pinned; an uninitialized
-checkout uses the same pinned revision through FetchContent.
+The pinned GauXC revision is fetched during configuration; set
+`SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
 
 `SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
 Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler
@@ -88,8 +87,12 @@ Restricted (RKS) evaluation is not implemented.
 Inputs are validated at the API boundary and rejected with `SkalaXC::Exception`:
 non-empty molecule and basis, finite coordinates, atomic numbers in `[1, 118]`,
 a positive batch size, shell exponents in `[1e-8, 1e12]`, bounded nonzero
-contraction coefficients, and angular momentum within the backend limit. Shell
-centers must lie within 1e-6 bohr of an atom and are snapped to it. Pipeline
+contraction coefficients, and angular momentum within the backend limit. `Atom`
+and `Shell` reject an atomic number outside `[1, 118]`, a primitive count
+outside `[1, 32]` and an angular momentum outside `[0, 6]` when they are
+constructed; the selected backend's own angular momentum limit applies when the
+pipeline is built. Shell centers must lie within 1e-6 bohr of an atom and are
+snapped to it. Pipeline
 objects throw `SkalaXC::Exception` if used after being moved from.
 `XCIntegrator` requires column-major matrix types with unit inner stride and
 rejects an outer stride other than `rows()`.

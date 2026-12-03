@@ -421,6 +421,13 @@ std::vector<NamedCheck> check_input_validation(const std::string& fixture) {
     molecule[0] = atom;
     return molecule;
   };
+  // Atom's constructor rejects an out-of-range atomic number, but the member is
+  // public, so the pipeline must still reject one that was assigned later.
+  const auto with_atomic_number = [&](std::int64_t atomic_number) {
+    SkalaXC::Atom changed = system.molecule[0];
+    changed.Z = SkalaXC::AtomicNumber(atomic_number);
+    return with_atom(changed);
+  };
   const auto with_shell = [&](std::int32_t l, double exponent,
                               SkalaXC::Shell<double>::cart_array center,
                               double coefficient_scale = 1.0) {
@@ -438,19 +445,23 @@ std::vector<NamedCheck> check_input_validation(const std::string& fixture) {
   return {
       {"batch size zero rejected", grid_throws(system.molecule, 0)},
       {"empty molecule rejected", grid_throws(SkalaXC::Molecule{})},
-      {"atomic number zero rejected",
-       grid_throws(
-           with_atom({SkalaXC::AtomicNumber(0), atom.x, atom.y, atom.z}))},
+      {"atomic number zero rejected", grid_throws(with_atomic_number(0))},
       {"atomic number above range rejected",
-       grid_throws(
-           with_atom({SkalaXC::AtomicNumber(500), atom.x, atom.y, atom.z}))},
+       grid_throws(with_atomic_number(500))},
+      {"atom constructor rejects atomic number zero",
+       throws_skala_exception([&] {
+         (void)SkalaXC::Atom(SkalaXC::AtomicNumber(0), atom.x, atom.y, atom.z);
+       })},
       {"NaN atom coordinate rejected",
        grid_throws(with_atom({atom.Z, nan, atom.y, atom.z}))},
       {"empty basis rejected", basis_throws(SkalaXC::BasisSet<double>{})},
+      // Shell's constructor rejects these before any pipeline is built.
       {"negative angular momentum rejected",
-       basis_throws(with_shell(-1, exponent, center))},
+       throws_skala_exception(
+           [&] { (void)with_shell(-1, exponent, center); })},
       {"excessive angular momentum rejected",
-       basis_throws(with_shell(9, exponent, center))},
+       throws_skala_exception(
+           [&] { (void)with_shell(9, exponent, center); })},
       // GauXC's cutoff search never terminates for these shells.
       {"tiny exponent rejected",
        basis_throws(with_shell(shell.l(), 1e-14, center))},
@@ -743,7 +754,7 @@ int main() {
   }
 
   const std::string gradient_fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
   if (!gradient_api_works(gradient_fixture)) {
     std::printf("[FAIL] public gradient API validation failed\n");
     ++failures;

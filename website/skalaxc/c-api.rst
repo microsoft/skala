@@ -35,8 +35,9 @@ Status values and every enumeration-valued argument are fixed-width
 ``-fshort-enums``. Likewise ``skalaxc_functional_create`` does not load the model; a
 missing or misspelled model name, which is case-sensitive, is reported by
 ``skalaxc_xc_integrator_create``. Named models are looked up in
-``SKALAXC_MODEL_PATH`` or, if unset, in the model directory recorded when the
-library was built, so set ``SKALAXC_MODEL_PATH`` if the installation is moved.
+``SKALAXC_MODEL_PATH`` or, if unset, in the ``share/skalaxc/skala_models``
+directory of the installation that contains the library, falling back to the
+path recorded when the library was built.
 
 Evaluation accepts caller-owned ``double`` arrays in column-major order,
 with ``nbf * nbf`` elements per density or potential channel. Nuclear

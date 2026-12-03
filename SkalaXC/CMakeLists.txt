@@ -67,6 +67,10 @@ set(SKALAXC_MODEL_DOWNLOAD_DIR "${PROJECT_BINARY_DIR}/data/skala_models"
   CACHE PATH "Directory used when SKALAXC_DOWNLOAD_MODELS=ON")
 set(SKALAXC_MODEL_PATH_INSTALL "${CMAKE_INSTALL_FULL_DATADIR}/skalaxc/skala_models"
   CACHE PATH "Installed directory containing SkalaXC .fun models")
+# The same location relative to the installed library, so a relocated install
+# tree still finds its models. The absolute path above remains the fallback.
+file(RELATIVE_PATH SKALAXC_MODEL_PATH_INSTALL_RELATIVE
+  "${CMAKE_INSTALL_FULL_LIBDIR}" "${SKALAXC_MODEL_PATH_INSTALL}")
 
 set(CMAKE_CXX_STANDARD 17)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -187,6 +191,31 @@ set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 # ----------------------------------------------------------------------------
 # GauXC master (source-tree dependency) -> provides target `gauxc`
 # ----------------------------------------------------------------------------
+# Source paths that reach users through exception messages are made relative
+# with -fmacro-prefix-map (GCC 8+, Clang 10+); see src/CMakeLists.txt. Probe the
+# flag with constant paths, so a directory name cannot confuse the check.
+include(CheckCXXCompilerFlag)
+check_cxx_compiler_flag("-fmacro-prefix-map=/=." SKALAXC_HAS_MACRO_PREFIX_MAP)
+# "old=new" pairs. Where prefixes overlap (a build directory inside the source
+# tree) GCC applies the last matching map, so the dependencies come after
+# SkalaXC. Directories that CMake or the compiler would mishandle are skipped.
+set(SKALAXC_PATH_PREFIX_MAPS)
+function(_skalaxc_add_prefix_map directory replacement)
+  string(REGEX REPLACE "/+$" "" directory "${directory}")
+  if(NOT directory MATCHES "^/" OR directory MATCHES "[;<>,$=]")
+    return()
+  endif()
+  # The trailing slashes keep /work/gauxc from also matching /work/gauxc-skala.
+  set(SKALAXC_PATH_PREFIX_MAPS ${SKALAXC_PATH_PREFIX_MAPS}
+    "${directory}/=${replacement}/" PARENT_SCOPE)
+endfunction()
+set(SKALAXC_HAS_SOURCE_PREFIX_MAP OFF)
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  _skalaxc_add_prefix_map("${PROJECT_SOURCE_DIR}" "SkalaXC")
+  if(SKALAXC_PATH_PREFIX_MAPS)
+    set(SKALAXC_HAS_SOURCE_PREFIX_MAP ON)
+  endif()
+endif()
 include(skalaxc-gauxc)
 if(SKALAXC_ENABLE_HDF5 AND NOT GAUXC_HAS_HDF5)
   message(FATAL_ERROR

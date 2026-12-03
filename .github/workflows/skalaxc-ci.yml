@@ -32,18 +32,14 @@ jobs:
         include:
           - environment: skalaxc-python-host
             mpi: 'OFF'
-            submodules: 'false'
           - environment: skalaxc-python-mpi
             mpi: 'ON'
-            submodules: recursive
     env:
       OMP_NUM_THREADS: '4'
       OMPI_MCA_pml: ob1
       OMPI_MCA_btl: self,tcp
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-        with:
-          submodules: ${{ matrix.submodules }}
       - uses: ./.github/actions/setup-pixi
         with:
           environment: ${{ matrix.environment }}
@@ -79,6 +75,24 @@ jobs:
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
           cmake --build SkalaXC/build-installed-c-only
           ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
+      - name: Installed Fortran-only consumer
+        run: |
+          cmake -S SkalaXC/tests/installed_fortran_only -B SkalaXC/build-installed-fortran-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-fortran-only
+          ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
+      - name: Installed Fortran consumer on two ranks
+        if: matrix.mpi == 'ON'
+        timeout-minutes: 10
+        run: >-
+          env SKALAXC_MODEL_PATH="$PWD/SkalaXC/install/share/skalaxc/skala_models"
+          mpiexec --oversubscribe -n 2 SkalaXC/build-installed/installed_consumer_fortran
+      - name: Check installed prefix contents and RPATH
+        run: |
+          readelf="$(command -v readelf)" || { echo "readelf is required"; exit 1; }
+          cmake -DPREFIX="$PWD/SkalaXC/install" -DREADELF_EXECUTABLE="$readelf" \
+            -DEXPECT_FORTRAN=ON -DEXPECT_HDF5=ON \
+            -P SkalaXC/tests/check_install_prefix.cmake
       - name: Install Python binding against the tested native package
         env:
           SkalaXC_DIR: ${{ github.workspace }}/SkalaXC/install/lib/cmake/SkalaXC
@@ -100,6 +114,103 @@ jobs:
       - name: Test fixed-density PySCF parity
         if: matrix.mpi == 'OFF'
         run: python -m pytest -v tests/test_pyscf_skalaxc_parity.py
+      - name: Relocated install finds its models
+        # Runs after every other step that uses the install tree, because it
+        # moves it; the consumer must locate the models next to the library
+        # without SKALAXC_MODEL_PATH.
+        run: |
+          mv SkalaXC/install SkalaXC/install-moved
+          cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-relocated -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install-moved"
+          cmake --build SkalaXC/build-relocated
+          env -u SKALAXC_MODEL_PATH SkalaXC/build-relocated/installed_consumer_c_only
+      - name: Symlinked library finds its models
+        # The library is reached through symlinks in another directory. Its
+        # models are found next to the real file, not next to the link, even
+        # if the link has an (empty) model directory of its own.
+        if: matrix.mpi == 'OFF'
+        run: |
+          mkdir SkalaXC/links
+          # A competing, empty model directory next to the links must not win.
+          mkdir -p SkalaXC/share/skalaxc/skala_models
+          for f in SkalaXC/install-moved/lib/libskalaxc.so*; do
+            ln -s "$PWD/$f" "SkalaXC/links/$(basename "$f")"
+          done
+          cc SkalaXC/tests/installed/consumer.c -ISkalaXC/install-moved/include \
+            -LSkalaXC/links -lskalaxc -lm -Wl,-rpath,"$PWD/SkalaXC/links" \
+            -o SkalaXC/build-links-consumer
+          env -u SKALAXC_MODEL_PATH SkalaXC/build-links-consumer
+
+  # Option combinations that the main matrix does not build: no Fortran
+  # compiler at all, Fortran without HDF5, and Fortran without OpenMP.
+  native-options:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: no-fortran
+            environment: gauxc-openmp
+            options: -DSKALAXC_BUILD_FORTRAN=OFF
+            consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
+            expect_fortran: 'OFF'
+            expect_hdf5: 'ON'
+          - name: no-hdf5
+            environment: gauxc-openmp-fortran
+            options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_HDF5=OFF
+            consumer_options: ''
+            expect_fortran: 'ON'
+            expect_hdf5: 'OFF'
+          - name: no-openmp
+            environment: gauxc-openmp-fortran
+            options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_OPENMP=OFF
+            consumer_options: ''
+            expect_fortran: 'ON'
+            expect_hdf5: 'ON'
+    name: native-options (${{ matrix.name }})
+    env:
+      OMP_NUM_THREADS: '4'
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - uses: ./.github/actions/setup-pixi
+        with:
+          environment: ${{ matrix.environment }}
+      - name: Configure
+        run: >-
+          cmake -S SkalaXC -B SkalaXC/build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON
+          ${{ matrix.options }}
+          -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/SkalaXC/install
+      - name: Build, test and install
+        run: |
+          cmake --build SkalaXC/build --parallel 2
+          ctest --test-dir SkalaXC/build --output-on-failure --no-tests=error
+          cmake --install SkalaXC/build
+      - name: Installed consumers
+        run: |
+          cmake -S SkalaXC/tests/installed -B SkalaXC/build-installed -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install" ${{ matrix.consumer_options }}
+          cmake --build SkalaXC/build-installed
+          ctest --test-dir SkalaXC/build-installed --output-on-failure --no-tests=error
+          cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-installed-c-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-c-only
+          ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
+      - name: Installed Fortran-only consumer
+        if: matrix.name != 'no-fortran'
+        run: |
+          cmake -S SkalaXC/tests/installed_fortran_only -B SkalaXC/build-installed-fortran-only -G Ninja \
+            -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
+          cmake --build SkalaXC/build-installed-fortran-only
+          ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
+      - name: Check installed prefix contents and RPATH
+        run: |
+          readelf="$(command -v readelf)" || { echo "readelf is required"; exit 1; }
+          cmake -DPREFIX="$PWD/SkalaXC/install" -DREADELF_EXECUTABLE="$readelf" \
+            -DEXPECT_FORTRAN=${{ matrix.expect_fortran }} \
+            -DEXPECT_HDF5=${{ matrix.expect_hdf5 }} \
+            -P SkalaXC/tests/check_install_prefix.cmake
 
   package:
     runs-on: ubuntu-latest

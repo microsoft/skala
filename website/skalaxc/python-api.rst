@@ -6,7 +6,10 @@ not through the C or Fortran wrappers. NumPy inputs have shape ``(nbf, nbf)``
 and are converted to Fortran-contiguous ``float64`` arrays as needed.
 ``eval_exc_vxc`` returns an energy and the scalar and z-spin potential
 matrices. ``eval_exc_grad`` returns a ``(natoms, 3)`` nuclear gradient,
-not forces. Inputs are scalar/z-spin channels, not alpha/beta matrices.
+not forces. Inputs are scalar/z-spin channels, not alpha/beta matrices:
+``scalar = Pa + Pb`` and ``spin = Pa - Pb``. Everything is in atomic units
+(energy in Hartree, gradient in Hartree/bohr); the C API reference describes the
+AO ordering.
 
 Installation
 ------------------------------------------------------------

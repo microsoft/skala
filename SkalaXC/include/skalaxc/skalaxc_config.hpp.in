@@ -11,6 +11,7 @@
 /** @name Filesystem locations for bundled ML model checkpoints (*.fun). */
 /** @{ */
 #cmakedefine SKALAXC_MODEL_PATH_INSTALL "@SKALAXC_MODEL_PATH_INSTALL@"
+#cmakedefine SKALAXC_MODEL_PATH_INSTALL_RELATIVE "@SKALAXC_MODEL_PATH_INSTALL_RELATIVE@"
 /** @} */
 
 /** @name Feature flags mirroring SKALAXC_ENABLE_* options. */

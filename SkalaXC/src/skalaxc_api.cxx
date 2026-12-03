@@ -176,7 +176,6 @@ void activate_cuda_device(types::DeviceId device_id) {
 #endif
 
 // ---- SkalaXC value type -> GauXC conversions -----------------------------
-constexpr std::int64_t kMaxAtomicNumber = 118;
 // Shell centres must coincide with a nucleus (atomic-domain assignment relies
 // on it); this tolerance only absorbs input round-off. Matching shells are
 // snapped to the atom's exact coordinates because GauXC matches them exactly.
@@ -195,10 +194,10 @@ void validate_molecule(const Molecule& mol) {
   if (mol.empty()) throw Exception("SkalaXC molecule must not be empty");
   for (std::size_t i = 0; i < mol.size(); ++i) {
     const auto& a = mol[i];
-    if (a.Z.raw() < 1 || a.Z.raw() > kMaxAtomicNumber)
+    if (a.Z.raw() < 1 || a.Z.raw() > max_atomic_number)
       throw Exception("Atom " + std::to_string(i) +
                       " has an atomic number outside [1," +
-                      std::to_string(kMaxAtomicNumber) + "]");
+                      std::to_string(max_atomic_number) + "]");
     if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(a.z))
       throw Exception("Atom " + std::to_string(i) +
                       " has a non-finite coordinate");
@@ -404,15 +403,30 @@ void read_hdf5_record(std::vector<Shell<double>>& basis, std::string fname,
 // ===========================================================================
 // RuntimeEnvironment
 // ===========================================================================
-RuntimeEnvironment::RuntimeEnvironment(SKALAXC_MPI_CODE(MPI_Comm comm))
-    : pimpl_(std::make_unique<Impl>(SKALAXC_MPI_CODE(comm))) {}
+RuntimeEnvironment::RuntimeEnvironment(SKALAXC_MPI_CODE(MPI_Comm comm)) {
+  // Only SkalaXC::Exception may cross the library boundary, so translate
+  // whatever GauXC's runtime environment throws.
+  try {
+    pimpl_ = std::make_unique<Impl>(SKALAXC_MPI_CODE(comm));
+  } catch (const Exception&) {
+    throw;
+  } catch (const std::exception& e) {
+    throw Exception(e.what());
+  }
+}
 RuntimeEnvironment::RuntimeEnvironment(SKALAXC_MPI_CODE(MPI_Comm comm, )
                                            DeviceRuntimeSettings settings) {
 #ifdef SKALAXC_HAS_CUDA
   if (!(settings.memory_fraction > 0.0 && settings.memory_fraction <= 1.0))
     throw Exception("CUDA memory_fraction must be in (0, 1]");
-  activate_cuda_device(types::DeviceId{settings.device_id});
-  pimpl_ = std::make_unique<Impl>(SKALAXC_MPI_CODE(comm, ) settings);
+  try {
+    activate_cuda_device(types::DeviceId{settings.device_id});
+    pimpl_ = std::make_unique<Impl>(SKALAXC_MPI_CODE(comm, ) settings);
+  } catch (const Exception&) {
+    throw;
+  } catch (const std::exception& e) {
+    throw Exception(e.what());
+  }
 #else
   (void)settings;
   SKALAXC_MPI_CODE((void)comm;)

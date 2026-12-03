@@ -9,7 +9,7 @@
 ! load balancer -> molecular weights -> functional -> integrator), mirroring
 ! the C++ and C surfaces.
 !
-! Usage: skalaxc_fortran_test <ref_data_dir> <gauxc_ref_data_dir>
+! Usage: skalaxc_fortran_test <ref_data_dir>
 
 program skalaxc_fortran_test
    use, intrinsic :: iso_c_binding
@@ -21,7 +21,7 @@ program skalaxc_fortran_test
    use hdf5
    implicit none
 
-   character(len=1024) :: ref_dir, gauxc_dir
+   character(len=1024) :: ref_dir
    integer :: nargs, herr, failures, total
 #ifdef SKALAXC_HAS_MPI
    integer :: mpi_err
@@ -29,12 +29,11 @@ program skalaxc_fortran_test
    character(len=1024) :: path
 
    nargs = command_argument_count()
-   if (nargs < 2) then
-      write (*, *) 'usage: skalaxc_fortran_test <ref_data_dir> <gauxc_ref_dir>'
+   if (nargs < 1) then
+      write (*, *) 'usage: skalaxc_fortran_test <ref_data_dir>'
       stop 2
    end if
    call get_command_argument(1, ref_dir)
-   call get_command_argument(2, gauxc_dir)
 
 #ifdef SKALAXC_HAS_MPI
    block
@@ -133,7 +132,7 @@ program skalaxc_fortran_test
    total = total + 1
 #endif
 
-   path = trim(gauxc_dir)//'/h2o2_def2-tzvp.hdf5'
+   path = trim(ref_dir)//'/h2o2_def2-tzvp.hdf5'
    failures = failures + run_gradient_case(trim(path), 'TPSS', &
                                            skalaxc_executionspace%host, 'H2O2 gradient')
    total = total + 1
@@ -144,7 +143,7 @@ program skalaxc_fortran_test
                                   'HE/def2-qzvp/tpss [cuda]', skalaxc_executionspace%device)
    total = total + 1
 
-   path = trim(gauxc_dir)//'/h2o2_def2-tzvp.hdf5'
+   path = trim(ref_dir)//'/h2o2_def2-tzvp.hdf5'
    ! The current TPSS trace can exceed sm_120 resources during backward.
    ! PBE keeps this language-binding test focused on the public gradient API
    ! until TPSS is retraced with a smaller TensorExpr kernel.
@@ -621,6 +620,12 @@ contains
       type(skalaxc_molecule_t) :: mol
       integer(c_int) :: probe_status
       integer(c_int32_t) :: conservative_mode, aggressive_mode
+      type(skalaxc_xc_integrator_t) :: empty_xc
+      type(skalaxc_diagnostics_snapshot_t) :: snapshot
+#ifndef SKALAXC_HAS_CUDA
+      type(skalaxc_runtime_environment_t) :: device_rt
+      type(skalaxc_device_runtime_settings_t) :: device_settings
+#endif
       logical :: valid
       integer(c_int64_t) :: atoms
       integer(c_int) :: status
@@ -684,6 +689,28 @@ contains
                        probe_status=probe_status, probe_message=message)
       if (status /= SKALAXC_SUCCESS) goto 100
       if (probe_status /= SKALAXC_ERROR .or. index(message, '3*natoms') == 0) goto 100
+
+      why = 'diagnostics snapshot must be zeroed and sized by the caller'
+      snapshot%points = 12345_c_int64_t
+      snapshot%rank = 7_c_int32_t
+      snapshot%timings(1)%last_nanoseconds = 99_c_int64_t
+      status = empty_xc%diagnostics(snapshot)
+      if (status == SKALAXC_SUCCESS) goto 100
+      if (snapshot%struct_size /= int(c_sizeof(snapshot), c_int32_t) .or. &
+          snapshot%points /= 0_c_int64_t .or. snapshot%rank /= 0_c_int32_t .or. &
+          snapshot%timings(1)%last_nanoseconds /= 0_c_int64_t) goto 100
+
+#ifndef SKALAXC_HAS_CUDA
+      why = 'device settings are not forwarded'
+      device_settings = skalaxc_device_runtime_settings_default()
+#ifdef SKALAXC_HAS_MPI
+      status = skalaxc_runtime_environment_create(device_rt, MPI_COMM_WORLD, device_settings)
+#else
+      status = skalaxc_runtime_environment_create(device_rt, device_settings)
+#endif
+      message = skalaxc_last_error()
+      if (status /= SKALAXC_ERROR .or. index(message, 'CUDA') == 0) goto 100
+#endif
       rc = 0
 
 100   continue
@@ -750,6 +777,18 @@ contains
       atoms = mol%natoms()
       valid = mol%is_valid()
       if (valid .or. atoms /= -1_c_int64_t) goto 100
+
+      why = 'move_from onto a copy sharing ownership must keep both'
+      status = mol%create()
+      if (status /= SKALAXC_SUCCESS) goto 100
+      allocate (copy, source=mol)
+      call copy%move_from(mol)
+      copy_valid(1) = mol%is_valid()
+      copy_valid(2) = copy%is_valid()
+      if (.not. copy_valid(1) .or. .not. copy_valid(2)) goto 100
+      deallocate (copy)
+      valid = mol%is_valid()
+      if (valid) goto 100
       rc = 0
 
 100   continue

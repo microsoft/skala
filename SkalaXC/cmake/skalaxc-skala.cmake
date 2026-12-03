@@ -81,6 +81,46 @@ endif()
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL)
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL_DEFINED)
 
+# Torch headers include inline code that reports __FILE__ too; without a map
+# the library would carry the path of the (often per-user) environment they
+# were found in.
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  set(_skalaxc_torch_includes ${TORCH_INCLUDE_DIRS})
+  foreach(_skalaxc_torch_target IN ITEMS torch torch_cpu c10)
+    if(TARGET ${_skalaxc_torch_target})
+      get_target_property(_skalaxc_target_includes ${_skalaxc_torch_target}
+        INTERFACE_INCLUDE_DIRECTORIES)
+      list(APPEND _skalaxc_torch_includes ${_skalaxc_target_includes})
+    endif()
+  endforeach()
+  list(REMOVE_DUPLICATES _skalaxc_torch_includes)
+  foreach(_skalaxc_torch_include IN LISTS _skalaxc_torch_includes)
+    _skalaxc_add_prefix_map("${_skalaxc_torch_include}" "include")
+  endforeach()
+  unset(_skalaxc_torch_includes)
+  unset(_skalaxc_torch_target)
+  unset(_skalaxc_target_includes)
+  unset(_skalaxc_torch_include)
+endif()
+
+# PyTorch's Caffe2 mkl.cmake sets INTERFACE_LINK_DIRECTORIES from ${MKL_ROOT}
+# even when MKL was not found, producing entries such as /lib/intel64 that CMake
+# then copies into the RPATH of libskalaxc. Keep only directories that exist.
+if(TARGET caffe2::mkl)
+  get_target_property(_skalaxc_mkl_dirs caffe2::mkl INTERFACE_LINK_DIRECTORIES)
+  set(_skalaxc_mkl_existing_dirs)
+  foreach(_skalaxc_mkl_dir IN LISTS _skalaxc_mkl_dirs)
+    if(_skalaxc_mkl_dir AND IS_DIRECTORY "${_skalaxc_mkl_dir}")
+      list(APPEND _skalaxc_mkl_existing_dirs "${_skalaxc_mkl_dir}")
+    endif()
+  endforeach()
+  set_property(TARGET caffe2::mkl PROPERTY INTERFACE_LINK_DIRECTORIES
+    "${_skalaxc_mkl_existing_dirs}")
+  unset(_skalaxc_mkl_dirs)
+  unset(_skalaxc_mkl_dir)
+  unset(_skalaxc_mkl_existing_dirs)
+endif()
+
 set(SKALAXC_TORCH_VERSION "${Torch_VERSION}" CACHE INTERNAL
   "LibTorch version used to build SkalaXC")
 if(DEFINED SKALAXC_TORCH_CUDA_VERSION)

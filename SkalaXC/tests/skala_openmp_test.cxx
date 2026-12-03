@@ -80,7 +80,7 @@ TEST_CASE("OpenMP thread counts preserve host EXC, VXC, and gradients",
 #ifdef SKALAXC_HAS_OPENMP
   OpenMPSettingsGuard restore_openmp_settings;
   const std::string fixture =
-      std::string(SKALAXC_GAUXC_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
+      std::string(SKALAXC_TEST_REF_DATA_PATH) + "/h2o2_def2-tzvp.hdf5";
   const auto system = SkalaXC::test::load_molecular_system(fixture);
   const auto density = SkalaXC::test::load_uks_density(fixture, "/DENSITY", "");
   const auto single_thread = evaluate(system, density, 1);

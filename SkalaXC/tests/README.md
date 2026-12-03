@@ -23,7 +23,8 @@ tests cover LDA/PBE/TPSS energy, both potential channels, nuclear gradients,
 finite-difference gradients, batching, and OpenMP invariance.
 
 `skalaxc_public_api` is a black-box C++ consumer linking only the public target
-and its own Eigen/HDF5 fixture readers. `tests/installed` and `tests/installed_c_only` (a C-only project) independently
+and its own Eigen/HDF5 fixture readers. `tests/installed`, `tests/installed_c_only` (a C-only project) and
+`tests/installed_fortran_only` (a Fortran-only project) independently
 check the exported CMake package. ABI tests reject leaked private dependency symbols.
 CUDA tests, when enabled, cover device parity, batching, streams, idle ranks,
 and subcommunicators. MPI tests require actual multi-rank execution.
@@ -48,7 +49,12 @@ OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,sm ctest --test-dir SkalaXC/build-mpi --timeo
 OMPI_MCA_pml=ob1 OMPI_MCA_btl=self,tcp OMPI_MCA_btl_tcp_if_include=lo ctest ...
 ```
 
-Native CI covers serial and MPI host builds. The serial job exercises the
-GauXC FetchContent fallback; MPI uses the pinned submodule. Parser sources
-and fixtures use the resolved source directory for both routes. Existing
+To run the C and C++ tests under AddressSanitizer and UndefinedBehaviorSanitizer,
+configure with `-DSKALAXC_ENABLE_SANITIZERS=ON -DSKALAXC_BUILD_FORTRAN=OFF` and run
+`ASAN_OPTIONS=detect_leaks=0 ctest` (LibTorch reports leaks that are not SkalaXC's).
+The instrumented GauXC build takes a long time, so CI does not run it.
+
+Native CI covers serial and MPI host builds, which fetch the pinned GauXC
+revision. The test basis parser sources come from that GauXC tree; the
+numerical fixtures live in `ref_data/`. Existing
 GauXC, LibTorch, and FTorch workflows remain separate and unchanged.

@@ -80,6 +80,7 @@ target_link_libraries(skalaxc_core
   PRIVATE
     ${TORCH_LIBRARIES}
     nlohmann_json::nlohmann_json
+    ${CMAKE_DL_LIBS}  # dladdr, used to find the models next to the library
 )
 if(SKALAXC_ENABLE_CUDA)
   find_package(CUDAToolkit REQUIRED)
@@ -150,6 +151,23 @@ unset(_skalaxc_interface_value)
 
 target_compile_features(skalaxc PUBLIC cxx_std_17)
 target_compile_definitions(skalaxc PRIVATE SKALAXC_BUILDING_LIBRARY)
+
+# SKALAXC_EXCEPTION puts __FILE__ into messages that reach users (through
+# skalaxc_last_error_message and the Python and Fortran bindings). Report paths
+# relative to the SkalaXC source directory, so neither those messages nor the
+# library carry the path of the machine that built it. Unlike
+# -ffile-prefix-map this leaves debug information alone. The same is done for
+# the private dependencies in cmake/skalaxc-gauxc.cmake.
+# GauXC headers included from these sources can report their own paths too, so
+# the dependency maps apply here as well. Not applied to the CUDA sources.
+foreach(_skalaxc_target skalaxc skalaxc_core)
+  foreach(_skalaxc_map IN LISTS SKALAXC_PATH_PREFIX_MAPS)
+    target_compile_options(${_skalaxc_target} PRIVATE
+      "$<$<COMPILE_LANGUAGE:CXX>:-fmacro-prefix-map=${_skalaxc_map}>")
+  endforeach()
+endforeach()
+unset(_skalaxc_map)
+unset(_skalaxc_target)
 
 set_target_properties(skalaxc PROPERTIES
   CXX_VISIBILITY_PRESET       hidden

@@ -70,7 +70,8 @@ Report ``skalaxc_last_error()`` on failure; it also describes arguments that the
 binding rejects before calling the library, such as arrays of the wrong length.
 Array storage is
 ``real(c_double)``, column-major, with ``nbf * nbf`` values for each scalar
-or z-spin density/potential channel; gradients contain ``3 * natoms``
+or z-spin density/potential channel (``Ps = Pa + Pb`` and ``Pz = Pa - Pb``, in
+atomic units; the C API reference describes the AO ordering); gradients contain ``3 * natoms``
 atom-major xyz values. The evaluation methods accept flat contiguous arrays. Because evaluation is
 collective, an array of the wrong size makes the call return ``SKALAXC_ERROR``
 on every rank of the communicator (an invalid integrator handle is rejected on

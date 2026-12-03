@@ -4,9 +4,9 @@
 # SkalaXC can reuse GauXC's internal components (LocalWorkDriver, LoadBalancer,
 # MolecularWeights, collocation, HDF5 I/O, ...).
 #
-# GauXC is vendored as a git submodule at SkalaXC/external/GauXC, pinned to the
-# exact commit the ML port was validated against. Initialize it with:
-#     git submodule update --init SkalaXC/external/GauXC
+# GauXC is fetched at the exact commit the ML port was validated against
+# (SKALAXC_GAUXC_GIT_TAG). To build against an existing checkout instead, set
+# SKALAXC_GAUXC_SOURCE_DIR.
 #
 # GauXC's `gauxc` target publishes ${GauXC}/src on its PUBLIC BUILD_INTERFACE
 # include path, so a source-tree (add_subdirectory) build is what grants SkalaXC
@@ -15,21 +15,14 @@
 #
 # GauXC is never modified. All SkalaXC-specific code lives under skala/SkalaXC.
 
-# Path to the GauXC master source tree. Defaults to the bundled submodule; can
-# be overridden to point at an existing checkout.
-set(SKALAXC_GAUXC_SOURCE_DIR "${PROJECT_SOURCE_DIR}/external/GauXC"
-    CACHE PATH "Path to an unmodified GauXC master source tree")
+# Optional path to an existing, unmodified GauXC master source tree. When empty
+# (the default) the pinned revision below is fetched.
+set(SKALAXC_GAUXC_SOURCE_DIR "" CACHE PATH
+    "Use this GauXC source tree instead of fetching the pinned revision")
 
-# Resolved path to GauXC test fixtures used by SkalaXC integration tests.
-# This may differ from SKALAXC_GAUXC_SOURCE_DIR when GauXC is acquired through
-# FetchContent fallback.
-set(SKALAXC_GAUXC_REF_DATA_DIR "${SKALAXC_GAUXC_SOURCE_DIR}/tests/ref_data"
-  CACHE PATH "Path to GauXC reference fixture directory")
-
-# Commit the submodule is pinned to; also used to pin the FetchContent fallback
-# so both acquisition paths yield an identical, reproducible GauXC.
+# The GauXC commit SkalaXC is validated against.
 set(SKALAXC_GAUXC_GIT_TAG "554bef7495b2a93f16a2fdedabf4e1cdcb3a1faf"
-    CACHE STRING "GauXC commit to use when fetching (fallback only)")
+    CACHE STRING "GauXC commit to fetch")
 
 # GauXC build options. Master has no ONEDFT/skala option -- SkalaXC provides the
 # ML functional itself. Match GauXC's HDF5 support to the public SkalaXC option
@@ -41,6 +34,44 @@ set(GAUXC_ENABLE_OPENMP ${SKALAXC_ENABLE_OPENMP} CACHE BOOL "" FORCE)
 set(GAUXC_ENABLE_MPI    ${SKALAXC_ENABLE_MPI}    CACHE BOOL "" FORCE)
 set(GAUXC_ENABLE_CUDA   ${SKALAXC_ENABLE_CUDA}   CACHE BOOL "" FORCE)
 set(GAUXC_ENABLE_MAGMA  OFF                      CACHE BOOL "" FORCE)
+
+# GauXC and its dependencies are private, statically embedded build inputs.
+# EXCLUDE_FROM_ALL does not stop their install() rules from running, so skip
+# them while these directories are configured; otherwise `cmake --install`
+# would place GauXC, ExchCXX, IntegratorXX and HighFive headers, archives and
+# CMake packages in the SkalaXC prefix and could overwrite a user's own copies.
+set(CMAKE_SKIP_INSTALL_RULES TRUE)
+
+# They must also be static even when the user configures BUILD_SHARED_LIBS=ON:
+# libskalaxc would otherwise record shared GauXC, ExchCXX and IntegratorXX
+# libraries as NEEDED even though they are never installed.
+if(DEFINED BUILD_SHARED_LIBS)
+  set(_skalaxc_build_shared_libs "${BUILD_SHARED_LIBS}")
+  set(_skalaxc_build_shared_libs_defined TRUE)
+endif()
+set(BUILD_SHARED_LIBS OFF)
+
+# GauXC puts __FILE__ into its exception messages, which SkalaXC re-throws.
+# Make those paths relative too, instead of naming the build machine's
+# directories. The options are added as directory compile options so they only
+# reach the directories configured below, and are removed again afterwards.
+if(SKALAXC_HAS_MACRO_PREFIX_MAP)
+  if(FETCHCONTENT_BASE_DIR)
+    _skalaxc_add_prefix_map("${FETCHCONTENT_BASE_DIR}" "_deps")
+  else()
+    _skalaxc_add_prefix_map("${CMAKE_BINARY_DIR}/_deps" "_deps")
+  endif()
+  if(SKALAXC_GAUXC_SOURCE_DIR)
+    _skalaxc_add_prefix_map("${SKALAXC_GAUXC_SOURCE_DIR}" "GauXC")
+  elseif(FETCHCONTENT_SOURCE_DIR_GAUXC)
+    _skalaxc_add_prefix_map("${FETCHCONTENT_SOURCE_DIR_GAUXC}" "GauXC")
+  endif()
+endif()
+get_directory_property(_skalaxc_saved_compile_options COMPILE_OPTIONS)
+foreach(_skalaxc_map IN LISTS SKALAXC_PATH_PREFIX_MAPS)
+  add_compile_options("$<$<COMPILE_LANGUAGE:CXX>:-fmacro-prefix-map=${_skalaxc_map}>")
+endforeach()
+unset(_skalaxc_map)
 
 # Installed packages may be shared libraries. These private C++ dependencies
 # must instead use GauXC's pinned source builds and our static/hidden settings.
@@ -126,24 +157,22 @@ if(NOT DEFINED CMAKE_POLICY_VERSION_MINIMUM OR
   set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 endif()
 
-if(EXISTS "${SKALAXC_GAUXC_SOURCE_DIR}/CMakeLists.txt")
+if(SKALAXC_GAUXC_SOURCE_DIR)
+  if(NOT EXISTS "${SKALAXC_GAUXC_SOURCE_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR
+      "SKALAXC_GAUXC_SOURCE_DIR=${SKALAXC_GAUXC_SOURCE_DIR} is not a GauXC "
+      "source tree (no CMakeLists.txt). Unset it to fetch ${SKALAXC_GAUXC_GIT_TAG}.")
+  endif()
   message(STATUS "SkalaXC: using GauXC source tree at ${SKALAXC_GAUXC_SOURCE_DIR}")
   set(_skalaxc_gauxc_source_dir "${SKALAXC_GAUXC_SOURCE_DIR}")
-  set(SKALAXC_GAUXC_REF_DATA_DIR "${SKALAXC_GAUXC_SOURCE_DIR}/tests/ref_data"
-      CACHE PATH "Path to GauXC reference fixture directory" FORCE)
+  set(_skalaxc_gauxc_binary_dir "${CMAKE_BINARY_DIR}/gauxc-master")
   add_subdirectory(
     ${SKALAXC_GAUXC_SOURCE_DIR}
     ${CMAKE_BINARY_DIR}/gauxc-master
     EXCLUDE_FROM_ALL
   )
 else()
-  # The submodule has not been initialized (and no override was given). Fall back
-  # to fetching the pinned commit so the build still works (e.g. from a source
-  # tarball) -- but `git submodule update --init` is the intended path.
-  message(STATUS
-    "SkalaXC: GauXC not found at ${SKALAXC_GAUXC_SOURCE_DIR} "
-    "(run: git submodule update --init SkalaXC/external/GauXC). "
-    "Falling back to FetchContent at ${SKALAXC_GAUXC_GIT_TAG}.")
+  message(STATUS "SkalaXC: fetching GauXC at ${SKALAXC_GAUXC_GIT_TAG}")
   include(FetchContent)
   set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Disable FC Updates")
   FetchContent_Declare(
@@ -153,8 +182,7 @@ else()
   )
   FetchContent_MakeAvailable(gauxc)
   set(_skalaxc_gauxc_source_dir "${gauxc_SOURCE_DIR}")
-  set(SKALAXC_GAUXC_REF_DATA_DIR "${gauxc_SOURCE_DIR}/tests/ref_data"
-      CACHE PATH "Path to GauXC reference fixture directory" FORCE)
+  set(_skalaxc_gauxc_binary_dir "${gauxc_BINARY_DIR}")
 endif()
 
 # Keep the requested source path distinct from the acquired checkout.
@@ -196,6 +224,24 @@ unset(_skalaxc_integratorxx_batcher_contents)
 unset(_skalaxc_integratorxx_batcher_patched)
 unset(_skalaxc_integratorxx_populated)
 unset(_skalaxc_integratorxx_source_dir)
+
+unset(CMAKE_SKIP_INSTALL_RULES)
+set_directory_properties(PROPERTIES
+  COMPILE_OPTIONS "${_skalaxc_saved_compile_options}")
+unset(_skalaxc_saved_compile_options)
+if(_skalaxc_build_shared_libs_defined)
+  set(BUILD_SHARED_LIBS "${_skalaxc_build_shared_libs}")
+else()
+  unset(BUILD_SHARED_LIBS)
+endif()
+unset(_skalaxc_build_shared_libs)
+unset(_skalaxc_build_shared_libs_defined)
+# CMake does not generate an install script for a directory configured with
+# CMAKE_SKIP_INSTALL_RULES, but this directory's parent still includes it, so
+# provide an empty script to keep `cmake --install` working.
+file(WRITE "${_skalaxc_gauxc_binary_dir}/cmake_install.cmake"
+  "# Private SkalaXC dependency: nothing is installed.\n")
+unset(_skalaxc_gauxc_binary_dir)
 
 if(_skalaxc_policy_version_minimum_defined)
   set(CMAKE_POLICY_VERSION_MINIMUM "${_skalaxc_policy_version_minimum}")

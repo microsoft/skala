@@ -185,6 +185,20 @@ using RadialScale = types::NamedType<double, struct RadialScaleTag>;
 // Molecule / basis value types (mirror GauXC).
 // ===========================================================================
 
+/** @brief Largest atomic number accepted. */
+inline constexpr std::int64_t max_atomic_number = 118;
+
+/**
+ * @brief Largest shell angular momentum that any backend supports.
+ *
+ * The backend that is selected when a pipeline is built may support less, and
+ * enforces its own limit then.
+ */
+inline constexpr std::int32_t max_angular_momentum = 6;
+
+/** @brief Largest number of primitives in a shell. */
+inline constexpr std::int32_t max_primitives = 32;
+
 /** @brief A single atom (nucleus). Coordinates are in bohr. */
 struct Atom {
   AtomicNumber Z;  ///< atomic number
@@ -196,13 +210,19 @@ struct Atom {
 
   /**
    * @brief Construct an atom from its nuclear charge and coordinates.
-   * @param Z_ Atomic number.
+   * @param Z_ Atomic number, 1 to max_atomic_number.
    * @param x_ Nuclear x-coordinate in bohr.
    * @param y_ Nuclear y-coordinate in bohr.
    * @param z_ Nuclear z-coordinate in bohr.
+   * @throws Exception If the atomic number is out of range.
    */
   Atom(AtomicNumber Z_, double x_, double y_, double z_)
-      : Z(Z_), x(x_), y(y_), z(z_) {}
+      : Z(Z_), x(x_), y(y_), z(z_) {
+    if (Z_.raw() < 1 || Z_.raw() > max_atomic_number)
+      throw Exception("Atomic number " + std::to_string(Z_.raw()) +
+                      " is outside [1, " + std::to_string(max_atomic_number) +
+                      "]");
+  }
 };
 
 /** @brief Molecular geometry (mirrors GauXC::Molecule : std::vector<Atom>). */
@@ -238,13 +258,16 @@ class Shell {
 
   /**
    * @brief Construct a contracted Gaussian shell.
-   * @param nprim Number of active entries in @p alpha and @p coeff.
-   * @param l Angular momentum.
+   * @param nprim Number of active entries in @p alpha and @p coeff, 1 to
+   *        max_primitives.
+   * @param l Angular momentum, 0 to max_angular_momentum.
    * @param pure Nonzero for a pure spherical shell; zero for Cartesian.
    * @param alpha Primitive exponents; only the first @p nprim are used.
    * @param coeff Contraction coefficients; only the first @p nprim are used.
    * @param O Shell center in bohr.
    * @param normalize Whether to normalize the realized shell.
+   * @throws Exception If @p nprim or @p l is out of range. Exponents,
+   *         coefficients and the center are checked when the pipeline is built.
    */
   Shell(PrimSize nprim, AngularMomentum l, SphericalType pure, prim_array alpha,
         prim_array coeff, cart_array O, bool normalize = true)
@@ -254,7 +277,16 @@ class Shell {
         alpha_(alpha),
         coeff_(coeff),
         O_(O),
-        normalize_(normalize) {}
+        normalize_(normalize) {
+    if (nprim_ < 1 || nprim_ > max_primitives)
+      throw Exception("Shell primitive count " + std::to_string(nprim_) +
+                      " is outside [1, " + std::to_string(max_primitives) +
+                      "]");
+    if (l_ < 0 || l_ > max_angular_momentum)
+      throw Exception("Shell angular momentum " + std::to_string(l_) +
+                      " is outside [0, " +
+                      std::to_string(max_angular_momentum) + "]");
+  }
 
   /** @return Number of primitives. */
   std::int32_t nprim() const { return nprim_; }
@@ -817,6 +849,14 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC energy and potential (scalar, z).
+   *
+   * Atomic units. Ps = Pa + Pb and Pz = Pa - Pb for the alpha and beta density
+   * matrices in the AO basis. Basis functions follow the BasisSet shell order,
+   * with GauXC's order inside a shell. A PySCF density in a spherical basis is
+   * used unchanged when l = 1 shells are Cartesian and the others pure; Cartesian
+   * l >= 2 shells are normalized differently from PySCF's.
+   * The energy is in Hartree; the potentials are its derivatives with respect
+   * to Ps and Pz.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC energy, scalar potential matrix, and spin potential matrix.
@@ -853,6 +893,10 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC nuclear gradient (atom-major xyz).
+   *
+   * Ps and Pz follow the conventions of eval_exc_vxc. The gradient is the
+   * derivative of the XC energy with respect to the nuclear coordinates in
+   * Hartree/bohr (not a force: the sign is not flipped).
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC nuclear gradient with exactly three values per atom, including
@@ -867,6 +911,8 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate the UKS ML XC nuclear gradient into caller-owned storage.
+   *
+   * Conventions and units are those of the returning overload above.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @param gradient Pre-sized `3 * natoms` atom-major xyz output.

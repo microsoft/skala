@@ -69,22 +69,17 @@ Result translate_query_exceptions(Function&& function,
   return failure;
 }
 
-constexpr int64_t kMaxAtomicNumber = 118;
-// The largest angular momentum any backend supports. The pipeline stage still
-// enforces the limit of the backend that is actually selected.
-constexpr int32_t kMaxAngularMomentum = 6;
-
 // Return a message for an atom or shell that can never be valid, or nullptr.
 // These are checked when the input is added so that queries such as
 // skalaxc_basisset_nbf never see them.
 const char* atom_error(int64_t atomic_number) noexcept {
-  return atomic_number < 1 || atomic_number > kMaxAtomicNumber
+  return atomic_number < 1 || atomic_number > SkalaXC::max_atomic_number
              ? "atomic number must be in [1, 118]"
              : nullptr;
 }
 
 const char* shell_error(int32_t l, int32_t pure) noexcept {
-  if (l < 0 || l > kMaxAngularMomentum)
+  if (l < 0 || l > SkalaXC::max_angular_momentum)
     return "angular momentum must be in [0, 6]";
   if (pure != 0 && pure != 1) return "pure must be 0 (Cartesian) or 1 (pure)";
   return nullptr;
@@ -478,7 +473,7 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
   }
-  if (nprim < 1 || nprim > 32) {
+  if (nprim < 1 || nprim > SkalaXC::max_primitives) {
     set_error("nprim must be in [1, 32]");
     return SKALAXC_INVALID_ARGUMENT;
   }
@@ -518,7 +513,7 @@ skalaxc_status_t skalaxc_basisset_from_arrays(
     int64_t offset = 0;
     for (int64_t s = 0; s < nshells; ++s) {
       const int32_t nprim = shell_nprim[s];
-      if (nprim < 1 || nprim > 32) {
+      if (nprim < 1 || nprim > SkalaXC::max_primitives) {
         set_error("nprim must be in [1, 32]");
         return SKALAXC_INVALID_ARGUMENT;
       }
