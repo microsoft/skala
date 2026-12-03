@@ -15,13 +15,16 @@
 #define SKALAXC_HAS_LIBRARY_RELATIVE_MODELS 1
 #endif
 
+#include <algorithm>
 #include <cstdlib>
+#include <exception>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
 #include <limits>
 #include <optional>
 #include <utility>
+#include <vector>
 
 namespace SkalaXC {
 
@@ -54,42 +57,76 @@ std::string resolve_model_path(const std::string& model,
 
 namespace {
 
-// Locate the model directory relative to this shared library so that a moved
-// install tree keeps working, and fall back to the build-time absolute path.
-std::filesystem::path installed_model_directory() {
 #ifdef SKALAXC_HAS_LIBRARY_RELATIVE_MODELS
+// A relative dli_fname (e.g. from a relative RPATH) is only meaningful against
+// the working directory at load time, so resolve it during static
+// initialization, before application code can change directory.
+std::filesystem::path loaded_library_path() {
   Dl_info info;
-  if (dladdr(reinterpret_cast<const void*>(&installed_model_directory),
-             &info) != 0 &&
-      info.dli_fname != nullptr) {
+  if (dladdr(reinterpret_cast<const void*>(&loaded_library_path), &info) ==
+          0 ||
+      info.dli_fname == nullptr)
+    return {};
+  std::error_code error;
+  auto loaded = std::filesystem::absolute(info.dli_fname, error);
+  return error ? std::filesystem::path{} : loaded;
+}
+
+const std::filesystem::path library_path_at_load = loaded_library_path();
+#endif
+
+// Model directories to try, in order. Relative to this shared library so that
+// a moved install tree keeps working: the real file location first (a symlink
+// to the library can sit in a directory with its own, unrelated models), then
+// where it was loaded from. The build-time absolute path is only the fallback
+// when neither exists.
+std::vector<std::filesystem::path> installed_model_directories() {
+  std::vector<std::filesystem::path> directories;
+#ifdef SKALAXC_HAS_LIBRARY_RELATIVE_MODELS
+  if (!library_path_at_load.empty()) {
     std::error_code error;
-    const auto loaded = std::filesystem::absolute(info.dli_fname, error);
-    if (!error) {
-      // First where the library was loaded from, then, if that is a symlink
-      // into another directory, where the file really is.
-      for (const auto& library :
-           {loaded, std::filesystem::weakly_canonical(loaded, error)}) {
-        const auto candidate = (library.parent_path() /
-                                SKALAXC_MODEL_PATH_INSTALL_RELATIVE)
-                                   .lexically_normal();
-        std::error_code directory_error;
-        if (std::filesystem::is_directory(candidate, directory_error) &&
-            !directory_error)
-          return candidate;
-      }
+    const auto real = std::filesystem::weakly_canonical(library_path_at_load,
+                                                        error);
+    std::vector<std::filesystem::path> libraries;
+    if (!error) libraries.push_back(real);
+    libraries.push_back(library_path_at_load);
+    for (const auto& library : libraries) {
+      const auto candidate = (library.parent_path() /
+                              SKALAXC_MODEL_PATH_INSTALL_RELATIVE)
+                                 .lexically_normal();
+      std::error_code directory_error;
+      if (std::filesystem::is_directory(candidate, directory_error) &&
+          !directory_error &&
+          std::find(directories.begin(), directories.end(), candidate) ==
+              directories.end())
+        directories.push_back(candidate);
     }
   }
 #endif
-  return SKALAXC_MODEL_PATH_INSTALL;
+  if (directories.empty()) directories.emplace_back(SKALAXC_MODEL_PATH_INSTALL);
+  return directories;
 }
 
 std::string read_model_archive(const std::string& model) {
   const char* model_path_override = std::getenv("SKALAXC_MODEL_PATH");
-  const std::filesystem::path model_directory =
-      model_path_override != nullptr && model_path_override[0] != '\0'
-          ? model_path_override
-          : installed_model_directory();
-  const auto path = detail::resolve_model_path(model, model_directory);
+  std::vector<std::filesystem::path> directories;
+  if (model_path_override != nullptr && model_path_override[0] != '\0')
+    directories.emplace_back(model_path_override);
+  else
+    directories = installed_model_directories();
+
+  std::string path;
+  std::exception_ptr first_error;
+  for (const auto& directory : directories) {
+    try {
+      path = detail::resolve_model_path(model, directory);
+      first_error = nullptr;
+      break;
+    } catch (...) {
+      if (!first_error) first_error = std::current_exception();
+    }
+  }
+  if (first_error) std::rethrow_exception(first_error);
   std::ifstream input(path, std::ios::binary);
   if (!input) SKALAXC_EXCEPTION("Unable to open model archive " + path);
 
