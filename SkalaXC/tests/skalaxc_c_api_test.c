@@ -141,6 +141,28 @@ static int run_error_contracts(int* total) {
     ++*total;
   }
 
+  skalaxc_set_last_error_message("binding-reported problem");
+  {
+    char long_message[5000];
+    const int set_ok = strcmp(skalaxc_last_error_message(),
+                              "binding-reported problem") == 0;
+    int truncated_ok;
+    memset(long_message, 'x', sizeof(long_message));
+    long_message[sizeof(long_message) - 1] = '\0';
+    skalaxc_set_last_error_message(long_message);
+    truncated_ok = strlen(skalaxc_last_error_message()) > 0 &&
+                   strlen(skalaxc_last_error_message()) < sizeof(long_message);
+    skalaxc_set_last_error_message(NULL);
+    printf("[%s] C last-error message can be set by a binding\n",
+           set_ok && truncated_ok &&
+                   skalaxc_last_error_message()[0] == '\0'
+               ? "PASS"
+               : "FAIL");
+    if (!(set_ok && truncated_ok && skalaxc_last_error_message()[0] == '\0'))
+      ++failures;
+    ++*total;
+  }
+
   skalaxc_xc_integrator_destroy(NULL);
   skalaxc_functional_destroy(NULL);
   skalaxc_molecular_weights_destroy(NULL);

@@ -98,8 +98,13 @@ jobs:
 
     - name: Configure, build, and install project
       run: |
+        # The environment sets FC to its own gfortran, so CMake also takes the
+        # environment's C and C++ compilers. Use the environment's OpenSSL with
+        # them: FindOpenSSL otherwise prefers the runner's system copy, which
+        # needs a newer glibc than the environment's sysroot provides.
         cmake -B build_example -S model/examples/fortran/ftorch_integration -G Ninja \
-          -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"
+          -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" \
+          -DOPENSSL_ROOT_DIR="$CONDA_PREFIX"
         cmake --build build_example
         ctest --test-dir build_example --output-on-failure
         cmake --install build_example
