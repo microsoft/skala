@@ -117,7 +117,7 @@ int64_t skalaxc_xc_integrator_natoms(skalaxc_xc_integrator_t xc) SKALAXC_EXPORT;
  *    PySCF density in a spherical basis is used unchanged when the l = 1 shells
  *    are declared Cartesian (pure = 0) and the others pure. Cartesian shells with
  *    l >= 2 are normalized differently from PySCF's, so a PySCF density in a
- *    Cartesian basis is not compatible.
+ *    Cartesian basis is compatible only if it has no shell with l >= 2.
  *  - exc_out is the exchange-correlation energy in Hartree. VXCs and VXCz are
  *    its derivatives with respect to Ps and Pz.
  *  - All matrices are nbf x nbf, column-major, leading dimension nbf.

@@ -28,12 +28,15 @@ if(verdict_position EQUAL -1)
     "Missing the pass line for mode ${MODE}:\n${standard_output}\n${standard_error}")
 endif()
 
+string(FIND "${standard_output}" "phase=" output_log_position)
 string(FIND "${standard_error}" "phase=" log_position)
 if(MODE STREQUAL "debug" AND log_position EQUAL -1)
   message(FATAL_ERROR
     "debug_logging was set but the library wrote no debug log:\n${standard_error}")
 endif()
-if(NOT MODE STREQUAL "debug" AND NOT log_position EQUAL -1)
+if(NOT MODE STREQUAL "debug" AND
+   (NOT log_position EQUAL -1 OR NOT output_log_position EQUAL -1))
   message(FATAL_ERROR
-    "debug_logging was not set but the library wrote a debug log:\n${standard_error}")
+    "debug_logging was not set but the library wrote a debug log:\n"
+    "stdout:\n${standard_output}\nstderr:\n${standard_error}")
 endif()

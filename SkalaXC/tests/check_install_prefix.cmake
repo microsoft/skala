@@ -2,7 +2,11 @@
 # the installed library has a clean RPATH/RUNPATH.
 #
 # Usage: cmake -DPREFIX=<install prefix> [-DREADELF_EXECUTABLE=<readelf>]
+#              [-DEXPECT_FORTRAN=ON|OFF] [-DEXPECT_HDF5=ON|OFF]
 #              -P check_install_prefix.cmake
+#
+# EXPECT_FORTRAN and EXPECT_HDF5 state what the build was asked for, so a
+# configuration that silently resolved to something else is caught.
 
 if(NOT PREFIX OR NOT IS_DIRECTORY "${PREFIX}")
   message(FATAL_ERROR "PREFIX must name an installed SkalaXC prefix")
@@ -18,21 +22,20 @@ if(include_entries)
     "Unexpected entries in ${PREFIX}/include: ${include_entries}")
 endif()
 
-# The library directory is lib, lib64 or a multiarch lib/<triplet>. Only
-# libskalaxc and its Fortran archive may be installed there: any other library
-# is a leaked dependency.
+# Only libskalaxc (any version suffix) and its Fortran archive may be
+# installed, whatever the library directory is called (lib, lib64, a multiarch
+# lib/<triplet>, ...): any other library is a leaked dependency.
 file(GLOB_RECURSE libraries_found
-  "${PREFIX}/lib/*.a" "${PREFIX}/lib/*.so" "${PREFIX}/lib/*.so.*"
-  "${PREFIX}/lib/*.dylib" "${PREFIX}/lib64/*.a" "${PREFIX}/lib64/*.so"
-  "${PREFIX}/lib64/*.so.*" "${PREFIX}/lib64/*.dylib")
-list(FILTER libraries_found EXCLUDE REGEX "/libskalaxc[^/]*$")
+  "${PREFIX}/*.a" "${PREFIX}/*.so" "${PREFIX}/*.so.*" "${PREFIX}/*.dylib")
+list(FILTER libraries_found EXCLUDE REGEX
+  "/libskalaxc(_fortran\\.a|\\.so(\\.[0-9]+)*|(\\.[0-9]+)*\\.dylib)$")
 if(libraries_found)
   message(FATAL_ERROR "Unexpected libraries installed: ${libraries_found}")
 endif()
 
 # Nor may there be tools, pkg-config files or foreign CMake packages.
 file(GLOB tools "${PREFIX}/bin/*" "${PREFIX}/sbin/*")
-file(GLOB_RECURSE pkgconfig_files "${PREFIX}/lib*/pkgconfig/*")
+file(GLOB_RECURSE pkgconfig_files "${PREFIX}/*.pc")
 if(tools OR pkgconfig_files)
   message(FATAL_ERROR
     "Unexpected files installed: ${tools} ${pkgconfig_files}")
@@ -53,6 +56,44 @@ file(GLOB share_entries RELATIVE "${PREFIX}/share" "${PREFIX}/share/*")
 list(REMOVE_ITEM share_entries skalaxc)
 if(share_entries)
   message(FATAL_ERROR "Unexpected entries in ${PREFIX}/share: ${share_entries}")
+endif()
+
+if(DEFINED EXPECT_FORTRAN)
+  file(GLOB_RECURSE fortran_archive "${PREFIX}/*/libskalaxc_fortran.a")
+  file(GLOB_RECURSE fortran_targets "${PREFIX}/*/SkalaXCFortranTargets.cmake")
+  file(GLOB_RECURSE fortran_modules "${PREFIX}/*.mod")
+  if(EXPECT_FORTRAN AND
+     (NOT fortran_archive OR NOT fortran_targets OR NOT fortran_modules))
+    message(FATAL_ERROR
+      "EXPECT_FORTRAN is ON but the install lacks the Fortran archive, "
+      "module or CMake targets")
+  elseif(NOT EXPECT_FORTRAN AND
+         (fortran_archive OR fortran_targets OR fortran_modules))
+    message(FATAL_ERROR
+      "EXPECT_FORTRAN is OFF but Fortran files were installed: "
+      "${fortran_archive} ${fortran_targets} ${fortran_modules}")
+  endif()
+endif()
+
+if(DEFINED EXPECT_HDF5)
+  file(READ "${PREFIX}/include/skalaxc/c/config.h" installed_config_header)
+  file(GLOB_RECURSE installed_package_configs
+    "${PREFIX}/*/SkalaXCConfig.cmake")
+  list(LENGTH installed_package_configs package_config_count)
+  if(NOT package_config_count EQUAL 1)
+    message(FATAL_ERROR
+      "Expected one installed SkalaXCConfig.cmake: ${installed_package_configs}")
+  endif()
+  file(READ "${installed_package_configs}" installed_package_config)
+  string(REGEX MATCH "(^|\n)#[ \t]*define[ \t]+SKALAXC_HAS_HDF5([ \t]|\n|$)"
+    header_has_hdf5 "${installed_config_header}")
+  string(REGEX MATCH "set\\(SkalaXC_HDF5_ENABLED[ \t]+(1|ON|TRUE)\\)"
+    package_has_hdf5 "${installed_package_config}")
+  if(EXPECT_HDF5 AND (NOT header_has_hdf5 OR NOT package_has_hdf5))
+    message(FATAL_ERROR "The installed package does not report HDF5 as ON")
+  elseif(NOT EXPECT_HDF5 AND (header_has_hdf5 OR package_has_hdf5))
+    message(FATAL_ERROR "The installed package does not report HDF5 as OFF")
+  endif()
 endif()
 
 # RPATH hygiene: no empty entries (which mean the current directory) and no
@@ -85,12 +126,12 @@ if(READELF_EXECUTABLE)
       message(FATAL_ERROR "${library} has an empty RPATH/RUNPATH entry: ${path_value}")
     endif()
     foreach(entry IN LISTS path_entries)
-      if(entry MATCHES "^(\\$ORIGIN|@loader_path)")
+      if(entry MATCHES "^(\\$ORIGIN|\\$\\{ORIGIN\\}|@loader_path)(/|$)")
         continue()
       endif()
-      if(NOT IS_DIRECTORY "${entry}")
+      if(NOT IS_ABSOLUTE "${entry}" OR NOT IS_DIRECTORY "${entry}")
         message(FATAL_ERROR
-          "${library} has a nonexistent RPATH/RUNPATH entry '${entry}': ${path_value}")
+          "${library} has a relative or nonexistent RPATH/RUNPATH entry '${entry}': ${path_value}")
       endif()
     endforeach()
   endforeach()
