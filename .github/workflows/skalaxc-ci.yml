@@ -114,17 +114,31 @@ jobs:
         if: matrix.mpi == 'OFF'
         run: python -m pytest -v tests/test_pyscf_skalaxc_parity.py
       - name: Relocated install finds its models
-        # Runs last: it moves the install tree, and the consumer must locate
-        # the models next to the library without SKALAXC_MODEL_PATH.
+        # Runs after every other step that uses the install tree, because it
+        # moves it; the consumer must locate the models next to the library
+        # without SKALAXC_MODEL_PATH.
         run: |
           mv SkalaXC/install SkalaXC/install-moved
           cmake -S SkalaXC/tests/installed_c_only -B SkalaXC/build-relocated -G Ninja \
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install-moved"
           cmake --build SkalaXC/build-relocated
           env -u SKALAXC_MODEL_PATH SkalaXC/build-relocated/installed_consumer_c_only
+      - name: Symlinked library finds its models
+        # The library is reached through symlinks in another directory. Its
+        # models are found next to the real file, not next to the link.
+        if: matrix.mpi == 'OFF'
+        run: |
+          mkdir SkalaXC/links
+          for f in SkalaXC/install-moved/lib/libskalaxc.so*; do
+            ln -s "$PWD/$f" "SkalaXC/links/$(basename "$f")"
+          done
+          cc SkalaXC/tests/installed/consumer.c -ISkalaXC/install-moved/include \
+            -LSkalaXC/links -lskalaxc -lm -Wl,-rpath,"$PWD/SkalaXC/links" \
+            -o SkalaXC/build-links-consumer
+          env -u SKALAXC_MODEL_PATH SkalaXC/build-links-consumer
 
   # Option combinations that the main matrix does not build: no Fortran
-  # compiler at all, no HDF5, and Fortran without OpenMP.
+  # compiler at all, Fortran without HDF5, and Fortran without OpenMP.
   native-options:
     runs-on: ubuntu-latest
     strategy:
@@ -136,9 +150,9 @@ jobs:
             options: -DSKALAXC_BUILD_FORTRAN=OFF
             consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
           - name: no-hdf5
-            environment: gauxc-openmp
-            options: -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_ENABLE_HDF5=OFF
-            consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
+            environment: gauxc-openmp-fortran
+            options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_HDF5=OFF
+            consumer_options: ''
           - name: no-openmp
             environment: gauxc-openmp-fortran
             options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_OPENMP=OFF
@@ -174,12 +188,17 @@ jobs:
           cmake --build SkalaXC/build-installed-c-only
           ctest --test-dir SkalaXC/build-installed-c-only --output-on-failure --no-tests=error
       - name: Installed Fortran-only consumer
-        if: matrix.name == 'no-openmp'
+        if: matrix.name != 'no-fortran'
         run: |
           cmake -S SkalaXC/tests/installed_fortran_only -B SkalaXC/build-installed-fortran-only -G Ninja \
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install"
           cmake --build SkalaXC/build-installed-fortran-only
           ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
+      - name: Check installed prefix contents and RPATH
+        run: >-
+          cmake -DPREFIX="$PWD/SkalaXC/install"
+          -DREADELF_EXECUTABLE="$(command -v readelf)"
+          -P SkalaXC/tests/check_install_prefix.cmake
 
   package:
     runs-on: ubuntu-latest
