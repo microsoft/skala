@@ -56,7 +56,7 @@ set(BUILD_SHARED_LIBS OFF)
 # directories. The options are added as directory compile options so they only
 # reach the directories configured below, and are removed again afterwards.
 if(SKALAXC_HAS_MACRO_PREFIX_MAP)
-  if(DEFINED FETCHCONTENT_BASE_DIR)
+  if(FETCHCONTENT_BASE_DIR)
     _skalaxc_add_prefix_map("${FETCHCONTENT_BASE_DIR}" "_deps")
   else()
     _skalaxc_add_prefix_map("${CMAKE_BINARY_DIR}/_deps" "_deps")
