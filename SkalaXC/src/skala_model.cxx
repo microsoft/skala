@@ -63,13 +63,20 @@ std::filesystem::path installed_model_directory() {
              &info) != 0 &&
       info.dli_fname != nullptr) {
     std::error_code error;
-    const auto library = std::filesystem::absolute(info.dli_fname, error);
+    const auto loaded = std::filesystem::absolute(info.dli_fname, error);
     if (!error) {
-      const auto candidate = (library.parent_path() /
-                              SKALAXC_MODEL_PATH_INSTALL_RELATIVE)
-                                 .lexically_normal();
-      if (std::filesystem::is_directory(candidate, error) && !error)
-        return candidate;
+      // First where the library was loaded from, then, if that is a symlink
+      // into another directory, where the file really is.
+      for (const auto& library :
+           {loaded, std::filesystem::weakly_canonical(loaded, error)}) {
+        const auto candidate = (library.parent_path() /
+                                SKALAXC_MODEL_PATH_INSTALL_RELATIVE)
+                                   .lexically_normal();
+        std::error_code directory_error;
+        if (std::filesystem::is_directory(candidate, directory_error) &&
+            !directory_error)
+          return candidate;
+      }
     }
   }
 #endif
