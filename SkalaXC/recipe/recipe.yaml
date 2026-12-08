@@ -2,8 +2,8 @@ schema_version: 1
 
 context:
   version: "0.1.0"
-  torch_min: "2.13"
-  torch_max: "2.14"
+  torch_min: ${{ "2.14" if cuda == "cuda12" else "2.15" }}
+  torch_max: ${{ "2.15" if cuda == "cuda12" else "2.16" }}
   cuda12_gcc: "14"
   cuda13_gcc: "15"
 

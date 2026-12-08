@@ -81,6 +81,18 @@ endif()
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL)
 unset(_SKALAXC_PREV_MESSAGE_LOG_LEVEL_DEFINED)
 
+# Torch >= 2.14 headers require C++20, but only Torch >= 2.15 exports that
+# requirement on its CMake target. Add it for older packages so every target
+# that includes Torch headers compiles as C++20; the public SkalaXC API itself
+# remains C++17.
+if(TARGET torch AND Torch_VERSION VERSION_GREATER_EQUAL 2.14)
+  get_target_property(_skalaxc_torch_features torch INTERFACE_COMPILE_FEATURES)
+  if(NOT "cxx_std_20" IN_LIST _skalaxc_torch_features)
+    target_compile_features(torch INTERFACE cxx_std_20)
+  endif()
+  unset(_skalaxc_torch_features)
+endif()
+
 # Torch headers include inline code that reports __FILE__ too; without a map
 # the library would carry the path of the (often per-user) environment they
 # were found in.

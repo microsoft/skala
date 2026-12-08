@@ -25,7 +25,7 @@ This will install the *skala* package and all its dependencies, including
   the D3 dispersion correction to the total energy
 
 Skala supports Linux and macOS on Apple Silicon with Python 3.11 through 3.13, PySCF 2.14,
-and PyTorch 2.12 or 2.13.
+and PyTorch 2.14 or 2.15.
 
 The default Pytorch installation is the GPU version, which the *skala* package in combination with PySCF doesn't leverage. To install only the much smaller CPU version of Pytorch, run the following before installing the *skala* package:
 
@@ -67,43 +67,45 @@ The locked compatibility environments are:
      - Python
      - PySCF
      - PyTorch / CUDA
-   * - ``test-py311-pyscf214-torch213``
+   * - ``test-py311-pyscf214-torch215``
      - 3.11
      - 2.14
-     - 2.13 CPU
-   * - ``test-py312-pyscf214-torch212``
+     - 2.15 CPU
+   * - ``test-py312-pyscf214-torch214``
      - 3.12
      - 2.14
-     - 2.12 CPU
-   * - ``test-py312-pyscf214-torch213``
+     - 2.14 CPU
+   * - ``test-py312-pyscf214-torch215``
      - 3.12
      - 2.14
-     - 2.13 CPU
-   * - ``test-py313-pyscf214-torch213``
+     - 2.15 CPU
+   * - ``test-py313-pyscf214-torch215``
      - 3.13
      - 2.14
-     - 2.13 CPU
-   * - ``gpu-cuda12-torch212``
+     - 2.15 CPU
+   * - ``gpu-cuda12-torch214``
      - 3.12
      - 2.14
-     - 2.12 / CUDA 12
-   * - ``gpu-cuda12-torch213``
+     - 2.14 / CUDA 12
+   * - ``gpu-cuda13-torch214``
      - 3.12
      - 2.14
-     - 2.13 / CUDA 12
-   * - ``gpu-cuda13-torch213``
+     - 2.14 / CUDA 13
+   * - ``gpu-cuda13-torch215``
      - 3.12
      - 2.14
-     - 2.13 / CUDA 13
+     - 2.15 / CUDA 13
 
 For example, install and test the primary CUDA environment with:
 
 .. code-block:: bash
 
-  pixi install --locked -e gpu-cuda12-torch213
-  pixi run -e gpu-cuda12-torch213 python tools/verify_gpu.py
-  OMP_NUM_THREADS=4 pixi run -e gpu-cuda12-torch213 \
+  pixi install --locked -e gpu-cuda12-torch214
+  pixi run -e gpu-cuda12-torch214 python tools/verify_gpu.py
+  OMP_NUM_THREADS=4 pixi run -e gpu-cuda12-torch214 \
     pytest -v -m 'gpu and not profiling and not model_benchmark' skala/tests/
+
+Torch 2.15 GPU builds require CUDA 13; CUDA 12 environments use Torch 2.14.
 
 For development purposes, please initialize the pre-commit hooks via:
 

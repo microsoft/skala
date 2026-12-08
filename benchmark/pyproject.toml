@@ -19,7 +19,7 @@ dependencies = [
     "pyyaml",
     "scipy",
     "skala>=2026.9,<2027",
-    "torch>=2.12,<2.14",
+    "torch>=2.14,<2.16",
 ]
 
 [project.scripts]

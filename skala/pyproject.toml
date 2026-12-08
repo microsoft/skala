@@ -27,7 +27,7 @@ dependencies = [
     "pyscf>=2.14,<2.15",
     "pyscf-dispersion>=1.5; sys_platform == 'linux'",
     "dftd3>=1.5,<2; sys_platform == 'darwin'",
-    "torch>=2.12,<2.14"
+    "torch>=2.14,<2.16"
 ]
 
 urls.repository = "https://github.com/microsoft/skala"
