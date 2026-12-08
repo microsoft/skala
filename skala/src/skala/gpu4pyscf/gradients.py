@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Any
 import cupy as cp
 import numpy as np
 import torch
+from dftd3.pyscf import DFTD3Dispersion
 from gpu4pyscf import dft
 from gpu4pyscf.dft import numint
 from gpu4pyscf.grad.rhf import Gradients as RHFGradient
@@ -19,7 +20,6 @@ from gpu4pyscf.scf.hf import SCF
 from torch.utils.dlpack import from_dlpack
 
 from pyscf import gto
-from skala.dispersion import DFTD3Dispersion
 from skala.features import Feature
 from skala.functional.base import ExcFunctionalBase
 from skala.pyscf.gradient_core import (
@@ -195,7 +195,7 @@ class SkalaRKSGradient(RHFGradient):
         assert isinstance(nuc_g, np.ndarray)
         if self.with_dftd3 is None:
             return nuc_g
-        disp_g = self.with_dftd3.get_gradient()
+        disp_g = self.with_dftd3.kernel()[1]
         if atmlst is not None:
             disp_g = disp_g[atmlst]
         nuc_g += disp_g
@@ -317,7 +317,7 @@ class SkalaUKSGradient(UHFGradient):
         assert isinstance(nuc_g, np.ndarray)
         if self.with_dftd3 is None:
             return nuc_g
-        disp_g = self.with_dftd3.get_gradient()
+        disp_g = self.with_dftd3.kernel()[1]
         if atmlst is not None:
             disp_g = disp_g[atmlst]
         nuc_g += disp_g

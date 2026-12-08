@@ -52,10 +52,7 @@ python = "3.13.*"
 [feature.pyscf-215.pypi-dependencies]
 pyscf = "==2.15.*"
 
-[feature.dispersion.target.linux.pypi-dependencies]
-pyscf-dispersion = ">=1.5"
-
-[feature.dispersion.target.osx.dependencies]
+[feature.dispersion.dependencies]
 dftd3-python = ">=1.5,<2"
 
 [feature.tls-security.dependencies]

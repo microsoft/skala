@@ -25,8 +25,7 @@ dependencies = [
     "huggingface_hub",
     "numpy",
     "pyscf>=2.15,<2.16",
-    "pyscf-dispersion>=1.5; sys_platform == 'linux'",
-    "dftd3>=1.5,<2; sys_platform == 'darwin'",
+    "dftd3>=1.5,<2",
     "torch>=2.14,<2.16"
 ]
 

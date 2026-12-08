@@ -20,9 +20,11 @@ This will install the *skala* package and all its dependencies, including
   for running the exchange-correlation model
 * `pyscf <https://pyscf.org>`__
   for running the self-consistent field (SCF) calculations and evaluating the density features
-* `pyscf-dispersion <https://github.com/pyscf/dispersion>`__ on Linux or
-  `dftd3 <https://dftd3.readthedocs.io>`__ on macOS on Apple Silicon for computing
-  the D3 dispersion correction to the total energy
+* `dftd3 <https://dftd3.readthedocs.io>`__ for computing the D3 dispersion
+  correction to the total energy. PyPI provides ``dftd3`` wheels for Linux x86_64
+  and macOS on Apple Silicon; on Linux aarch64, pip builds it from source, which
+  requires a Fortran compiler. The Pixi environments use the conda-forge build on
+  all platforms.
 
 Skala supports Linux and macOS on Apple Silicon with Python 3.11 through 3.13, PySCF 2.15,
 and PyTorch 2.14 or 2.15.

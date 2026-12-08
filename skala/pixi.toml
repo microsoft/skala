@@ -23,10 +23,11 @@ ignore-pypi-mapping = true
 hatchling = "*"
 python = ">=3.11,<3.14"
 
-# PySCF and dispersion packages intentionally remain PyPI-only environment
-# dependencies because conda PySCF introduces an incompatible XCFun ABI.
+# PySCF intentionally remains a PyPI-only environment dependency because
+# conda PySCF introduces an incompatible XCFun ABI.
 [package.run-dependencies]
 ase = "*"
+dftd3-python = ">=1.5,<2"
 huggingface_hub = "*"
 numpy = "*"
 python = ">=3.11,<3.14"

@@ -77,12 +77,12 @@ def check_skala_scanner_reset(
         if with_dftd3:
             assert scanner.with_dftd3 is not None
             assert reference.with_dftd3 is not None
-            assert scanner.with_dftd3.get_energy() == pytest.approx(
-                reference.with_dftd3.get_energy(), abs=1e-14, rel=0
+            assert scanner.with_dftd3.kernel()[0] == pytest.approx(
+                reference.with_dftd3.kernel()[0], abs=1e-14, rel=0
             )
             np.testing.assert_allclose(
-                scanner.with_dftd3.get_gradient(),
-                reference.with_dftd3.get_gradient(),
+                scanner.with_dftd3.kernel()[1],
+                reference.with_dftd3.kernel()[1],
                 atol=1e-14,
                 rtol=0,
             )
@@ -121,8 +121,8 @@ def check_skala_scanner_reset(
     if with_dftd3:
         assert scanner.with_dftd3 is not None
         assert reference.with_dftd3 is not None
-        assert scanner.with_dftd3.get_energy() == pytest.approx(
-            reference.with_dftd3.get_energy(), abs=1e-14, rel=0
+        assert scanner.with_dftd3.kernel()[0] == pytest.approx(
+            reference.with_dftd3.kernel()[0], abs=1e-14, rel=0
         )
     if gradient:
         assert scanner.base.mol is mol
