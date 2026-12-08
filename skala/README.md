@@ -33,7 +33,7 @@ Repository resources include:
 
 All information below relates to the Python package `skala`.
 Skala supports Linux and macOS with Python 3.11 through 3.13, the latest
-PySCF release (2.14), and the two latest PyTorch release lines (2.14 and 2.15).
+PySCF release (2.15), and the two latest PyTorch release lines (2.14 and 2.15).
 
 Skala is a neural network functional and runs comparatively faster on a GPU. With GPU4PySCF on
 an NVIDIA A100, an SCF iteration with Skala costs about as much as one with the meta-GGA
@@ -127,7 +127,7 @@ pip install skala
 ```
 
 For a reproducible source environment, use the default environment from the
-committed Pixi lockfile. It uses Python 3.12, PySCF 2.14, and CPU-only PyTorch 2.15:
+committed Pixi lockfile. It uses Python 3.12, PySCF 2.15, and CPU-only PyTorch 2.15:
 
 ```bash
 pixi install --locked -e default

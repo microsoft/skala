@@ -47,7 +47,7 @@ and native integration dependencies. Use `dev-gpu` for the equivalent CUDA 12 to
 Both environments provide unconstrained `pip` and `py-spy` installations so those tools
 do not impose version requirements on the rest of the environment.
 
-Named compatibility environments cover Python 3.11 through 3.13, PySCF 2.14,
+Named compatibility environments cover Python 3.11 through 3.13, PySCF 2.15,
 PyTorch 2.14 and 2.15, GPU4PySCF 1.9.0, and CUDA 12 and 13. Keep `pixi.lock`
 synchronized with changes to `pixi.toml` or any component `pyproject.toml`.
 

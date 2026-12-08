@@ -15,7 +15,7 @@ dependencies = [
     "numpy",
     "pandas",
     "pyarrow",
-    "pyscf>=2.14,<2.15",
+    "pyscf>=2.15,<2.16",
     "pyyaml",
     "scipy",
     "skala>=2026.9,<2027",

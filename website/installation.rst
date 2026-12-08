@@ -24,7 +24,7 @@ This will install the *skala* package and all its dependencies, including
   `dftd3 <https://dftd3.readthedocs.io>`__ on macOS on Apple Silicon for computing
   the D3 dispersion correction to the total energy
 
-Skala supports Linux and macOS on Apple Silicon with Python 3.11 through 3.13, PySCF 2.14,
+Skala supports Linux and macOS on Apple Silicon with Python 3.11 through 3.13, PySCF 2.15,
 and PyTorch 2.14 or 2.15.
 
 The default Pytorch installation is the GPU version, which the *skala* package in combination with PySCF doesn't leverage. To install only the much smaller CPU version of Pytorch, run the following before installing the *skala* package:
@@ -67,33 +67,33 @@ The locked compatibility environments are:
      - Python
      - PySCF
      - PyTorch / CUDA
-   * - ``test-py311-pyscf214-torch215``
+   * - ``test-py311-pyscf215-torch215``
      - 3.11
-     - 2.14
+     - 2.15
      - 2.15 CPU
-   * - ``test-py312-pyscf214-torch214``
+   * - ``test-py312-pyscf215-torch214``
      - 3.12
-     - 2.14
+     - 2.15
      - 2.14 CPU
-   * - ``test-py312-pyscf214-torch215``
+   * - ``test-py312-pyscf215-torch215``
      - 3.12
-     - 2.14
+     - 2.15
      - 2.15 CPU
-   * - ``test-py313-pyscf214-torch215``
+   * - ``test-py313-pyscf215-torch215``
      - 3.13
-     - 2.14
+     - 2.15
      - 2.15 CPU
    * - ``gpu-cuda12-torch214``
      - 3.12
-     - 2.14
+     - 2.15
      - 2.14 / CUDA 12
    * - ``gpu-cuda13-torch214``
      - 3.12
-     - 2.14
+     - 2.15
      - 2.14 / CUDA 13
    * - ``gpu-cuda13-torch215``
      - 3.12
-     - 2.14
+     - 2.15
      - 2.15 / CUDA 13
 
 For example, install and test the primary CUDA environment with:

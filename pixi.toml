@@ -49,8 +49,8 @@ python = "3.12.*"
 [feature.python-313.dependencies]
 python = "3.13.*"
 
-[feature.pyscf-214.pypi-dependencies]
-pyscf = "==2.14.*"
+[feature.pyscf-215.pypi-dependencies]
+pyscf = "==2.15.*"
 
 [feature.dispersion.target.linux.pypi-dependencies]
 pyscf-dispersion = ">=1.5"
@@ -253,26 +253,26 @@ mpi = { version = "*", build = "openmpi" }
 rattler-build = "0.74.*"
 
 [environments]
-skalaxc-python-host = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-214", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "skalaxc-python"], no-default-feature = true, platforms = ["linux-64"] }
-skalaxc-python-mpi = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-214", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "mpi", "skalaxc-python", "skalaxc-python-mpi"], no-default-feature = true, platforms = ["linux-64"] }
+skalaxc-python-host = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-215", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "skalaxc-python"], no-default-feature = true, platforms = ["linux-64"] }
+skalaxc-python-mpi = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-215", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "mpi", "skalaxc-python", "skalaxc-python-mpi"], no-default-feature = true, platforms = ["linux-64"] }
 skalaxc-package = { features = ["skalaxc-package"], no-default-feature = true, platforms = ["linux-64"] }
-default = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
-dev = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64"] }
-dev-gpu = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-214-gpu", "cuda-12", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cuda12", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
-test-py311-pyscf214-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-311", "pyscf-214", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
-test-py312-pyscf214-torch214 = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-214-cpu", "test", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
-test-py312-pyscf214-torch215 = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "test", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
-test-py313-pyscf214-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-313", "pyscf-214", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
-gpu-cuda12-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-214-gpu", "cuda-12", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
-gpu-cuda13-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-214-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
-gpu-cuda13-torch215 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
-docs = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "benchmark", "docs"], no-default-feature = true, platforms = ["linux-64"] }
+default = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
+dev = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64"] }
+dev-gpu = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-12", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cuda12", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
+test-py311-pyscf215-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-311", "pyscf-215", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
+test-py312-pyscf215-torch214 = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-cpu", "test", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
+test-py312-pyscf215-torch215 = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
+test-py313-pyscf215-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-313", "pyscf-215", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
+gpu-cuda12-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-12", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
+gpu-cuda13-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
+gpu-cuda13-torch215 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
+docs = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "benchmark", "docs"], no-default-feature = true, platforms = ["linux-64"] }
 assets = { features = ["python-312", "tls-security", "model-assets"], no-default-feature = true, platforms = ["linux-64"] }
 release = { features = ["python-312", "tls-security", "release"], no-default-feature = true, platforms = ["linux-64"] }
-cpp-integration = { features = ["python-runtime", "tls-security", "model-definition", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "native-toolchain"], no-default-feature = true, platforms = ["linux-64"] }
+cpp-integration = { features = ["python-runtime", "tls-security", "model-definition", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "native-toolchain"], no-default-feature = true, platforms = ["linux-64"] }
 gauxc-openmp = { features = ["python-312", "tls-security", "torch-215-cpu", "native-toolchain", "gauxc-core", "gauxc-cpu", "hdf5-serial"], no-default-feature = true, platforms = ["linux-64"] }
 gauxc-openmp-fortran = { features = ["python-312", "tls-security", "torch-215-cpu", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial"], no-default-feature = true, platforms = ["linux-64"] }
 gauxc-mpi = { features = ["python-312", "tls-security", "torch-215-cpu", "native-toolchain", "gauxc-core", "gauxc-cpu", "mpi"], no-default-feature = true, platforms = ["linux-64"] }
 gauxc-mpi-fortran = { features = ["python-312", "tls-security", "torch-215-cpu", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "mpi"], no-default-feature = true, platforms = ["linux-64"] }
 gauxc-cuda12 = { features = ["python-312", "tls-security", "torch-214-gpu", "native-toolchain", "gauxc-core", "gauxc-cuda12", "hdf5-serial"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
-ftorch = { features = ["python-runtime", "tls-security", "model-definition", "model-assets", "python-312", "pyscf-214", "dispersion", "torch-215-cpu", "native-toolchain", "fortran"], no-default-feature = true, platforms = ["linux-64"] }
+ftorch = { features = ["python-runtime", "tls-security", "model-definition", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "native-toolchain", "fortran"], no-default-feature = true, platforms = ["linux-64"] }
