@@ -3,6 +3,9 @@
 #include <catch2/catch_test_macros.hpp>
 #include <catch2/generators/catch_generators.hpp>
 
+#include <algorithm>
+#include <forward_list>
+#include <limits>
 #include <numeric>
 #include <vector>
 
@@ -28,6 +31,7 @@ TEST_CASE("CUDA task tiles respect launch and memory limits",
     begin = end;
     ++batches;
   }
+
   const auto capacity = std::min<std::size_t>(launch_limit, memory_limit);
   CHECK(batches == (task_count + capacity - 1) / capacity);
   CHECK(std::all_of(visits.begin(), visits.end(),
@@ -37,4 +41,13 @@ TEST_CASE("CUDA task tiles respect launch and memory limits",
   CHECK_THROWS_AS(
       SkalaXC::detail::task_batch_end(tasks.begin(), tasks.end(), 0),
       std::invalid_argument);
+}
+
+TEST_CASE("CUDA task tiles bound forward traversal and oversized limits",
+          "[skala][task-batching]") {
+  const std::forward_list<int> tasks{0, 1, 2, 3};
+  CHECK(*SkalaXC::detail::task_batch_end(tasks.begin(), tasks.end(), 2) == 2);
+  CHECK(SkalaXC::detail::task_batch_end(
+            tasks.begin(), tasks.end(),
+            std::numeric_limits<std::size_t>::max()) == tasks.end());
 }
