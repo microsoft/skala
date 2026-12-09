@@ -220,7 +220,7 @@ class SkalaNumInt(NumInt, Generic[ArrayF64]):
         def is_nlc(xc: str) -> bool:
             return False
 
-    libxc = _SkalaLibXC("skala.pyscf.libxc")  # pyrefly: ignore[bad-override-mutable-attribute]
+    libxc = _SkalaLibXC("skala.pyscf.libxc")  # pyrefly: ignore[bad-override]
 
     # Overrides PySCF's base with a wider array type for mo_coeff/mo_occ.
     def gen_response(
