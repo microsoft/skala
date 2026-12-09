@@ -21,7 +21,7 @@ set(SKALAXC_GAUXC_SOURCE_DIR "" CACHE PATH
     "Use this GauXC source tree instead of fetching the pinned revision")
 
 # The GauXC commit SkalaXC is validated against.
-set(SKALAXC_GAUXC_GIT_TAG "554bef7495b2a93f16a2fdedabf4e1cdcb3a1faf"
+set(SKALAXC_GAUXC_GIT_TAG "f8f11be83d8916772cdc822f8568ac5da7684b5f"
     CACHE STRING "GauXC commit to fetch")
 
 # GauXC build options. Master has no ONEDFT/skala option -- SkalaXC provides the
@@ -80,11 +80,24 @@ set(CMAKE_DISABLE_FIND_PACKAGE_IntegratorXX TRUE)
 set(ExchCXX_FOUND FALSE)
 set(IntegratorXX_FOUND FALSE)
 
+include(FetchContent)
+
+# GauXC pins an older IntegratorXX revision. FetchContent uses the first
+# declaration of a dependency, so declaring it here overrides that pin without
+# modifying the GauXC source tree.
+set(SKALAXC_INTEGRATORXX_GIT_TAG "2620fbf3ec6c1556e28f90113e82017c63e6eafb"
+    CACHE STRING "IntegratorXX commit to fetch instead of GauXC's pin")
+message(STATUS "SkalaXC: using IntegratorXX at ${SKALAXC_INTEGRATORXX_GIT_TAG}")
+FetchContent_Declare(
+  integratorxx
+  GIT_REPOSITORY https://github.com/wavefunction91/IntegratorXX.git
+  GIT_TAG        ${SKALAXC_INTEGRATORXX_GIT_TAG}
+)
+
 # GauXC currently declares HighFive with an older revision that can be slow or
 # unreliable to fetch on some networks. Bootstrap a shallow clone here and
 # force GauXC's FetchContent to reuse this local source tree, without modifying
 # the vendored GauXC source files.
-include(FetchContent)
 if(SKALAXC_ENABLE_HDF5 AND
   NOT DEFINED FETCHCONTENT_SOURCE_DIR_HIGHFIVE)
   # Force these cache entries so existing build trees recover from stale values
@@ -173,7 +186,6 @@ if(SKALAXC_GAUXC_SOURCE_DIR)
   )
 else()
   message(STATUS "SkalaXC: fetching GauXC at ${SKALAXC_GAUXC_GIT_TAG}")
-  include(FetchContent)
   set(FETCHCONTENT_UPDATES_DISCONNECTED ON CACHE BOOL "Disable FC Updates")
   FetchContent_Declare(
     gauxc
@@ -187,43 +199,7 @@ endif()
 
 # Keep the requested source path distinct from the acquired checkout.
 set(SKALAXC_GAUXC_RESOLVED_SOURCE_DIR "${_skalaxc_gauxc_source_dir}")
-
-# The IntegratorXX revision pinned by GauXC uses std::back_inserter without
-# including <iterator>. libstdc++ currently exposes it transitively, but libc++
-# does not. Patch only the populated build-tree dependency until this is fixed
-# upstream; the bundled GauXC source tree remains unmodified.
-FetchContent_GetProperties(integratorxx
-  POPULATED _skalaxc_integratorxx_populated
-  SOURCE_DIR _skalaxc_integratorxx_source_dir)
-if(_skalaxc_integratorxx_populated)
-  set(_skalaxc_integratorxx_batcher
-      "${_skalaxc_integratorxx_source_dir}/include/integratorxx/batch/spherical_micro_batcher.hpp")
-  if(EXISTS "${_skalaxc_integratorxx_batcher}")
-    file(READ "${_skalaxc_integratorxx_batcher}"
-         _skalaxc_integratorxx_batcher_contents)
-    if(NOT _skalaxc_integratorxx_batcher_contents MATCHES
-       "#include[ \t]*<[Ii][Tt][Ee][Rr][Aa][Tt][Oo][Rr]>")
-      string(REPLACE
-        "#include <integratorxx/type_traits.hpp>"
-        "#include <integratorxx/type_traits.hpp>\n#include <iterator>"
-        _skalaxc_integratorxx_batcher_patched
-        "${_skalaxc_integratorxx_batcher_contents}")
-      if(_skalaxc_integratorxx_batcher_patched STREQUAL
-         _skalaxc_integratorxx_batcher_contents)
-        message(FATAL_ERROR
-          "Could not add the missing <iterator> include to IntegratorXX")
-      endif()
-      file(WRITE "${_skalaxc_integratorxx_batcher}"
-           "${_skalaxc_integratorxx_batcher_patched}")
-      message(STATUS "SkalaXC: added missing <iterator> include to IntegratorXX")
-    endif()
-  endif()
-endif()
-unset(_skalaxc_integratorxx_batcher)
-unset(_skalaxc_integratorxx_batcher_contents)
-unset(_skalaxc_integratorxx_batcher_patched)
-unset(_skalaxc_integratorxx_populated)
-unset(_skalaxc_integratorxx_source_dir)
+unset(_skalaxc_gauxc_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)
 set_directory_properties(PROPERTIES
@@ -285,86 +261,6 @@ unset(_skalaxc_cmake_suppress_developer_warnings_defined)
 if(NOT TARGET gauxc)
   message(FATAL_ERROR "SkalaXC: GauXC target `gauxc` was not created")
 endif()
-
-# The pinned GauXC revision uses the removed C++17 `register` specifier in
-# active CUDA sources and headers. Substitute patched build-tree copies until
-# the fixes are available in the pinned upstream revision; never modify the
-# GauXC source tree itself.
-if(SKALAXC_ENABLE_CUDA)
-  set(_skalaxc_gauxc_kernel_dir
-      "${_skalaxc_gauxc_source_dir}/src/xc_integrator/local_work_driver/device/cuda/kernels")
-  set(_skalaxc_gauxc_patch_dir
-      "${CMAKE_CURRENT_BINARY_DIR}/skalaxc-gauxc-compat")
-  file(MAKE_DIRECTORY "${_skalaxc_gauxc_patch_dir}")
-
-  function(_skalaxc_remove_gauxc_register file_name)
-    file(READ "${_skalaxc_gauxc_kernel_dir}/${file_name}"
-         _skalaxc_gauxc_register_contents)
-    string(REPLACE "register " ""
-      _skalaxc_gauxc_register_patched_contents
-      "${_skalaxc_gauxc_register_contents}")
-    if(_skalaxc_gauxc_register_patched_contents STREQUAL
-       _skalaxc_gauxc_register_contents)
-      message(FATAL_ERROR
-        "Could not apply the GauXC register-specifier compatibility patch to ${file_name}")
-    endif()
-    file(WRITE
-      "${_skalaxc_gauxc_patch_dir}/${file_name}"
-      "${_skalaxc_gauxc_register_patched_contents}")
-  endfunction()
-
-  _skalaxc_remove_gauxc_register(grid_to_center.cu)
-  _skalaxc_remove_gauxc_register(uvvars_lda.hpp)
-  _skalaxc_remove_gauxc_register(uvvars_gga.hpp)
-  _skalaxc_remove_gauxc_register(uvvars_mgga.hpp)
-
-  foreach(_skalaxc_gauxc_support_file IN ITEMS
-          cuda_extensions.hpp grid_to_center.hpp uvvars.cu)
-    configure_file(
-      "${_skalaxc_gauxc_kernel_dir}/${_skalaxc_gauxc_support_file}"
-      "${_skalaxc_gauxc_patch_dir}/${_skalaxc_gauxc_support_file}"
-      COPYONLY)
-  endforeach()
-
-  get_target_property(_skalaxc_gauxc_sources gauxc SOURCES)
-  set(_skalaxc_gauxc_patched_sources)
-  set(_skalaxc_gauxc_grid_replaced FALSE)
-  set(_skalaxc_gauxc_uvvars_replaced FALSE)
-  foreach(_skalaxc_gauxc_source IN LISTS _skalaxc_gauxc_sources)
-    if(_skalaxc_gauxc_source MATCHES "(^|/)kernels/grid_to_center\\.cu$")
-      list(APPEND _skalaxc_gauxc_patched_sources
-           "${_skalaxc_gauxc_patch_dir}/grid_to_center.cu")
-      set(_skalaxc_gauxc_grid_replaced TRUE)
-    elseif(_skalaxc_gauxc_source MATCHES "(^|/)kernels/uvvars\\.cu$")
-      list(APPEND _skalaxc_gauxc_patched_sources
-           "${_skalaxc_gauxc_patch_dir}/uvvars.cu")
-      set(_skalaxc_gauxc_uvvars_replaced TRUE)
-    else()
-      list(APPEND _skalaxc_gauxc_patched_sources "${_skalaxc_gauxc_source}")
-    endif()
-  endforeach()
-  if(NOT _skalaxc_gauxc_grid_replaced)
-    message(FATAL_ERROR
-      "Could not locate GauXC grid_to_center.cu in the gauxc target")
-  endif()
-  if(NOT _skalaxc_gauxc_uvvars_replaced)
-    message(FATAL_ERROR
-      "Could not locate GauXC uvvars.cu in the gauxc target")
-  endif()
-  set_property(TARGET gauxc PROPERTY SOURCES "${_skalaxc_gauxc_patched_sources}")
-  message(STATUS
-    "SkalaXC: patched GauXC register specifiers in build-tree copies")
-
-  unset(_skalaxc_gauxc_grid_replaced)
-  unset(_skalaxc_gauxc_kernel_dir)
-  unset(_skalaxc_gauxc_patch_dir)
-  unset(_skalaxc_gauxc_patched_sources)
-  unset(_skalaxc_gauxc_source)
-  unset(_skalaxc_gauxc_sources)
-  unset(_skalaxc_gauxc_support_file)
-  unset(_skalaxc_gauxc_uvvars_replaced)
-endif()
-unset(_skalaxc_gauxc_source_dir)
 
 # Keep warnings actionable by silencing the unmodified external GauXC target
 # without affecting SkalaXC sources or consumers.

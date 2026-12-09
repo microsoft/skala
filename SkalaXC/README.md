@@ -26,8 +26,9 @@ pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
 
 Alternatively provide CMake 3.21+, a C++17 compiler, LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
-are fetched when unavailable. ExchCXX and IntegratorXX always use GauXC's pinned
-source builds to avoid leaking installed shared C++ dependencies.
+are fetched when unavailable. ExchCXX and IntegratorXX are always built from
+source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
+pinned revision, and IntegratorXX uses `SKALAXC_INTEGRATORXX_GIT_TAG`.
 The pinned GauXC revision is fetched during configuration; set
 `SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
 
