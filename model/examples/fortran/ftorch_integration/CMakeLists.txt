@@ -15,7 +15,7 @@ find_package(OpenSSL REQUIRED COMPONENTS Crypto)
 
 add_library(skala-ftorch-bindings STATIC src/skala_ftorch.cxx)
 target_link_libraries(skala-ftorch-bindings PUBLIC ${TORCH_LIBRARIES} OpenSSL::Crypto)
-target_compile_features(skala-ftorch-bindings PUBLIC cxx_std_17)
+target_compile_features(skala-ftorch-bindings PUBLIC cxx_std_20)
 
 add_executable(
   ${PROJECT_NAME}

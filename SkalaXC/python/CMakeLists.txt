@@ -31,7 +31,7 @@ endif()
 
 nanobind_add_module(_skalaxc src/bindings/module.cxx)
 target_link_libraries(_skalaxc PRIVATE SkalaXC::skalaxc)
-target_compile_features(_skalaxc PRIVATE cxx_std_17)
+target_compile_features(_skalaxc PRIVATE cxx_std_20)
 set(_skalaxc_stub_common_patterns
   "${CMAKE_CURRENT_SOURCE_DIR}/src/bindings/stubgen-common.patterns")
 set(_skalaxc_stub_variant_patterns)

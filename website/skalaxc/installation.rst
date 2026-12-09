@@ -19,7 +19,7 @@ a Fortran compiler is found and skipped otherwise. ``-DSKALAXC_BUILD_FORTRAN=ON`
 makes a missing compiler an error and ``OFF`` never builds it. C/C++-only builds
 can use ``gauxc-openmp``, which has no Fortran compiler.
 
-The public library requires C++17 and CMake 3.21 or newer. LibTorch and BLAS
+The public library requires C++20 and CMake 3.21 or newer. LibTorch and BLAS
 must be available to the build, and HDF5 too unless it is disabled below. GauXC is a private source dependency, not
 part of the public interface; consumers link only the installed SkalaXC target.
 The pinned GauXC revision is fetched automatically; set

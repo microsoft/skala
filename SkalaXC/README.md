@@ -1,6 +1,6 @@
 # SkalaXC
 
-SkalaXC is a standalone C++17 exchange-correlation integration library. It
+SkalaXC is a standalone C++20 exchange-correlation integration library. It
 embeds GauXC's lower-level grid, collocation, and assembly machinery behind
 an ABI-isolated public API and owns a TorchScript model per integrator.
 GauXC, LibTorch, Eigen, and other implementation types do not cross that API.
@@ -24,7 +24,7 @@ OMP_NUM_THREADS=4 pixi run -e gauxc-openmp-fortran \
 pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
 ```
 
-Alternatively provide CMake 3.21+, a C++17 compiler, LibTorch, BLAS, HDF5, and
+Alternatively provide CMake 3.21+, a C++20 compiler, LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
 are fetched when unavailable. ExchCXX and IntegratorXX are always built from
 source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's

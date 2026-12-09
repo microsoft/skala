@@ -69,7 +69,7 @@ if(SKALAXC_ENABLE_MPI)
   find_package(MPI REQUIRED COMPONENTS CXX)
   target_link_libraries(skalaxc_test_utils PUBLIC MPI::MPI_CXX)
 endif()
-target_compile_features(skalaxc_test_utils PUBLIC cxx_std_17)
+target_compile_features(skalaxc_test_utils PUBLIC cxx_std_20)
 
 add_test(NAME skalaxc_config.hdf5_feature
   COMMAND ${CMAKE_COMMAND}
@@ -135,7 +135,7 @@ target_link_libraries(skalaxc_unit_test PRIVATE
   Catch2::Catch2
   ${TORCH_LIBRARIES}
 )
-target_compile_features(skalaxc_unit_test PRIVATE cxx_std_17)
+target_compile_features(skalaxc_unit_test PRIVATE cxx_std_20)
 target_compile_definitions(skalaxc_unit_test PRIVATE
   $<$<BOOL:${SKALAXC_HAS_SOURCE_PREFIX_MAP}>:SKALAXC_EXPECT_RELATIVE_SOURCE_PATHS>
   SKALAXC_TEST_REF_DATA_PATH="${CMAKE_CURRENT_SOURCE_DIR}/ref_data"
@@ -269,7 +269,7 @@ if(SKALAXC_HAS_HDF5)
     HighFive
     Eigen3::Eigen
   )
-  target_compile_features(skalaxc_public_api_test PRIVATE cxx_std_17)
+  target_compile_features(skalaxc_public_api_test PRIVATE cxx_std_20)
   if(SKALAXC_ENABLE_MPI)
     find_package(MPI REQUIRED COMPONENTS CXX)
     target_link_libraries(skalaxc_public_api_test PRIVATE MPI::MPI_CXX)
