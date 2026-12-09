@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "skala_util.hpp"
 #include "task_data.hpp"
 #include <gauxc/util/environment.hpp>
 #include <skalaxc/skalaxc.hpp>
@@ -70,4 +71,13 @@ TEST_CASE("Task model data starts empty", "[skala][features]") {
   REQUIRE(potentials.density_gradient.points() == 0);
   REQUIRE(potentials.kinetic.size() == 0);
   REQUIRE(potentials.dE_dw.size() == 0);
+}
+
+TEST_CASE("Feature membership rejects unknown model inputs",
+          "[skala][features]") {
+  CHECK(SkalaXC::valueExists("density"));
+  CHECK(SkalaXC::valueExists("atomic_grid_size_bound_shape"));
+  CHECK_FALSE(SkalaXC::valueExists(""));
+  CHECK_FALSE(SkalaXC::valueExists("Density"));
+  CHECK_FALSE(SkalaXC::valueExists("unknown"));
 }

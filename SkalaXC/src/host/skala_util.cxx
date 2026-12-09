@@ -44,12 +44,7 @@ void permute_values(
 }  // namespace
 
 bool valueExists(const std::string& value) {
-  for (const auto& pair : feat_map()) {
-    if (pair.second == value) {
-      return true;
-    }
-  }
-  return false;
+  return reverse_feat_map().contains(value);
 }
 
 at::Tensor get_exc(const torch::jit::Method& exc_func, FeatureDict features) {
