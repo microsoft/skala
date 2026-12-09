@@ -2,6 +2,7 @@
 #include "diagnostics.hpp"
 
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <chrono>
 #include <cstdio>
@@ -44,7 +45,13 @@ TEST_CASE("enabled debug logger emits one complete line", "[diagnostics]") {
                                       SkalaXC::types::CommunicatorRank{1},
                                       SkalaXC::types::CommunicatorSize{3},
                                       output);
-  logger.log("setup", [](std::ostream& message) { message << "tasks=5"; });
+  const auto message_kind = GENERATE(0, 1, 2);
+  if (message_kind == 0)
+    logger.log("setup", [](std::ostream& message) { message << "tasks=5"; });
+  else if (message_kind == 1)
+    logger.log("setup", "tasks=5");
+  else
+    logger.log("setup", std::string("tasks=5"));
   std::rewind(output);
   char buffer[256]{};
   const auto bytes = std::fread(buffer, 1, sizeof(buffer) - 1, output);
