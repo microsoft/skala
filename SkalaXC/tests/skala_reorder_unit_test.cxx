@@ -1,5 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
 
+#include "exceptions.hpp"
 #include "model_grid_exchange.hpp"
 #include "skala_util.hpp"
 
@@ -65,6 +66,24 @@ std::vector<SkalaXC::types::GridPointCount> point_counts(
 }
 
 }  // namespace
+
+TEST_CASE("Exceptions capture the caller source location",
+          "[skala][exceptions]") {
+  const auto caller = std::source_location::current();
+  const auto expected_line = __LINE__ + 2;
+  try {
+    SkalaXC::detail::throw_exception("caller location");
+    FAIL("Expected an exception");
+  } catch (const SkalaXC::Exception& error) {
+    const std::string message = error.what();
+    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
+          std::string::npos);
+    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
+          std::string::npos);
+    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
+          std::string::npos);
+  }
+}
 
 TEST_CASE("Collective layout keeps MPI metadata consistent",
           "[skala][mpi][layout]") {
