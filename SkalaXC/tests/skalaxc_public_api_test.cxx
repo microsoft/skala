@@ -35,6 +35,19 @@ using Matrix =
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
 using Integrator = SkalaXC::XCIntegrator<Matrix>;
 
+template <typename M>
+concept AcceptedMatrix = requires { typename SkalaXC::XCIntegrator<M>; };
+
+static_assert(AcceptedMatrix<Matrix>);
+static_assert(AcceptedMatrix<Eigen::Map<Matrix>>);
+static_assert(!AcceptedMatrix<Eigen::MatrixXf>);
+static_assert(!AcceptedMatrix<Eigen::Matrix<double, Eigen::Dynamic,
+                                            Eigen::Dynamic, Eigen::RowMajor>>);
+static_assert(!AcceptedMatrix<Eigen::Map<const Matrix>>);
+static_assert(!AcceptedMatrix<
+              Eigen::Map<Matrix, Eigen::Unaligned, Eigen::InnerStride<2>>>);
+static_assert(!AcceptedMatrix<std::vector<double>>);
+
 static_assert(!std::is_copy_constructible_v<Integrator>);
 static_assert(!std::is_copy_assignable_v<Integrator>);
 static_assert(std::is_nothrow_move_constructible_v<Integrator>);

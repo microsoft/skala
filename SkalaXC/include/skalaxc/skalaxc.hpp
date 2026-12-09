@@ -23,6 +23,7 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
@@ -782,23 +783,24 @@ class SKALAXC_EXPORT MolecularWeightsFactory {
 
 namespace detail {
 
-/** @brief True if MatrixType advertises row-major storage (e.g. Eigen). */
-template <typename MatrixType, typename = void>
-struct is_row_major_matrix : std::false_type {};
+/** @brief Matrix storage and access requirements for the public adapter. */
 template <typename MatrixType>
-struct is_row_major_matrix<MatrixType,
-                           std::void_t<decltype(MatrixType::IsRowMajor)>>
-    : std::integral_constant<bool, static_cast<bool>(MatrixType::IsRowMajor)> {
-};
-
-/** @brief True if MatrixType advertises a non-unit inner stride. */
-template <typename MatrixType, typename = void>
-struct has_strided_inner_matrix : std::false_type {};
-template <typename MatrixType>
-struct has_strided_inner_matrix<
-    MatrixType, std::void_t<decltype(MatrixType::InnerStrideAtCompileTime)>>
-    : std::integral_constant<
-          bool, static_cast<int>(MatrixType::InnerStrideAtCompileTime) != 1> {};
+concept ColumnMajorDoubleMatrix = requires(MatrixType& output,
+                                           const MatrixType& input) {
+  requires std::same_as<typename MatrixType::value_type, double>;
+  { input.rows() } -> std::convertible_to<std::int64_t>;
+  { input.cols() } -> std::convertible_to<std::int64_t>;
+  { input.data() } -> std::convertible_to<const double*>;
+  { output.data() } -> std::convertible_to<double*>;
+} && [] {
+  if constexpr (requires { MatrixType::IsRowMajor; })
+    return !static_cast<bool>(MatrixType::IsRowMajor);
+  return true;
+}() && [] {
+  if constexpr (requires { MatrixType::InnerStrideAtCompileTime; })
+    return static_cast<int>(MatrixType::InnerStrideAtCompileTime) == 1;
+  return true;
+}();
 
 }  // namespace detail
 
@@ -820,7 +822,7 @@ struct has_strided_inner_matrix<
  * process, but under MPI every rank must issue collective evaluations on a
  * communicator in the same order, so do not overlap them on one communicator.
  */
-template <typename MatrixType>
+template <detail::ColumnMajorDoubleMatrix MatrixType>
 class XCIntegrator {
  public:
   using matrix_type = MatrixType;  ///< Caller-provided matrix type.
@@ -828,14 +830,6 @@ class XCIntegrator {
   using exc_vxc_type_uks =
       std::tuple<value_type, matrix_type, matrix_type>;  ///< EXC/VXC result.
   using exc_grad_type = std::vector<value_type>;  ///< Atom-major XC gradient.
-
-  static_assert(std::is_same<value_type, double>::value,
-                "SkalaXC XCIntegrator requires a double matrix type");
-  static_assert(!detail::is_row_major_matrix<MatrixType>::value,
-                "SkalaXC XCIntegrator requires a column-major matrix type");
-  static_assert(!detail::has_strided_inner_matrix<MatrixType>::value,
-                "SkalaXC XCIntegrator requires a matrix type with unit inner "
-                "stride");
 
   XCIntegrator() = default;
 
@@ -876,7 +870,9 @@ class XCIntegrator {
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC energy, scalar potential matrix, and spin potential matrix.
    */
-  exc_vxc_type_uks eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz) {
+  exc_vxc_type_uks eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz)
+    requires std::constructible_from<MatrixType, std::int64_t, std::int64_t>
+  {
     require_core();
     const std::int64_t n = core_->nbf();
     MatrixType VXCs(n, n);
@@ -965,27 +961,22 @@ class XCIntegrator {
 
   template <typename M>
   static auto data_of(M& m) {
-    static_assert(
-        std::is_convertible<decltype(m.data()), const value_type*>::value,
-        "SkalaXC matrices must expose contiguous double data via .data()");
     return m.data();
   }
 
   // Types without outerStride() (plain std-like matrices) are dense.
   template <typename M>
-  static auto outer_stride_of(const M& m, int)
-      -> decltype(static_cast<std::int64_t>(m.outerStride())) {
-    return static_cast<std::int64_t>(m.outerStride());
-  }
-  template <typename M>
-  static std::int64_t outer_stride_of(const M& m, long) {
-    return static_cast<std::int64_t>(m.rows());
+  static std::int64_t outer_stride_of(const M& m) {
+    if constexpr (requires { static_cast<std::int64_t>(m.outerStride()); })
+      return static_cast<std::int64_t>(m.outerStride());
+    else
+      return static_cast<std::int64_t>(m.rows());
   }
 
   template <typename M>
   static detail::MatrixExtent extent_of(const M& m) {
     return {static_cast<std::int64_t>(m.rows()),
-            static_cast<std::int64_t>(m.cols()), outer_stride_of(m, 0)};
+            static_cast<std::int64_t>(m.cols()), outer_stride_of(m)};
   }
 
   std::unique_ptr<detail::IntegratorCore> core_;
@@ -994,7 +985,7 @@ class XCIntegrator {
 /**
  * @brief Factory for XC integrators (mirrors GauXC::XCIntegratorFactory).
  */
-template <typename MatrixType>
+template <detail::ColumnMajorDoubleMatrix MatrixType>
 class XCIntegratorFactory {
  public:
   /**
