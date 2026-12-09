@@ -331,6 +331,26 @@ GauXC::AtomicGridSizeDefault to_gauxc(AtomicGridSizeDefault g) {
       return GauXC::AtomicGridSizeDefault::GM3;
     case AtomicGridSizeDefault::GM5:
       return GauXC::AtomicGridSizeDefault::GM5;
+    case AtomicGridSizeDefault::PySCF0:
+      return GauXC::AtomicGridSizeDefault::PySCF0;
+    case AtomicGridSizeDefault::PySCF1:
+      return GauXC::AtomicGridSizeDefault::PySCF1;
+    case AtomicGridSizeDefault::PySCF2:
+      return GauXC::AtomicGridSizeDefault::PySCF2;
+    case AtomicGridSizeDefault::PySCF3:
+      return GauXC::AtomicGridSizeDefault::PySCF3;
+    case AtomicGridSizeDefault::PySCF4:
+      return GauXC::AtomicGridSizeDefault::PySCF4;
+    case AtomicGridSizeDefault::PySCF5:
+      return GauXC::AtomicGridSizeDefault::PySCF5;
+    case AtomicGridSizeDefault::PySCF6:
+      return GauXC::AtomicGridSizeDefault::PySCF6;
+    case AtomicGridSizeDefault::PySCF7:
+      return GauXC::AtomicGridSizeDefault::PySCF7;
+    case AtomicGridSizeDefault::PySCF8:
+      return GauXC::AtomicGridSizeDefault::PySCF8;
+    case AtomicGridSizeDefault::PySCF9:
+      return GauXC::AtomicGridSizeDefault::PySCF9;
   }
   throw Exception("Unknown SkalaXC AtomicGridSize");
 }
