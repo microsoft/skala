@@ -52,6 +52,10 @@ python = "3.13.*"
 [feature.pyscf-215.pypi-dependencies]
 pyscf = "==2.15.*"
 
+# PySCF 2.15.1 has no macOS ARM wheel.
+[feature.pyscf-215.target.osx-arm64.pypi-dependencies]
+pyscf = "==2.15.0"
+
 [feature.dispersion.dependencies]
 dftd3-python = ">=1.5,<2"
 
