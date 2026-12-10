@@ -12,13 +12,22 @@
 #include <skalaxc/skalaxc.hpp>
 
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <stdexcept>
+#include <string_view>
 #include <type_traits>
 #include <utility>
 #include <vector>
 
 namespace {
+
+template <typename... Args>
+bool contains_formatted(std::string_view message,
+                        std::format_string<Args...> format, Args&&... args) {
+  return message.find(std::format(format, std::forward<Args>(args)...)) !=
+         std::string_view::npos;
+}
 
 template <typename Left, typename Right, typename = void>
 struct IsAddable : std::false_type {};
@@ -81,12 +90,10 @@ TEST_CASE("Exceptions capture the caller source location",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
-          std::string::npos);
-    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
-          std::string::npos);
-    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
-          std::string::npos);
+    CHECK(contains_formatted(message, "  File     {}\n", caller.file_name()));
+    CHECK(
+        contains_formatted(message, "  Function {}\n", caller.function_name()));
+    CHECK(contains_formatted(message, "  Line     {}\n", expected_line));
   }
 }
 
@@ -113,12 +120,10 @@ TEST_CASE("Formatted exceptions preserve values and caller source locations",
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
     CHECK(message.find("SkalaXC Exception (failure: 0042 1.25 {})\n") == 0);
-    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
-          std::string::npos);
-    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
-          std::string::npos);
-    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
-          std::string::npos);
+    CHECK(contains_formatted(message, "  File     {}\n", caller.file_name()));
+    CHECK(
+        contains_formatted(message, "  Function {}\n", caller.function_name()));
+    CHECK(contains_formatted(message, "  Line     {}\n", expected_line));
   }
 }
 
@@ -131,8 +136,7 @@ TEST_CASE("Plain exceptions accept explicit source locations",
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
     CHECK(message.find("SkalaXC Exception (literal {})\n") == 0);
-    CHECK(message.find("  Line     " + std::to_string(caller.line()) + '\n') !=
-          std::string::npos);
+    CHECK(contains_formatted(message, "  Line     {}\n", caller.line()));
   }
 }
 
@@ -140,13 +144,12 @@ TEST_CASE("Plain exceptions accept explicit source locations",
 TEST_CASE("CUDA errors format as their descriptions",
           "[skala][exceptions][cuda-error-format]") {
   CHECK(std::format("CUDA: {}", cudaErrorInvalidValue) ==
-        std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
-  CHECK(std::format("CUDA: {}", cudaSuccess) ==
-        std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
+        "CUDA: invalid argument");
+  CHECK(std::format("CUDA: {}", cudaSuccess) == "CUDA: no error");
   CHECK_THROWS_WITH(
       SkalaXC::detail::throw_error("CUDA: {}", cudaErrorInvalidValue),
       Catch::Matchers::ContainsSubstring(
-          std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue)));
+          std::format("CUDA: {}", cudaErrorInvalidValue)));
 }
 #endif
 

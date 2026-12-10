@@ -11,6 +11,7 @@
 #include <gauxc/util/mpi.hpp>
 
 #include <cstdint>
+#include <format>
 #include <limits>
 #include <span>
 #include <stdexcept>
@@ -52,7 +53,7 @@ TEST_CASE("Collective evaluation errors preserve communicator agreement",
     REQUIRE(calls == 1);
     for (const std::string scenario :
          {"non-root", "all-ranks", "long", "unknown"}) {
-      INFO("scenario=" << scenario);
+      INFO(std::format("scenario={}", scenario));
       const int failing_rank =
           scenario == "all-ranks" ? 0 : runtime.comm_size() - 1;
       std::string message;
@@ -66,7 +67,7 @@ TEST_CASE("Collective evaluation errors preserve communicator agreement",
           throw std::runtime_error(
               scenario == "long"
                   ? std::string(4096, 'x')
-                  : "failure-" + std::to_string(runtime.comm_rank()));
+                  : std::format("failure-{}", runtime.comm_rank()));
         });
       } catch (const std::exception& error) {
         caught_standard = true;
@@ -78,10 +79,10 @@ TEST_CASE("Collective evaluation errors preserve communicator agreement",
         const auto detail = scenario == "unknown" ? "unknown error"
                             : scenario == "long"
                                 ? std::string(2047, 'x')
-                                : "failure-" + std::to_string(failing_rank);
+                                : std::format("failure-{}", failing_rank);
         REQUIRE(caught_standard);
-        REQUIRE(message == "Runtime rank " + std::to_string(failing_rank) +
-                               " evaluation failed: " + detail);
+        REQUIRE(message == std::format("Runtime rank {} evaluation failed: {}",
+                                       failing_rank, detail));
       } else if (scenario == "unknown") {
         REQUIRE(caught_unknown);
       } else {
