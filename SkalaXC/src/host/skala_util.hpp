@@ -18,6 +18,7 @@
 #include <torch/script.h>
 #include <torch/torch.h>
 
+#include <span>
 #include <string_view>
 
 using IValueList = std::vector<c10::IValue>;  ///< Ordered TorchScript values.
@@ -152,7 +153,7 @@ at::Tensor evaluate_model_energy(const SkalaModel& model,
 std::pair<std::vector<types::PermutationIndex>,
           std::vector<types::PermutationIndex>>
     build_atom_reorder_perm(
-        const std::vector<types::GridPointCount>& all_rank_atom_sizes,
+        std::span<const types::GridPointCount> all_rank_atom_sizes,
         const mpi::CollectiveLayout& point_layout, types::AtomCount atom_count,
         types::CommunicatorSize communicator_size);
 
@@ -168,7 +169,7 @@ std::pair<std::vector<types::PermutationIndex>,
 void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
                            CartesianMatrix& grid_coords,
                            AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& perm,
+                           std::span<const types::PermutationIndex> perm,
                            types::GridPointCount total_points);
 
 /**
@@ -179,6 +180,6 @@ void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
  * @param total_points Number of point records.
  */
 void reorder_to_rank_order(AlphaBetaMatrix& density, AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& inv_perm,
+                           std::span<const types::PermutationIndex> inv_perm,
                            types::GridPointCount total_points);
 }  // namespace SkalaXC

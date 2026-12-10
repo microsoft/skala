@@ -289,6 +289,16 @@ bool gradient_api_works(const std::string& fixture) {
       static_cast<std::size_t>(3 * natoms), -1.0);
   built.integrator.eval_exc_grad(density.scalar, density.spin,
                                  caller_owned_gradient);
+  std::vector<double> padded_gradient(gradient.size() + 2, 23.0);
+  const auto gradient_view =
+      std::span<double>(padded_gradient).subspan(1, gradient.size());
+  built.integrator.eval_exc_grad(density.scalar, density.spin, gradient_view);
+  if (padded_gradient.front() != 23.0 || padded_gradient.back() != 23.0 ||
+      !std::equal(gradient.begin(), gradient.end(), gradient_view.begin(),
+                  [](double left, double right) {
+                    return std::abs(left - right) <= 1e-12;
+                  }))
+    return false;
   const auto aggressive_gradient =
       aggressive.integrator.eval_exc_grad(density.scalar, density.spin);
   if (gradient.size() != static_cast<std::size_t>(3 * natoms)) return false;
@@ -303,7 +313,7 @@ bool gradient_api_works(const std::string& fixture) {
   std::vector<double> invalid_gradient(gradient.size() + 1, 19.0);
   if (!throws_skala_exception([&] {
         built.integrator.eval_exc_grad(density.scalar, density.spin,
-                                       invalid_gradient);
+                                       std::span<double>(invalid_gradient));
       }) ||
       !std::all_of(invalid_gradient.begin(), invalid_gradient.end(),
                    [](double value) { return value == 19.0; }))
@@ -322,7 +332,7 @@ bool gradient_api_works(const std::string& fixture) {
 
   const auto diagnostics = built.integrator.diagnostics();
   const bool diagnostics_valid =
-      diagnostics.exc_gradient_calls == 2 &&
+      diagnostics.exc_gradient_calls == 3 &&
       diagnostics.timing(SkalaXC::TimingMetric::TotalEXCGradient).status ==
           SkalaXC::TimingStatus::Complete &&
       diagnostics.timing(SkalaXC::TimingMetric::GradientAssembly).status ==

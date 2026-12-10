@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -111,15 +112,13 @@ class CollectiveLayout {
 
 at::Tensor gather_torch_gradient(
     const SpinGradient& local_gradient, const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        rank_to_atom_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> rank_to_atom_permutation,
     const GauXC::RuntimeEnvironment& rt, int root = 0);
 
 SpinGradient scatter_torch_gradient(
     const at::Tensor& root_tensor, Eigen::Index local_points,
     const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        atom_to_rank_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> atom_to_rank_permutation,
     const GauXC::RuntimeEnvironment& rt, int root = 0);
 
 #ifdef GAUXC_HAS_MPI

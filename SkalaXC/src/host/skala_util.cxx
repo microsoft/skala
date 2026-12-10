@@ -15,7 +15,7 @@ namespace {
 template <typename Matrix>
 void permute_rows(
     Matrix& values,
-    const std::vector<types::PermutationIndex>& destination_for_source) {
+    std::span<const types::PermutationIndex> destination_for_source) {
   if (values.size() == 0) return;
   Matrix permuted(values.rows(), values.cols());
   for (Eigen::Index source = 0; source < values.rows(); ++source) {
@@ -29,7 +29,7 @@ void permute_rows(
 
 void permute_values(
     Vector& values,
-    const std::vector<types::PermutationIndex>& destination_for_source) {
+    std::span<const types::PermutationIndex> destination_for_source) {
   if (values.size() == 0) return;
   Vector permuted(values.size());
   for (Eigen::Index source = 0; source < values.size(); ++source) {
@@ -111,7 +111,7 @@ at::Tensor evaluate_model_energy(const SkalaModel& model,
 std::pair<std::vector<types::PermutationIndex>,
           std::vector<types::PermutationIndex>>
     build_atom_reorder_perm(
-        const std::vector<types::GridPointCount>& all_rank_atom_sizes,
+        std::span<const types::GridPointCount> all_rank_atom_sizes,
         const mpi::CollectiveLayout& point_layout, types::AtomCount atom_count,
         types::CommunicatorSize communicator_size) {
   const auto& displacements = point_layout.displacements();
@@ -179,7 +179,7 @@ std::pair<std::vector<types::PermutationIndex>,
 void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
                            CartesianMatrix& grid_coords,
                            AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& perm,
+                           std::span<const types::PermutationIndex> perm,
                            types::GridPointCount total_points) {
   const auto point_count = total_points.raw();
   if (grid_weights.size() != point_count || density.rows() != point_count ||
@@ -194,7 +194,7 @@ void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
 }
 
 void reorder_to_rank_order(AlphaBetaMatrix& density, AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& inv_perm,
+                           std::span<const types::PermutationIndex> inv_perm,
                            types::GridPointCount total_points) {
   const auto point_count = total_points.raw();
   if (density.rows() != point_count ||

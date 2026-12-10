@@ -33,8 +33,7 @@ SpinGradient unpack_point_records(const SpinGradientRecordMatrix& records) {
 
 SpinGradientRecordMatrix permute_point_records(
     const SpinGradientRecordMatrix& source,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        destination_for_source) {
+    std::span<const SkalaXC::types::PermutationIndex> destination_for_source) {
   if (destination_for_source.empty()) return source;
   if (destination_for_source.size() != static_cast<std::size_t>(source.rows()))
     throw std::invalid_argument("Gradient permutation size mismatch");
@@ -110,8 +109,7 @@ void broadcast_string(std::string& value, const GauXC::RuntimeEnvironment& rt,
 at::Tensor gather_torch_gradient(
     const SpinGradient& local_gradient,
     [[maybe_unused]] const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        rank_to_atom_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> rank_to_atom_permutation,
     const GauXC::RuntimeEnvironment& rt, [[maybe_unused]] int root) {
   auto local_records = pack_point_records(local_gradient);
   if (rt.comm_size() == 1) {
@@ -139,8 +137,7 @@ at::Tensor gather_torch_gradient(
 SpinGradient scatter_torch_gradient(
     const at::Tensor& root_tensor, Eigen::Index local_points,
     [[maybe_unused]] const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        atom_to_rank_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> atom_to_rank_permutation,
     const GauXC::RuntimeEnvironment& rt, [[maybe_unused]] int root) {
   if (local_points < 0)
     throw std::invalid_argument("Local gradient point count is invalid");
