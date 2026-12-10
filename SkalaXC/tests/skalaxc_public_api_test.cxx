@@ -289,6 +289,7 @@ bool gradient_api_works(const std::string& fixture) {
       static_cast<std::size_t>(3 * natoms), -1.0);
   built.integrator.eval_exc_grad(density.scalar, density.spin,
                                  caller_owned_gradient);
+  // Sentinel values guard against writes outside the output span.
   std::vector<double> padded_gradient(gradient.size() + 2, 23.0);
   const auto gradient_view =
       std::span<double>(padded_gradient).subspan(1, gradient.size());
@@ -313,7 +314,7 @@ bool gradient_api_works(const std::string& fixture) {
   std::vector<double> invalid_gradient(gradient.size() + 1, 19.0);
   if (!throws_skala_exception([&] {
         built.integrator.eval_exc_grad(density.scalar, density.spin,
-                                       std::span<double>(invalid_gradient));
+                                       invalid_gradient);
       }) ||
       !std::all_of(invalid_gradient.begin(), invalid_gradient.end(),
                    [](double value) { return value == 19.0; }))

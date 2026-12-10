@@ -934,18 +934,6 @@ class XCIntegrator {
    * extent on any rank throws on every rank of the communicator.
    */
   void eval_exc_grad(const MatrixType& Ps, const MatrixType& Pz,
-                     exc_grad_type& gradient) {
-    eval_exc_grad(Ps, Pz, std::span<double>(gradient));
-  }
-
-  /**
-   * @brief Evaluate the nuclear gradient into borrowed contiguous storage.
-   * @param Ps Scalar density matrix in column-major storage.
-   * @param Pz Spin-density matrix in column-major storage.
-   * @param gradient Exactly `3 * natoms` writable atom-major xyz values.
-   * @throws Exception If matrix or gradient extents are invalid on any rank.
-   */
-  void eval_exc_grad(const MatrixType& Ps, const MatrixType& Pz,
                      std::span<double> gradient) {
     require_core();
     core_->eval_exc_grad(data_of(Ps), extent_of(Ps), data_of(Pz), extent_of(Pz),

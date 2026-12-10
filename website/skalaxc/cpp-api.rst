@@ -34,11 +34,11 @@ Pipeline
 * ``eval_exc_grad`` returns nuclear gradients.
 
 Use allocating results or caller-owned output overloads as appropriate.
-Caller-owned gradients accept either ``std::vector<double>&`` or
-``std::span<double>`` containing exactly ``3 * natoms`` atom-major xyz values.
-Spans may refer to arrays or slices; their storage must remain valid for the
-duration of the call. Invalid extents are rejected collectively before output
-is modified.
+Caller-owned gradients accept ``std::span<double>`` containing exactly
+``3 * natoms`` atom-major xyz values. Mutable vectors and arrays convert
+implicitly; spans can also refer to slices. The storage must remain valid for
+the duration of the call. Invalid extents are rejected collectively before
+output is modified.
 Invalid inputs raise ``SkalaXC::Exception``. Do not evaluate the same
 integrator concurrently; use independent instances or serialize calls.
 ``diagnostics()`` reports rank-local counters and optional timing data.
