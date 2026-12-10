@@ -19,7 +19,6 @@
 #include <cstdlib>
 #include <exception>
 #include <filesystem>
-#include <format>
 #include <fstream>
 #include <iterator>
 #include <limits>
@@ -51,8 +50,7 @@ std::string resolve_model_path(const std::string& model,
   const auto candidate = model_directory / filename;
   if (std::filesystem::exists(candidate)) return candidate.string();
 
-  detail::throw_error(
-      std::format("Model {} not found at {}", model, candidate.string()));
+  detail::throw_error("Model {} not found at {}", model, candidate.string());
 }
 
 }  // namespace detail
@@ -130,13 +128,11 @@ std::string read_model_archive(const std::string& model) {
   }
   if (first_error) std::rethrow_exception(first_error);
   std::ifstream input(path, std::ios::binary);
-  if (!input)
-    detail::throw_error(std::format("Unable to open model archive {}", path));
+  if (!input) detail::throw_error("Unable to open model archive {}", path);
 
   std::string archive((std::istreambuf_iterator<char>(input)),
                       std::istreambuf_iterator<char>());
-  if (input.bad())
-    detail::throw_error(std::format("Unable to read model archive {}", path));
+  if (input.bad()) detail::throw_error("Unable to read model archive {}", path);
   return archive;
 }
 
@@ -156,8 +152,8 @@ std::string broadcast_model_archive(const std::string& model,
 
   mpi::broadcast_string(read_error, runtime);
   if (!read_error.empty())
-    detail::throw_error(std::format(
-        "Runtime rank 0 could not read the Skala model: {}", read_error));
+    detail::throw_error("Runtime rank 0 could not read the Skala model: {}",
+                        read_error);
   mpi::broadcast_string(archive, runtime);
   return archive;
 }
@@ -177,15 +173,14 @@ struct SkalaModel::Impl {
           archive.data(), static_cast<off_t>(archive.size()));
       module = torch::jit::load(adapter, device, extra_files);
     } catch (const c10::Error& error) {
-      detail::throw_error(std::format("error loading skala model: {}",
-                                      error.what_without_backtrace()));
+      detail::throw_error("error loading skala model: {}",
+                          error.what_without_backtrace());
     }
 
     const auto version =
         nlohmann::json::parse(extra_files.at("protocol_version")).get<int>();
     if (version != 2)
-      detail::throw_error(
-          std::format("Unsupported protocol version {}", version));
+      detail::throw_error("Unsupported protocol version {}", version);
 
     const auto features = nlohmann::json::parse(extra_files.at("features"));
     if (!features.is_array()) detail::throw_error("features is not an array");
@@ -199,8 +194,7 @@ struct SkalaModel::Impl {
 
     for (const auto& key : feature_keys) {
       if (!reverse_feat_map().contains(key))
-        detail::throw_error(
-            std::format("Feature Key Required Not Implemented: {}", key));
+        detail::throw_error("Feature Key Required Not Implemented: {}", key);
       if (key == feat_map().at(SKALA_FEATURE::TAU)) is_mgga = true;
       if (key == feat_map().at(SKALA_FEATURE::DDEN)) is_gga = true;
     }

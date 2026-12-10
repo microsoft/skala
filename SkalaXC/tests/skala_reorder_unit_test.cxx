@@ -1,4 +1,5 @@
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/matchers/catch_matchers_string.hpp>
 
 #include "exceptions.hpp"
 #include "model_grid_exchange.hpp"
@@ -80,12 +81,12 @@ TEST_CASE("Exceptions capture the caller source location",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
-          std::string::npos);
-    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
-          std::string::npos);
-    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
-          std::string::npos);
+    REQUIRE(message.find(std::string("  File     ") + caller.file_name()) !=
+            std::string::npos);
+    REQUIRE(message.find(std::string("  Function ") + caller.function_name()) !=
+            std::string::npos);
+    REQUIRE(message.find("  Line     " + std::to_string(expected_line) +
+                         '\n') != std::string::npos);
   }
 }
 
@@ -97,17 +98,55 @@ TEST_CASE("Exceptions preserve non-null-terminated message views",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    CHECK(message.find("SkalaXC Exception (message {})\n") == 0);
+    REQUIRE(message.find("SkalaXC Exception (message {})\n") == 0);
+  }
+}
+
+TEST_CASE("Formatted exceptions preserve values and caller source locations",
+          "[skala][exceptions]") {
+  const std::string_view label = "failure";
+  const auto caller = std::source_location::current();
+  const auto expected_line = __LINE__ + 2;
+  try {
+    SkalaXC::detail::throw_error("{}: {:04d} {:.2f} {{}}", label, 42, 1.25);
+    FAIL("Expected an exception");
+  } catch (const SkalaXC::Exception& error) {
+    const std::string message = error.what();
+    REQUIRE(message.find("SkalaXC Exception (failure: 0042 1.25 {})\n") == 0);
+    REQUIRE(message.find(std::string("  File     ") + caller.file_name()) !=
+            std::string::npos);
+    REQUIRE(message.find(std::string("  Function ") + caller.function_name()) !=
+            std::string::npos);
+    REQUIRE(message.find("  Line     " + std::to_string(expected_line) +
+                         '\n') != std::string::npos);
+  }
+}
+
+TEST_CASE("Plain exceptions accept explicit source locations",
+          "[skala][exceptions]") {
+  auto caller = std::source_location::current();
+  try {
+    SkalaXC::detail::throw_error("literal {}", caller);
+    FAIL("Expected an exception");
+  } catch (const SkalaXC::Exception& error) {
+    const std::string message = error.what();
+    REQUIRE(message.find("SkalaXC Exception (literal {})\n") == 0);
+    REQUIRE(message.find("  Line     " + std::to_string(caller.line()) +
+                         '\n') != std::string::npos);
   }
 }
 
 #ifdef SKALAXC_HAS_CUDA
 TEST_CASE("CUDA errors format as their descriptions",
           "[skala][exceptions][cuda-error-format]") {
-  CHECK(std::format("CUDA: {}", cudaErrorInvalidValue) ==
-        std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
-  CHECK(std::format("CUDA: {}", cudaSuccess) ==
-        std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
+  REQUIRE(std::format("CUDA: {}", cudaErrorInvalidValue) ==
+          std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
+  REQUIRE(std::format("CUDA: {}", cudaSuccess) ==
+          std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
+  CHECK_THROWS_WITH(
+      SkalaXC::detail::throw_error("CUDA: {}", cudaErrorInvalidValue),
+      Catch::Matchers::ContainsSubstring(
+          std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue)));
 }
 #endif
 

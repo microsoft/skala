@@ -31,7 +31,6 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <format>
 #include <iterator>
 #include <optional>
 #include <string>
@@ -48,8 +47,7 @@ namespace {
 void activate_cuda_device(types::DeviceId device_id) {
   const auto status = cudaSetDevice(device_id.raw());
   if (status != cudaSuccess)
-    detail::throw_error(
-        std::format("Failed to select CUDA device: {}", status));
+    detail::throw_error("Failed to select CUDA device: {}", status);
 }
 
 /** @brief Wrap GauXC's master stream as a non-owning LibTorch stream. */
@@ -110,7 +108,7 @@ void validate_finite_checks(const std::vector<DeviceFiniteCheck>& checks,
   if (!aggregate.defined() || aggregate.item<bool>()) return;
   for (const auto& check : checks)
     if (!check.result.item<bool>())
-      detail::throw_error(std::format("Non-finite CUDA {}", check.label));
+      detail::throw_error("Non-finite CUDA {}", check.label);
   detail::throw_error("Non-finite CUDA model value");
 }
 
@@ -200,8 +198,8 @@ SkalaDeviceDriver::SkalaDeviceDriver(
   const auto properties_status =
       cudaGetDeviceProperties(&properties, device_id_.raw());
   if (properties_status != cudaSuccess)
-    detail::throw_error(std::format("Failed to query CUDA launch limits: {}",
-                                    properties_status));
+    detail::throw_error("Failed to query CUDA launch limits: {}",
+                        properties_status);
   const auto task_limit =
       std::min(properties.maxGridSize[1], properties.maxGridSize[2]);
   if (task_limit <= 0) detail::throw_error("Invalid CUDA task launch limit");

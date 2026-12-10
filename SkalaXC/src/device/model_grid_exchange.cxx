@@ -15,7 +15,6 @@
 #include <cuda_runtime_api.h>
 
 #include <algorithm>
-#include <format>
 #include <limits>
 #include <memory>
 #include <string>
@@ -155,8 +154,7 @@ class CudaBuffer {
     int current_device = -1;
     auto status = cudaGetDevice(&current_device);
     if (status != cudaSuccess)
-      detail::throw_error(
-          std::format("Failed to query the CUDA device: {}", status));
+      detail::throw_error("Failed to query the CUDA device: {}", status);
     if (current_device != device_id_)
       detail::throw_error(
           "CUDA exchange metadata device does not match the active device");
@@ -164,8 +162,8 @@ class CudaBuffer {
 
     status = cudaMalloc(reinterpret_cast<void**>(&data_), size * sizeof(T));
     if (status != cudaSuccess)
-      detail::throw_error(
-          std::format("Failed to allocate CUDA exchange storage: {}", status));
+      detail::throw_error("Failed to allocate CUDA exchange storage: {}",
+                          status);
     if (!host_values) return;
 
     status = cudaMemcpy(data_, host_values, size * sizeof(T),
@@ -173,8 +171,8 @@ class CudaBuffer {
     if (status != cudaSuccess) {
       cudaFree(data_);
       data_ = nullptr;
-      detail::throw_error(std::format(
-          "Failed to initialize CUDA exchange storage: {}", status));
+      detail::throw_error("Failed to initialize CUDA exchange storage: {}",
+                          status);
     }
   }
 
@@ -311,8 +309,7 @@ FeatureDict DeviceModelGridExchange::prepare_features(
                 .to(device);
         break;
       default:
-        detail::throw_error(
-            std::format("Feature Key Not Implemented: {}", key));
+        detail::throw_error("Feature Key Not Implemented: {}", key);
     }
     features.insert(key, tensor);
   }
@@ -330,7 +327,7 @@ FeatureDict DeviceModelGridExchange::prepare_local_batch_features(
     if (point_components(feature) != 0) {
       const auto local = local_features.find(key);
       if (local == local_features.end())
-        detail::throw_error(std::format("Missing local CUDA feature: {}", key));
+        detail::throw_error("Missing local CUDA feature: {}", key);
       std::vector<at::Tensor> task_tensors;
       task_tensors.reserve(batch.task_blocks.size());
       const int dimension = point_dimension(feature);
@@ -391,8 +388,7 @@ FeatureDict DeviceModelGridExchange::prepare_local_batch_features(
             torch::TensorOptions().dtype(torch::kInt64).device(device));
         break;
       default:
-        detail::throw_error(
-            std::format("Feature Key Not Implemented: {}", key));
+        detail::throw_error("Feature Key Not Implemented: {}", key);
     }
     batch_features.insert(key, tensor);
   }
