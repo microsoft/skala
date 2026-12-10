@@ -6,6 +6,7 @@
 #ifdef GAUXC_HAS_CUDA
 #include <cuda_runtime.h>
 #endif
+#include <format>
 #include <gauxc/util/mpi.hpp>
 #include <iostream>
 namespace SkalaXC {
@@ -59,25 +60,26 @@ void validate_model_tensor(const at::Tensor& tensor,
                            c10::ScalarType expected_type,
                            at::IntArrayRef expected_sizes,
                            bool require_contiguous, bool require_gradient) {
-  const std::string label(description);
-  if (!tensor.defined()) detail::throw_error("Undefined " + label);
+  if (!tensor.defined())
+    detail::throw_error(std::format("Undefined {}", description));
   if (tensor.device() != expected_device)
-    detail::throw_error(label + " is on the wrong device");
+    detail::throw_error(std::format("{} is on the wrong device", description));
   if (tensor.scalar_type() != expected_type)
-    detail::throw_error(label + " has the wrong dtype");
+    detail::throw_error(std::format("{} has the wrong dtype", description));
   if (!tensor.sizes().equals(expected_sizes))
-    detail::throw_error(label + " has invalid dimensions");
+    detail::throw_error(std::format("{} has invalid dimensions", description));
   if (require_contiguous && !tensor.is_contiguous())
-    detail::throw_error(label + " must be contiguous");
+    detail::throw_error(std::format("{} must be contiguous", description));
   if (require_gradient && !tensor.requires_grad())
-    detail::throw_error(label + " is not connected to autograd");
+    detail::throw_error(
+        std::format("{} is not connected to autograd", description));
 }
 
 at::Tensor validated_model_gradient(const at::Tensor& feature,
                                     std::string_view description) {
   if (!feature.defined())
-    detail::throw_error("Undefined model feature for " +
-                        std::string(description));
+    detail::throw_error(
+        std::format("Undefined model feature for {}", description));
   const auto& gradient = feature.grad();
   validate_model_tensor(gradient, description, feature.device(),
                         feature.scalar_type(), feature.sizes());
@@ -92,7 +94,7 @@ at::Tensor model_tensor_finite_check(const at::Tensor& tensor) {
 void validate_model_tensor_finite(const at::Tensor& tensor,
                                   std::string_view description) {
   if (!model_tensor_finite_check(tensor).item<bool>())
-    detail::throw_error("Non-finite " + std::string(description));
+    detail::throw_error(std::format("Non-finite {}", description));
 }
 
 at::Tensor evaluate_model_energy(const SkalaModel& model,

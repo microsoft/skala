@@ -26,6 +26,7 @@
 #include <concepts>
 #include <cstddef>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <span>
 #include <stdexcept>
@@ -221,9 +222,8 @@ struct Atom {
   Atom(AtomicNumber Z_, double x_, double y_, double z_)
       : Z(Z_), x(x_), y(y_), z(z_) {
     if (Z_.raw() < 1 || Z_.raw() > max_atomic_number)
-      throw Exception("Atomic number " + std::to_string(Z_.raw()) +
-                      " is outside [1, " + std::to_string(max_atomic_number) +
-                      "]");
+      throw Exception(std::format("Atomic number {} is outside [1, {}]",
+                                  Z_.raw(), max_atomic_number));
   }
 };
 
@@ -281,13 +281,12 @@ class Shell {
         O_(O),
         normalize_(normalize) {
     if (nprim_ < 1 || nprim_ > max_primitives)
-      throw Exception("Shell primitive count " + std::to_string(nprim_) +
-                      " is outside [1, " + std::to_string(max_primitives) +
-                      "]");
+      throw Exception(std::format("Shell primitive count {} is outside [1, {}]",
+                                  nprim_, max_primitives));
     if (l_ < 0 || l_ > max_angular_momentum)
-      throw Exception("Shell angular momentum " + std::to_string(l_) +
-                      " is outside [0, " +
-                      std::to_string(max_angular_momentum) + "]");
+      throw Exception(
+          std::format("Shell angular momentum {} is outside [0, {}]", l_,
+                      max_angular_momentum));
   }
 
   /** @return Number of primitives. */

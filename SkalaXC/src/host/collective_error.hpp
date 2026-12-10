@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdio>
 #include <exception>
+#include <format>
 #include <limits>
 #include <string>
 #include <utility>
@@ -61,8 +62,8 @@ void collective_try(const GauXC::RuntimeEnvironment& runtime,
       }
       MPI_Bcast(message.data(), static_cast<int>(message.size()), MPI_CHAR,
                 failing_rank, runtime.comm());
-      throw Exception("Runtime rank " + std::to_string(failing_rank) +
-                      " evaluation failed: " + message.data());
+      throw Exception(std::format("Runtime rank {} evaluation failed: {}",
+                                  failing_rank, message.data()));
     }
     return;
   }

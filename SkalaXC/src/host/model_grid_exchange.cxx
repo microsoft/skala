@@ -2,6 +2,7 @@
 #include "exceptions.hpp"
 
 #include <algorithm>
+#include <format>
 
 namespace SkalaXC {
 
@@ -135,10 +136,12 @@ FeatureDict ModelGridExchange::prepare_local_features(
         break;
       }
       default:
-        detail::throw_error("Feature Key Not Implemented: " + key);
+        detail::throw_error(
+            std::format("Feature Key Not Implemented: {}", key));
     }
     if (tensor.isnan().any().item<bool>())
-      detail::throw_error("NaN detected in feature tensor: " + key);
+      detail::throw_error(
+          std::format("NaN detected in feature tensor: {}", key));
     feature_dict.insert(key, tensor);
   }
   return feature_dict;

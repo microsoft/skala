@@ -41,6 +41,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <format>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -112,8 +113,7 @@ struct Access {
   template <typename Impl>
   static Impl* checked(Impl* p, const char* what) {
     if (p == nullptr)
-      throw Exception(std::string("SkalaXC ") + what +
-                      " is in a moved-from state");
+      throw Exception(std::format("SkalaXC {} is in a moved-from state", what));
     return p;
   }
 
@@ -164,14 +164,14 @@ void activate_cuda_device(types::DeviceId device_id) {
   int device_count = 0;
   auto status = cudaGetDeviceCount(&device_count);
   if (status != cudaSuccess)
-    throw Exception(std::string("Failed to query CUDA devices: ") +
-                    cudaGetErrorString(status));
+    throw Exception(std::format("Failed to query CUDA devices: {}",
+                                cudaGetErrorString(status)));
   if (device_id.raw() < 0 || device_id.raw() >= device_count)
     throw Exception("CUDA device_id is outside the available device range");
   status = cudaSetDevice(device_id.raw());
   if (status != cudaSuccess)
-    throw Exception(std::string("Failed to select CUDA device: ") +
-                    cudaGetErrorString(status));
+    throw Exception(std::format("Failed to select CUDA device: {}",
+                                cudaGetErrorString(status)));
 }
 #endif
 
@@ -195,12 +195,10 @@ void validate_molecule(const Molecule& mol) {
   for (std::size_t i = 0; i < mol.size(); ++i) {
     const auto& a = mol[i];
     if (a.Z.raw() < 1 || a.Z.raw() > max_atomic_number)
-      throw Exception("Atom " + std::to_string(i) +
-                      " has an atomic number outside [1," +
-                      std::to_string(max_atomic_number) + "]");
+      throw Exception(std::format("Atom {} has an atomic number outside [1,{}]",
+                                  i, max_atomic_number));
     if (!std::isfinite(a.x) || !std::isfinite(a.y) || !std::isfinite(a.z))
-      throw Exception("Atom " + std::to_string(i) +
-                      " has a non-finite coordinate");
+      throw Exception(std::format("Atom {} has a non-finite coordinate", i));
   }
 }
 
@@ -218,24 +216,24 @@ void validate_basis(const BasisSet<double>& basis, const Molecule& mol,
   if (basis.empty()) throw Exception("SkalaXC basis set must not be empty");
   for (std::size_t i = 0; i < basis.size(); ++i) {
     const auto& s = basis[i];
-    const std::string shell = "Shell " + std::to_string(i);
     if (s.nprim() < 1 || s.nprim() > 32)
       throw Exception("Shell primitive count must be in [1,32]");
     if (s.l() < 0 || s.l() > max_l)
-      throw Exception(shell + " has angular momentum " + std::to_string(s.l()) +
-                      " outside the supported range [0," +
-                      std::to_string(max_l) + "]");
+      throw Exception(std::format(
+          "Shell {} has angular momentum {} outside the supported range [0,{}]",
+          i, s.l(), max_l));
     double max_coefficient = 0.0;
     double radial_peak = 0.0;
     for (std::int32_t p = 0; p < s.nprim(); ++p) {
       const double alpha = s.alpha_data()[p];
       const double coefficient = std::abs(s.coeff_data()[p]);
       if (!(alpha >= kMinExponent && alpha <= kMaxExponent))
-        throw Exception(shell + " has an exponent outside [" +
-                        std::to_string(kMinExponent) + ", " +
-                        std::to_string(kMaxExponent) + "]");
+        throw Exception(
+            std::format("Shell {} has an exponent outside [{:.6f}, {:.6f}]", i,
+                        kMinExponent, kMaxExponent));
       if (!std::isfinite(coefficient))
-        throw Exception(shell + " has a non-finite contraction coefficient");
+        throw Exception(std::format(
+            "Shell {} has a non-finite contraction coefficient", i));
       max_coefficient = std::max(max_coefficient, coefficient);
       // Peak of |c| r^l exp(-alpha r^2).
       const double shape =
@@ -246,18 +244,20 @@ void validate_basis(const BasisSet<double>& basis, const Molecule& mol,
     }
     if (!(max_coefficient >= kMinCoefficient &&
           max_coefficient <= kMaxCoefficient))
-      throw Exception(shell + " has contraction coefficients outside [" +
-                      std::to_string(kMinCoefficient) + ", " +
-                      std::to_string(kMaxCoefficient) + "]");
+      throw Exception(std::format(
+          "Shell {} has contraction coefficients outside [{:.6f}, {:.6f}]", i,
+          kMinCoefficient, kMaxCoefficient));
     if (!s.normalized() && radial_peak < kGauXCShellTolerance)
-      throw Exception(shell +
-                      " has an unnormalized radial function below the "
-                      "shell tolerance");
+      throw Exception(
+          std::format("Shell {} has an unnormalized radial function below the "
+                      "shell tolerance",
+                      i));
     const double* O = s.O_data();
     if (!std::isfinite(O[0]) || !std::isfinite(O[1]) || !std::isfinite(O[2]))
-      throw Exception(shell + " has a non-finite center");
+      throw Exception(std::format("Shell {} has a non-finite center", i));
     if (atom_at(mol, O) == nullptr)
-      throw Exception(shell + " is not centered on any atom of the molecule");
+      throw Exception(std::format(
+          "Shell {} is not centered on any atom of the molecule", i));
   }
 }
 
