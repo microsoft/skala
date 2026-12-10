@@ -75,11 +75,6 @@ inline const std::map<std::string, SKALA_FEATURE>& reverse_feat_map() {
   return map;
 }
 
-/// @brief Check whether a feature key exists in the known feature map.
-/// @param value Feature key.
-/// @return Whether the key is known.
-bool valueExists(const std::string& value);
-
 /// @brief Run the model forward pass and return EXC tensor output.
 /// @param exc_func Integrated-energy TorchScript method.
 /// @param features Model input tensors.

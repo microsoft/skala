@@ -194,7 +194,7 @@ struct SkalaModel::Impl {
       detail::throw_error("No feature keys found in model");
 
     for (const auto& key : feature_keys) {
-      if (!valueExists(key))
+      if (!reverse_feat_map().contains(key))
         detail::throw_error("Feature Key Required Not Implemented: " + key);
       if (key == feat_map().at(SKALA_FEATURE::TAU)) is_mgga = true;
       if (key == feat_map().at(SKALA_FEATURE::DDEN)) is_gga = true;

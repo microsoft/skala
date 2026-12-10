@@ -43,10 +43,6 @@ void permute_values(
 
 }  // namespace
 
-bool valueExists(const std::string& value) {
-  return reverse_feat_map().contains(value);
-}
-
 at::Tensor get_exc(const torch::jit::Method& exc_func, FeatureDict features) {
   IValueList args;
   IValueMap kwargs;
