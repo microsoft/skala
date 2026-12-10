@@ -11,6 +11,7 @@
 #include <torch/torch.h>
 
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -121,7 +122,9 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
               source_rank);
 
   std::vector<double> scattered(rank + 1);
-  SkalaXC::mpi::scatterv(gathered, layout, scattered, rt);
+  auto scattered_view = std::span(scattered);
+  SkalaXC::mpi::scatterv(std::span<const double>(gathered), layout,
+                         scattered_view, rt);
   CHECK(scattered == local);
 
   SkalaXC::RowMajorMatrix reduced =
@@ -143,6 +146,11 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
 }
 
 TEST_CASE("MPI gradient wrapper transports semantic point records",
+  double rank_sum = rank + 1.0;
+  auto rank_sum_view = std::span<double, 1>(&rank_sum, 1);
+  SkalaXC::mpi::allreduce_sum(rank_sum_view, rt);
+  CHECK(rank_sum == 0.5 * size * (size + 1));
+
           "[skala][mpi][subcomm][gradient-wrapper][mpi-only]") {
 #ifdef GAUXC_HAS_MPI
   int world_rank = 0;
