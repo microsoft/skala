@@ -72,7 +72,7 @@ TEST_CASE("Exceptions capture the caller source location",
   const auto caller = std::source_location::current();
   const auto expected_line = __LINE__ + 2;
   try {
-    SkalaXC::detail::throw_exception("caller location");
+    SkalaXC::detail::throw_error("caller location");
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
@@ -82,6 +82,18 @@ TEST_CASE("Exceptions capture the caller source location",
           std::string::npos);
     CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
           std::string::npos);
+  }
+}
+
+TEST_CASE("Exceptions preserve non-null-terminated message views",
+          "[skala][exceptions]") {
+  const std::string storage = "prefix message {} suffix";
+  try {
+    SkalaXC::detail::throw_error(std::string_view(storage).substr(7, 10));
+    FAIL("Expected an exception");
+  } catch (const SkalaXC::Exception& error) {
+    const std::string message = error.what();
+    CHECK(message.find("SkalaXC Exception (message {})\n") == 0);
   }
 }
 

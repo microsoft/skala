@@ -33,7 +33,7 @@ namespace detail {
 std::string resolve_model_path(const std::string& model,
                                const std::filesystem::path& model_directory) {
   if (model == "SKALA")
-    SKALAXC_EXCEPTION(
+    detail::throw_error(
         "To use the Skala functional, specify a local checkpoint path.");
 
   // Named models resolve only from the model directory. Checking the working
@@ -50,7 +50,7 @@ std::string resolve_model_path(const std::string& model,
   const auto candidate = model_directory / filename;
   if (std::filesystem::exists(candidate)) return candidate.string();
 
-  SKALAXC_EXCEPTION("Model " + model + " not found at " + candidate.string());
+  detail::throw_error("Model " + model + " not found at " + candidate.string());
 }
 
 }  // namespace detail
@@ -128,11 +128,11 @@ std::string read_model_archive(const std::string& model) {
   }
   if (first_error) std::rethrow_exception(first_error);
   std::ifstream input(path, std::ios::binary);
-  if (!input) SKALAXC_EXCEPTION("Unable to open model archive " + path);
+  if (!input) detail::throw_error("Unable to open model archive " + path);
 
   std::string archive((std::istreambuf_iterator<char>(input)),
                       std::istreambuf_iterator<char>());
-  if (input.bad()) SKALAXC_EXCEPTION("Unable to read model archive " + path);
+  if (input.bad()) detail::throw_error("Unable to read model archive " + path);
   return archive;
 }
 
@@ -152,8 +152,8 @@ std::string broadcast_model_archive(const std::string& model,
 
   mpi::broadcast_string(read_error, runtime);
   if (!read_error.empty())
-    SKALAXC_EXCEPTION("Runtime rank 0 could not read the Skala model: " +
-                      read_error);
+    detail::throw_error("Runtime rank 0 could not read the Skala model: " +
+                        read_error);
   mpi::broadcast_string(archive, runtime);
   return archive;
 }
@@ -168,39 +168,39 @@ struct SkalaModel::Impl {
     try {
       if (archive.size() >
           static_cast<std::size_t>(std::numeric_limits<off_t>::max()))
-        SKALAXC_EXCEPTION("Skala model archive exceeds LibTorch limits");
+        detail::throw_error("Skala model archive exceeds LibTorch limits");
       auto adapter = std::make_shared<caffe2::serialize::MemoryReadAdapter>(
           archive.data(), static_cast<off_t>(archive.size()));
       module = torch::jit::load(adapter, device, extra_files);
     } catch (const c10::Error& error) {
-      SKALAXC_EXCEPTION("error loading skala model: " +
-                        std::string(error.what_without_backtrace()));
+      detail::throw_error("error loading skala model: " +
+                          std::string(error.what_without_backtrace()));
     }
 
     const auto version =
         nlohmann::json::parse(extra_files.at("protocol_version")).get<int>();
     if (version != 2)
-      SKALAXC_EXCEPTION("Unsupported protocol version " +
-                        std::to_string(version));
+      detail::throw_error("Unsupported protocol version " +
+                          std::to_string(version));
 
     const auto features = nlohmann::json::parse(extra_files.at("features"));
-    if (!features.is_array()) SKALAXC_EXCEPTION("features is not an array");
+    if (!features.is_array()) detail::throw_error("features is not an array");
 
     for (const auto& feature : features) {
-      if (!feature.is_string()) SKALAXC_EXCEPTION("feature is not a string");
+      if (!feature.is_string()) detail::throw_error("feature is not a string");
       feature_keys.push_back(feature.get<std::string>());
     }
     if (feature_keys.empty())
-      SKALAXC_EXCEPTION("No feature keys found in model");
+      detail::throw_error("No feature keys found in model");
 
     for (const auto& key : feature_keys) {
       if (!valueExists(key))
-        SKALAXC_EXCEPTION("Feature Key Required Not Implemented: " + key);
+        detail::throw_error("Feature Key Required Not Implemented: " + key);
       if (key == feat_map().at(SKALA_FEATURE::TAU)) is_mgga = true;
       if (key == feat_map().at(SKALA_FEATURE::DDEN)) is_gga = true;
     }
     if (is_mgga && !is_gga)
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           "Models requesting 'kin' must also declare 'grad'; "
           "kinetic-only models are not currently supported");
     if (is_mgga) is_gga = false;
@@ -210,7 +210,7 @@ struct SkalaModel::Impl {
       parameter.set_requires_grad(false);
     energy_func = module.find_method("get_exc");
     if (!energy_func)
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           "Model archive does not define the required get_exc method");
   }
 
@@ -234,7 +234,7 @@ SkalaModel::~SkalaModel() noexcept = default;
 
 const torch::jit::Method& SkalaModel::energy_function() const {
   if (!pimpl_->energy_func)
-    SKALAXC_EXCEPTION("Model integrated-energy function is not initialized");
+    detail::throw_error("Model integrated-energy function is not initialized");
   return *pimpl_->energy_func;
 }
 

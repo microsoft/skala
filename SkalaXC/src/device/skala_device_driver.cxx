@@ -46,18 +46,18 @@ namespace {
 void activate_cuda_device(types::DeviceId device_id) {
   const auto status = cudaSetDevice(device_id.raw());
   if (status != cudaSuccess)
-    SKALAXC_EXCEPTION(std::string("Failed to select CUDA device: ") +
-                      cudaGetErrorString(status));
+    detail::throw_error(std::string("Failed to select CUDA device: ") +
+                        cudaGetErrorString(status));
 }
 
 /** @brief Wrap GauXC's master stream as a non-owning LibTorch stream. */
 c10::cuda::CUDAStream torch_stream_for_runtime(
     const GauXC::DeviceRuntimeEnvironment& runtime, types::DeviceId device_id) {
   auto* backend = runtime.device_backend();
-  if (!backend) SKALAXC_EXCEPTION("Missing GauXC CUDA device backend");
+  if (!backend) detail::throw_error("Missing GauXC CUDA device backend");
   auto queue = backend->queue();
   auto* stream = queue.queue_as_ptr<GauXC::util::cuda_stream>();
-  if (!stream) SKALAXC_EXCEPTION("GauXC master queue is not a CUDA stream");
+  if (!stream) detail::throw_error("GauXC master queue is not a CUDA stream");
   return c10::cuda::getStreamFromExternal(static_cast<cudaStream_t>(*stream),
                                           device_id.raw());
 }
@@ -108,8 +108,8 @@ void validate_finite_checks(const std::vector<DeviceFiniteCheck>& checks,
   if (!aggregate.defined() || aggregate.item<bool>()) return;
   for (const auto& check : checks)
     if (!check.result.item<bool>())
-      SKALAXC_EXCEPTION("Non-finite CUDA " + check.label);
-  SKALAXC_EXCEPTION("Non-finite CUDA model value");
+      detail::throw_error("Non-finite CUDA " + check.label);
+  detail::throw_error("Non-finite CUDA model value");
 }
 
 /**
@@ -198,17 +198,17 @@ SkalaDeviceDriver::SkalaDeviceDriver(
   const auto properties_status =
       cudaGetDeviceProperties(&properties, device_id_.raw());
   if (properties_status != cudaSuccess)
-    SKALAXC_EXCEPTION(std::string("Failed to query CUDA launch limits: ") +
-                      cudaGetErrorString(properties_status));
+    detail::throw_error(std::string("Failed to query CUDA launch limits: ") +
+                        cudaGetErrorString(properties_status));
   const auto task_limit =
       std::min(properties.maxGridSize[1], properties.maxGridSize[2]);
-  if (task_limit <= 0) SKALAXC_EXCEPTION("Invalid CUDA task launch limit");
+  if (task_limit <= 0) detail::throw_error("Invalid CUDA task launch limit");
   task_limit_ = static_cast<std::size_t>(task_limit);
   const auto runtime = GauXC::detail::as_device_runtime(lb_.runtime());
   const c10::cuda::CUDAStreamGuard stream_guard(
       torch_stream_for_runtime(runtime, device_id_));
   if (!lb_.state().modified_weights_are_stored)
-    SKALAXC_EXCEPTION("SkalaDeviceDriver requires weight-partitioned tasks");
+    detail::throw_error("SkalaDeviceDriver requires weight-partitioned tasks");
 
   const auto model_device =
       c10::Device(c10::DeviceType::CUDA, device_id_.raw());
@@ -247,17 +247,17 @@ double SkalaDeviceDriver::eval_exc_vxc_uks(
         !valid_ao_matrix(spin_density, basis_size) ||
         !valid_ao_matrix(scalar_potential, basis_size) ||
         !valid_ao_matrix(spin_potential, basis_size))
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           "UKS density and potential matrices must be dense nbf x nbf "
           "column-major views");
     diagnostics_.increment_exc_vxc_calls();
     log_evaluation_start("exc_vxc", scalar_density, spin_density);
 
     auto* device_lwd = dynamic_cast<GauXC::LocalDeviceWorkDriver*>(lwd_.get());
-    if (!device_lwd) SKALAXC_EXCEPTION("Expected a LocalDeviceWorkDriver");
+    if (!device_lwd) detail::throw_error("Expected a LocalDeviceWorkDriver");
     auto device_data = device_lwd->create_device_data(runtime);
     auto* aos_data = dynamic_cast<GauXC::XCDeviceAoSData*>(device_data.get());
-    if (!aos_data) SKALAXC_EXCEPTION("Expected Scheme1 CUDA device data");
+    if (!aos_data) detail::throw_error("Expected Scheme1 CUDA device data");
 
     GauXC::integrator_term_tracker terms;
     terms.exc_vxc = true;
@@ -441,15 +441,15 @@ void SkalaDeviceDriver::eval_exc_grad_uks(ConstColMajorMatrixMap scalar_density,
         gradient.rows() != static_cast<Eigen::Index>(lb_.molecule().size()) ||
         gradient.cols() != direction_dimension || gradient.innerStride() != 1 ||
         gradient.outerStride() != direction_dimension)
-      SKALAXC_EXCEPTION("Invalid density matrix or atom-major gradient view");
+      detail::throw_error("Invalid density matrix or atom-major gradient view");
     diagnostics_.increment_exc_gradient_calls();
     log_evaluation_start("exc_gradient", scalar_density, spin_density);
 
     auto* device_lwd = dynamic_cast<GauXC::LocalDeviceWorkDriver*>(lwd_.get());
-    if (!device_lwd) SKALAXC_EXCEPTION("Expected a LocalDeviceWorkDriver");
+    if (!device_lwd) detail::throw_error("Expected a LocalDeviceWorkDriver");
     auto device_data = device_lwd->create_device_data(runtime);
     auto* aos_data = dynamic_cast<GauXC::XCDeviceAoSData*>(device_data.get());
-    if (!aos_data) SKALAXC_EXCEPTION("Expected Scheme1 CUDA device data");
+    if (!aos_data) detail::throw_error("Expected Scheme1 CUDA device data");
 
     GauXC::integrator_term_tracker terms;
     terms.exc_grad = true;

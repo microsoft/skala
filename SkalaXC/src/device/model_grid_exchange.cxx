@@ -59,7 +59,7 @@ double* feature_data(const FeatureDict& features, SKALA_FEATURE feature,
       sizes = {point_count};
       break;
     default:
-      SKALAXC_EXCEPTION("Unsupported CUDA model feature storage");
+      detail::throw_error("Unsupported CUDA model feature storage");
   }
   validate_model_tensor(tensor,
                         "CUDA model feature '" + feat_map().at(feature) + "'",
@@ -124,7 +124,7 @@ int point_dimension(SKALA_FEATURE feature) {
     case SKALA_FEATURE::ATOMIC_GRID_WEIGHTS:
       return 0;
     default:
-      SKALAXC_EXCEPTION("Feature is not point-indexed");
+      detail::throw_error("Feature is not point-indexed");
   }
 }
 
@@ -153,16 +153,16 @@ class CudaBuffer {
     int current_device = -1;
     auto status = cudaGetDevice(&current_device);
     if (status != cudaSuccess)
-      SKALAXC_EXCEPTION(std::string("Failed to query the CUDA device: ") +
-                        cudaGetErrorString(status));
+      detail::throw_error(std::string("Failed to query the CUDA device: ") +
+                          cudaGetErrorString(status));
     if (current_device != device_id_)
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           "CUDA exchange metadata device does not match the active device");
     if (size == 0) return;
 
     status = cudaMalloc(reinterpret_cast<void**>(&data_), size * sizeof(T));
     if (status != cudaSuccess)
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           std::string("Failed to allocate CUDA exchange storage: ") +
           cudaGetErrorString(status));
     if (!host_values) return;
@@ -172,7 +172,7 @@ class CudaBuffer {
     if (status != cudaSuccess) {
       cudaFree(data_);
       data_ = nullptr;
-      SKALAXC_EXCEPTION(
+      detail::throw_error(
           std::string("Failed to initialize CUDA exchange storage: ") +
           cudaGetErrorString(status));
     }
@@ -232,7 +232,7 @@ DeviceModelGridExchange::DeviceModelGridExchange(
       local_batches_(layout_.make_local_batches(batch_mode)),
       point_offset_by_task_(tasks.size(), types::GridPointOffset{-1}) {
   if (raw_weights.size() != tasks.size())
-    SKALAXC_EXCEPTION("Raw grid weights do not match CUDA tasks");
+    detail::throw_error("Raw grid weights do not match CUDA tasks");
 
   std::vector<std::int64_t> point_offsets(tasks.size(), -1);
   atom_ordered_raw_weights_.resize(
@@ -244,7 +244,7 @@ DeviceModelGridExchange::DeviceModelGridExchange(
     point_offset_by_task_[task_index] = block.point_offset;
     point_offsets[task_index] = point_offset;
     if (raw_weights[task_index].size() != static_cast<std::size_t>(point_count))
-      SKALAXC_EXCEPTION("Invalid CUDA raw grid-weight dimensions");
+      detail::throw_error("Invalid CUDA raw grid-weight dimensions");
     std::copy(raw_weights[task_index].begin(), raw_weights[task_index].end(),
               atom_ordered_raw_weights_.begin() + point_offset);
   }
@@ -311,7 +311,7 @@ FeatureDict DeviceModelGridExchange::prepare_features(
                 .to(device);
         break;
       default:
-        SKALAXC_EXCEPTION("Feature Key Not Implemented: " + key);
+        detail::throw_error("Feature Key Not Implemented: " + key);
     }
     features.insert(key, tensor);
   }
@@ -329,7 +329,7 @@ FeatureDict DeviceModelGridExchange::prepare_local_batch_features(
     if (point_components(feature) != 0) {
       const auto local = local_features.find(key);
       if (local == local_features.end())
-        SKALAXC_EXCEPTION("Missing local CUDA feature: " + key);
+        detail::throw_error("Missing local CUDA feature: " + key);
       std::vector<at::Tensor> task_tensors;
       task_tensors.reserve(batch.task_blocks.size());
       const int dimension = point_dimension(feature);
@@ -390,7 +390,7 @@ FeatureDict DeviceModelGridExchange::prepare_local_batch_features(
             torch::TensorOptions().dtype(torch::kInt64).device(device));
         break;
       default:
-        SKALAXC_EXCEPTION("Feature Key Not Implemented: " + key);
+        detail::throw_error("Feature Key Not Implemented: " + key);
     }
     batch_features.insert(key, tensor);
   }
@@ -506,7 +506,7 @@ void DeviceModelGridExchange::accumulate_local_geometry_gradients(
   }
 
   if (!device_data.static_stack.exc_grad_device)
-    SKALAXC_EXCEPTION("Missing GauXC CUDA XC-gradient storage");
+    detail::throw_error("Missing GauXC CUDA XC-gradient storage");
   const auto atom_offset = local_batch_atom_offsets_.at(batch_index);
   accumulate_model_geometry_gradient(
       batch.atoms.size(), batch.grid_size.raw(),
@@ -521,14 +521,14 @@ void DeviceModelGridExchange::pack_post_uvars_features(
   const std::size_t task_count = device_data.host_device_tasks.size();
   const auto first_task_value = first_task.raw();
   if (first_task_value + task_count > point_offset_by_task_.size())
-    SKALAXC_EXCEPTION("CUDA task batch exceeds model-grid layout");
+    detail::throw_error("CUDA task batch exceeds model-grid layout");
   const auto device = c10::Device(c10::DeviceType::CUDA,
                                   device_storage_->point_offsets.device_id());
   std::int32_t max_points = 0;
   for (std::size_t task = 0; task < task_count; ++task) {
     if (device_data.host_device_tasks[task].npts >
         static_cast<std::size_t>(std::numeric_limits<std::int32_t>::max()))
-      SKALAXC_EXCEPTION("CUDA task point count exceeds supported size");
+      detail::throw_error("CUDA task point count exceeds supported size");
     max_points = std::max(
         max_points,
         static_cast<std::int32_t>(device_data.host_device_tasks[task].npts));
@@ -557,7 +557,7 @@ void DeviceModelGridExchange::unpack_potentials(
   const std::size_t task_count = device_data.host_device_tasks.size();
   const auto first_task_value = first_task.raw();
   if (first_task_value + task_count > point_offset_by_task_.size())
-    SKALAXC_EXCEPTION("CUDA task batch exceeds model-grid layout");
+    detail::throw_error("CUDA task batch exceeds model-grid layout");
   const auto device = c10::Device(c10::DeviceType::CUDA,
                                   device_storage_->point_offsets.device_id());
   std::int32_t max_points = 0;
@@ -586,7 +586,7 @@ void DeviceModelGridExchange::prepare_weight_derivatives(
   const std::size_t task_count = device_data.host_device_tasks.size();
   const auto first_task_value = first_task.raw();
   if (first_task_value + task_count > point_offset_by_task_.size())
-    SKALAXC_EXCEPTION("CUDA task batch exceeds model-grid layout");
+    detail::throw_error("CUDA task batch exceeds model-grid layout");
   validate_model_tensor(dE_dw, "CUDA model dE/dw tensor",
                         c10::Device(c10::DeviceType::CUDA,
                                     device_storage_->point_offsets.device_id()),

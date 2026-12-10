@@ -44,7 +44,7 @@ FeatureDict ModelGridExchange::prepare_local_features(
     const auto& features = task_features[task_index];
     if (raw_weights[task_index].size() !=
         static_cast<std::size_t>(block_point_count))
-      SKALAXC_EXCEPTION("Invalid raw grid-weight dimensions");
+      detail::throw_error("Invalid raw grid-weight dimensions");
 
     for (Eigen::Index point = 0; point < block_point_count; ++point)
       for (Eigen::Index direction = 0; direction < direction_dimension;
@@ -61,7 +61,7 @@ FeatureDict ModelGridExchange::prepare_local_features(
 
     if (has_density_gradient) {
       if (features.density_gradient.points() != block_point_count)
-        SKALAXC_EXCEPTION("Invalid task density-gradient dimensions");
+        detail::throw_error("Invalid task density-gradient dimensions");
       copy_points(
           features.density_gradient,
           density_gradient.point_slice(block_offset, block_point_count));
@@ -135,10 +135,10 @@ FeatureDict ModelGridExchange::prepare_local_features(
         break;
       }
       default:
-        SKALAXC_EXCEPTION("Feature Key Not Implemented: " + key);
+        detail::throw_error("Feature Key Not Implemented: " + key);
     }
     if (tensor.isnan().any().item<bool>())
-      SKALAXC_EXCEPTION("NaN detected in feature tensor: " + key);
+      detail::throw_error("NaN detected in feature tensor: " + key);
     feature_dict.insert(key, tensor);
   }
   return feature_dict;
@@ -205,7 +205,7 @@ void ModelGridExchange::distribute_local_dE_dw(
     std::vector<TaskPotentialData>& task_potentials) const {
   if (atom_ordered_values.size() !=
       static_cast<std::size_t>(batch.point_count.raw()))
-    SKALAXC_EXCEPTION("Mismatch in number of model dE/dw values");
+    detail::throw_error("Mismatch in number of model dE/dw values");
   for (const auto& block : batch.task_blocks)
     task_potentials[block.task_index.raw()].dE_dw =
         ConstVectorMap(atom_ordered_values.data() + block.point_offset.raw(),
@@ -219,7 +219,7 @@ void ModelGridExchange::accumulate_local_point_gradient(
   if (atom_gradient.rows() !=
           static_cast<Eigen::Index>(layout_.local_atom_point_counts().size()) ||
       atom_gradient.cols() != direction_dimension)
-    SKALAXC_EXCEPTION("Invalid local model point-gradient dimensions");
+    detail::throw_error("Invalid local model point-gradient dimensions");
 
   validate_model_tensor(point_gradient, "host model point gradient",
                         c10::Device(c10::DeviceType::CPU), torch::kFloat64,
@@ -249,7 +249,7 @@ void ModelGridExchange::accumulate_local_coordinate_gradient(
   if (atom_gradient.rows() !=
           static_cast<Eigen::Index>(layout_.local_atom_point_counts().size()) ||
       atom_gradient.cols() != direction_dimension)
-    SKALAXC_EXCEPTION("Invalid local model coordinate-gradient dimensions");
+    detail::throw_error("Invalid local model coordinate-gradient dimensions");
 
   validate_model_tensor(
       coordinate_gradient, "host model coordinate gradient",

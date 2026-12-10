@@ -4,12 +4,12 @@
 
 #include <source_location>
 #include <sstream>
-#include <string>
+#include <string_view>
 
 namespace SkalaXC::detail {
 
-[[noreturn]] inline void throw_exception(
-    std::string message,
+[[noreturn]] inline void throw_error(
+    std::string_view message,
     const std::source_location& location = std::source_location::current()) {
   std::ostringstream stream;
   stream << "SkalaXC Exception (" << message << ")\n"
@@ -20,5 +20,3 @@ namespace SkalaXC::detail {
 }
 
 }  // namespace SkalaXC::detail
-
-#define SKALAXC_EXCEPTION(message) ::SkalaXC::detail::throw_exception((message))
