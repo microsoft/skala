@@ -86,13 +86,6 @@ ks = SkalaKS(mol, xc="skala-1.1")
 ks.kernel()
 ```
 
-### Floating-point fusion
-
-Importing Skala defaults `TRITON_DEFAULT_FP_FUSION` to `1` to preserve its existing
-fusion-enabled behavior across [Triton's planned default change in 3.10](https://github.com/triton-lang/triton/releases/tag/v3.9.0).
-This setting affects Triton process-wide. Explicit user settings are preserved;
-to disable fusion, set `TRITON_DEFAULT_FP_FUSION=0` before starting Python.
-
 ### Known issue: multiple visible GPUs
 
 Skala uses a single GPU, but importing `gpu4pyscf` allocates memory on **every**
