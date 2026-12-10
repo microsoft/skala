@@ -1,6 +1,6 @@
 #include "spin_gradient.hpp"
 
-#include <torch/torch.h>
+#include "torch_headers.hpp"
 
 #include <stdexcept>
 

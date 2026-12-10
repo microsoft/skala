@@ -1,6 +1,6 @@
 #include "mpi_wrapper.hpp"
 
-#include <torch/torch.h>
+#include "torch_headers.hpp"
 
 #include <stdexcept>
 

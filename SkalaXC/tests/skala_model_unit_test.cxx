@@ -3,11 +3,10 @@
 
 #include "host/skala_util.hpp"
 #include "skala_model.hpp"
+#include "torch_headers.hpp"
 
 #include <gauxc/runtime_environment.hpp>
 #include <skalaxc/skalaxc_config.hpp>
-#include <torch/script.h>
-#include <torch/torch.h>
 
 #include <algorithm>
 #include <cmath>

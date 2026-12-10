@@ -1,7 +1,6 @@
 #pragma once
 
-#include <c10/core/Device.h>
-#include <torch/script.h>
+#include "torch_headers.hpp"
 
 #include <filesystem>
 #include <memory>

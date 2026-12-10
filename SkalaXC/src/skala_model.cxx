@@ -3,8 +3,8 @@
 #include "exceptions.hpp"
 #include "host/mpi_wrapper.hpp"
 #include "host/skala_util.hpp"
+#include "torch_headers.hpp"
 
-#include <caffe2/serialize/in_memory_adapter.h>
 #include <gauxc/runtime_environment.hpp>
 #include <nlohmann/json.hpp>
 #include <skalaxc/skalaxc_config.hpp>

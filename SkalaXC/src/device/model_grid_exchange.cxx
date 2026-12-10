@@ -9,8 +9,7 @@
 #include "device/xc_device_aos_data.hpp"
 #include "exceptions.hpp"
 #include "host/skala_util.hpp"
-
-#include <torch/torch.h>
+#include "torch_headers.hpp"
 
 #include <cuda_runtime_api.h>
 

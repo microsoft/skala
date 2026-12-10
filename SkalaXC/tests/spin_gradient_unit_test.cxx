@@ -4,7 +4,7 @@
 #include "derivative_component_map.hpp"
 #include "spin_gradient.hpp"
 
-#include <torch/torch.h>
+#include "torch_headers.hpp"
 
 #include <array>
 #include <cstdint>

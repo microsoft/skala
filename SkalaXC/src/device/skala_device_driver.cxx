@@ -15,6 +15,7 @@
 #include "host/mpi_wrapper.hpp"
 #include "host/skala_util.hpp"
 #include "skala_model.hpp"
+#include "torch_headers.hpp"
 
 #include "device/local_device_work_driver.hpp"
 #include "runtime_environment/device/device_backend.hpp"
@@ -23,11 +24,7 @@
 #include <gauxc/basisset_map.hpp>
 #include <gauxc/runtime_environment.hpp>
 
-#include <c10/cuda/CUDAGuard.h>
-#include <c10/cuda/CUDAStream.h>
 #include <cuda_runtime_api.h>
-#include <torch/csrc/jit/runtime/graph_executor.h>
-#include <torch/torch.h>
 
 #include <algorithm>
 #include <cstdint>

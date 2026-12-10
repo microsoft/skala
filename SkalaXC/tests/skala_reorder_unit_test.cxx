@@ -81,12 +81,12 @@ TEST_CASE("Exceptions capture the caller source location",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    REQUIRE(message.find(std::string("  File     ") + caller.file_name()) !=
-            std::string::npos);
-    REQUIRE(message.find(std::string("  Function ") + caller.function_name()) !=
-            std::string::npos);
-    REQUIRE(message.find("  Line     " + std::to_string(expected_line) +
-                         '\n') != std::string::npos);
+    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
+          std::string::npos);
+    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
+          std::string::npos);
+    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
+          std::string::npos);
   }
 }
 
@@ -98,7 +98,7 @@ TEST_CASE("Exceptions preserve non-null-terminated message views",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    REQUIRE(message.find("SkalaXC Exception (message {})\n") == 0);
+    CHECK(message.find("SkalaXC Exception (message {})\n") == 0);
   }
 }
 
@@ -112,13 +112,13 @@ TEST_CASE("Formatted exceptions preserve values and caller source locations",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    REQUIRE(message.find("SkalaXC Exception (failure: 0042 1.25 {})\n") == 0);
-    REQUIRE(message.find(std::string("  File     ") + caller.file_name()) !=
-            std::string::npos);
-    REQUIRE(message.find(std::string("  Function ") + caller.function_name()) !=
-            std::string::npos);
-    REQUIRE(message.find("  Line     " + std::to_string(expected_line) +
-                         '\n') != std::string::npos);
+    CHECK(message.find("SkalaXC Exception (failure: 0042 1.25 {})\n") == 0);
+    CHECK(message.find(std::string("  File     ") + caller.file_name()) !=
+          std::string::npos);
+    CHECK(message.find(std::string("  Function ") + caller.function_name()) !=
+          std::string::npos);
+    CHECK(message.find("  Line     " + std::to_string(expected_line) + '\n') !=
+          std::string::npos);
   }
 }
 
@@ -130,19 +130,19 @@ TEST_CASE("Plain exceptions accept explicit source locations",
     FAIL("Expected an exception");
   } catch (const SkalaXC::Exception& error) {
     const std::string message = error.what();
-    REQUIRE(message.find("SkalaXC Exception (literal {})\n") == 0);
-    REQUIRE(message.find("  Line     " + std::to_string(caller.line()) +
-                         '\n') != std::string::npos);
+    CHECK(message.find("SkalaXC Exception (literal {})\n") == 0);
+    CHECK(message.find("  Line     " + std::to_string(caller.line()) + '\n') !=
+          std::string::npos);
   }
 }
 
 #ifdef SKALAXC_HAS_CUDA
 TEST_CASE("CUDA errors format as their descriptions",
           "[skala][exceptions][cuda-error-format]") {
-  REQUIRE(std::format("CUDA: {}", cudaErrorInvalidValue) ==
-          std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
-  REQUIRE(std::format("CUDA: {}", cudaSuccess) ==
-          std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
+  CHECK(std::format("CUDA: {}", cudaErrorInvalidValue) ==
+        std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
+  CHECK(std::format("CUDA: {}", cudaSuccess) ==
+        std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
   CHECK_THROWS_WITH(
       SkalaXC::detail::throw_error("CUDA: {}", cudaErrorInvalidValue),
       Catch::Matchers::ContainsSubstring(
@@ -197,7 +197,7 @@ TEST_CASE("Model grid layout caches stable atom-ordered task blocks",
   CHECK(layout.point_layout().counts() == std::vector<int>{6});
   const std::vector<SkalaXC::types::GridPointCount> expected_atom_point_counts{
       SkalaXC::types::GridPointCount{1}, SkalaXC::types::GridPointCount{5}};
-  CHECK(layout.global_atom_point_counts() == expected_atom_point_counts);
+  CHECK((layout.global_atom_point_counts() == expected_atom_point_counts));
   CHECK(layout.rank_to_atom_points().empty());
   CHECK(layout.atom_to_rank_points().empty());
 }
@@ -220,16 +220,16 @@ TEST_CASE("Model domain batches preserve exact atomic grid sizes",
       SkalaXC::DomainBatchMode::Conservative);
   const auto& conservative_batches = conservative.local_batches();
   REQUIRE(conservative_batches.size() == 3);
-  CHECK(conservative_batches[0].atoms ==
-        std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{0}});
+  CHECK((conservative_batches[0].atoms ==
+         std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{0}}));
   CHECK(conservative_batches[0].grid_size == SkalaXC::types::GridPointCount{5});
   CHECK(conservative_batches[0].point_count ==
         SkalaXC::types::GridPointCount{5});
-  CHECK(conservative_batches[1].atoms ==
-        std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{1}});
+  CHECK((conservative_batches[1].atoms ==
+         std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{1}}));
   CHECK(conservative_batches[1].grid_size == SkalaXC::types::GridPointCount{5});
-  CHECK(conservative_batches[2].atoms ==
-        std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{2}});
+  CHECK((conservative_batches[2].atoms ==
+         std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{2}}));
   CHECK(conservative_batches[2].grid_size == SkalaXC::types::GridPointCount{3});
 
   const SkalaXC::ModelGridExchange aggressive(
@@ -237,8 +237,8 @@ TEST_CASE("Model domain batches preserve exact atomic grid sizes",
       SkalaXC::DomainBatchMode::Aggressive);
   const auto& aggressive_batches = aggressive.local_batches();
   REQUIRE(aggressive_batches.size() == 2);
-  CHECK(aggressive_batches[0].atoms ==
-        std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{2}});
+  CHECK((aggressive_batches[0].atoms ==
+         std::vector<SkalaXC::types::AtomIndex>{SkalaXC::types::AtomIndex{2}}));
   CHECK(aggressive_batches[0].grid_size == SkalaXC::types::GridPointCount{3});
   CHECK(aggressive_batches[0].point_count == SkalaXC::types::GridPointCount{3});
   CHECK((aggressive_batches[1].atoms ==

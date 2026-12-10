@@ -5,10 +5,10 @@
 #include "mpi_wrapper.hpp"
 #include "skala_util.hpp"
 #include "spin_gradient.hpp"
+#include "torch_headers.hpp"
 
 #include <gauxc/runtime_environment.hpp>
 #include <gauxc/util/mpi.hpp>
-#include <torch/torch.h>
 
 #include <cstdint>
 #include <limits>
@@ -294,7 +294,7 @@ TEST_CASE("Model grid layout caches subcommunicator ordering metadata",
         expected_atom_point_counts{
             SkalaXC::types::GridPointCount{size},
             SkalaXC::types::GridPointCount{size * (size + 1) / 2}};
-    CHECK(layout.global_atom_point_counts() == expected_atom_point_counts);
+    CHECK((layout.global_atom_point_counts() == expected_atom_point_counts));
     if (size == 1) {
       CHECK(layout.rank_to_atom_points().empty());
       CHECK(layout.atom_to_rank_points().empty());

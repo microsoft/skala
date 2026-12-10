@@ -2,6 +2,7 @@
 #include "eigen_types.hpp"
 #include "index_types.hpp"
 #include "mpi_wrapper.hpp"
+#include "torch_headers.hpp"
 
 /**
  * @file
@@ -15,8 +16,6 @@
 #include <gauxc/gauxc_config.hpp>
 #include <gauxc/runtime_environment.hpp>
 #include <gauxc/xc_integrator/local_work_driver.hpp>
-#include <torch/script.h>
-#include <torch/torch.h>
 
 #include <span>
 #include <string_view>
