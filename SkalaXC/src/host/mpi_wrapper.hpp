@@ -184,7 +184,7 @@ auto contiguous_buffer(std::span<T, Extent> values) {
 }
 
 inline int mpi_count(std::size_t size) {
-  if (size > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+  if (!std::in_range<int>(size))
     throw std::length_error("MPI buffer exceeds the supported count range");
   return static_cast<int>(size);
 }

@@ -11,10 +11,28 @@
 #include <torch/torch.h>
 
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+TEST_CASE("MPI counts reject narrowing overflow", "[skala][mpi][mpi-wrapper]") {
+#ifdef GAUXC_HAS_MPI
+  const auto maximum =
+      static_cast<std::size_t>(std::numeric_limits<int>::max());
+  CHECK(SkalaXC::mpi::detail::mpi_count(0) == 0);
+  CHECK(SkalaXC::mpi::detail::mpi_count(maximum) ==
+        std::numeric_limits<int>::max());
+  CHECK_THROWS_AS(SkalaXC::mpi::detail::mpi_count(maximum + 1),
+                  std::length_error);
+  CHECK_THROWS_AS(
+      SkalaXC::mpi::detail::mpi_count(std::numeric_limits<std::size_t>::max()),
+      std::length_error);
+#else
+  SKIP("MPI disabled");
+#endif
+}
 
 TEST_CASE("Collective evaluation errors preserve communicator agreement",
           "[skala][mpi][collective-errors]") {
@@ -127,6 +145,11 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
                          scattered_view, rt);
   CHECK(scattered == local);
 
+  double rank_sum = rank + 1.0;
+  auto rank_sum_view = std::span<double, 1>(&rank_sum, 1);
+  SkalaXC::mpi::allreduce_sum(rank_sum_view, rt);
+  CHECK(rank_sum == 0.5 * size * (size + 1));
+
   SkalaXC::RowMajorMatrix reduced =
       SkalaXC::RowMajorMatrix::Constant(2, 2, rank + 1.0);
   SkalaXC::mpi::allreduce_sum(reduced, rt);
@@ -146,11 +169,6 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
 }
 
 TEST_CASE("MPI gradient wrapper transports semantic point records",
-  double rank_sum = rank + 1.0;
-  auto rank_sum_view = std::span<double, 1>(&rank_sum, 1);
-  SkalaXC::mpi::allreduce_sum(rank_sum_view, rt);
-  CHECK(rank_sum == 0.5 * size * (size + 1));
-
           "[skala][mpi][subcomm][gradient-wrapper][mpi-only]") {
 #ifdef GAUXC_HAS_MPI
   int world_rank = 0;
