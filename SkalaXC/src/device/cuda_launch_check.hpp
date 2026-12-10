@@ -4,6 +4,7 @@
  */
 #pragma once
 
+#include "device/cuda_error.hpp"
 #include "exceptions.hpp"
 
 #include <cuda_runtime_api.h>
@@ -19,8 +20,7 @@ namespace SkalaXC::cuda {
 inline void check_launch(const char* operation) {
   const cudaError_t status = cudaGetLastError();
   if (status != cudaSuccess)
-    detail::throw_error(
-        std::format("{}: {}", operation, cudaGetErrorString(status)));
+    detail::throw_error(std::format("{}: {}", operation, status));
 }
 
 }  // namespace SkalaXC::cuda

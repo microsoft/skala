@@ -5,6 +5,7 @@
 #include "device/model_grid_exchange.hpp"
 
 #include "device/common/model_grid.hpp"
+#include "device/cuda_error.hpp"
 #include "device/xc_device_aos_data.hpp"
 #include "exceptions.hpp"
 #include "host/skala_util.hpp"
@@ -154,8 +155,8 @@ class CudaBuffer {
     int current_device = -1;
     auto status = cudaGetDevice(&current_device);
     if (status != cudaSuccess)
-      detail::throw_error(std::format("Failed to query the CUDA device: {}",
-                                      cudaGetErrorString(status)));
+      detail::throw_error(
+          std::format("Failed to query the CUDA device: {}", status));
     if (current_device != device_id_)
       detail::throw_error(
           "CUDA exchange metadata device does not match the active device");
@@ -164,8 +165,7 @@ class CudaBuffer {
     status = cudaMalloc(reinterpret_cast<void**>(&data_), size * sizeof(T));
     if (status != cudaSuccess)
       detail::throw_error(
-          std::format("Failed to allocate CUDA exchange storage: {}",
-                      cudaGetErrorString(status)));
+          std::format("Failed to allocate CUDA exchange storage: {}", status));
     if (!host_values) return;
 
     status = cudaMemcpy(data_, host_values, size * sizeof(T),
@@ -173,9 +173,8 @@ class CudaBuffer {
     if (status != cudaSuccess) {
       cudaFree(data_);
       data_ = nullptr;
-      detail::throw_error(
-          std::format("Failed to initialize CUDA exchange storage: {}",
-                      cudaGetErrorString(status)));
+      detail::throw_error(std::format(
+          "Failed to initialize CUDA exchange storage: {}", status));
     }
   }
 

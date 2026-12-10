@@ -4,6 +4,10 @@
 #include "model_grid_exchange.hpp"
 #include "skala_util.hpp"
 
+#ifdef SKALAXC_HAS_CUDA
+#include "device/cuda_error.hpp"
+#endif
+
 #include <skalaxc/skalaxc.hpp>
 
 #include <cstdint>
@@ -96,6 +100,16 @@ TEST_CASE("Exceptions preserve non-null-terminated message views",
     CHECK(message.find("SkalaXC Exception (message {})\n") == 0);
   }
 }
+
+#ifdef SKALAXC_HAS_CUDA
+TEST_CASE("CUDA errors format as their descriptions",
+          "[skala][exceptions][cuda-error-format]") {
+  CHECK(std::format("CUDA: {}", cudaErrorInvalidValue) ==
+        std::string("CUDA: ") + cudaGetErrorString(cudaErrorInvalidValue));
+  CHECK(std::format("CUDA: {}", cudaSuccess) ==
+        std::string("CUDA: ") + cudaGetErrorString(cudaSuccess));
+}
+#endif
 
 TEST_CASE("Collective layout keeps MPI metadata consistent",
           "[skala][mpi][layout]") {

@@ -35,6 +35,7 @@
 #include "skala_driver.hpp"
 
 #ifdef SKALAXC_HAS_CUDA
+#include "device/cuda_error.hpp"
 #include "device/skala_device_driver.hpp"
 #endif
 
@@ -164,14 +165,12 @@ void activate_cuda_device(types::DeviceId device_id) {
   int device_count = 0;
   auto status = cudaGetDeviceCount(&device_count);
   if (status != cudaSuccess)
-    throw Exception(std::format("Failed to query CUDA devices: {}",
-                                cudaGetErrorString(status)));
+    throw Exception(std::format("Failed to query CUDA devices: {}", status));
   if (device_id.raw() < 0 || device_id.raw() >= device_count)
     throw Exception("CUDA device_id is outside the available device range");
   status = cudaSetDevice(device_id.raw());
   if (status != cudaSuccess)
-    throw Exception(std::format("Failed to select CUDA device: {}",
-                                cudaGetErrorString(status)));
+    throw Exception(std::format("Failed to select CUDA device: {}", status));
 }
 #endif
 

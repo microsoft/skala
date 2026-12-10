@@ -6,6 +6,7 @@
 
 #include "device/common/skala.hpp"
 #include "device/common/skala_exc_grad.hpp"
+#include "device/cuda_error.hpp"
 #include "device/model_grid_exchange.hpp"
 #include "device/task_batch.hpp"
 #include "device/xc_device_aos_data.hpp"
@@ -47,8 +48,8 @@ namespace {
 void activate_cuda_device(types::DeviceId device_id) {
   const auto status = cudaSetDevice(device_id.raw());
   if (status != cudaSuccess)
-    detail::throw_error(std::format("Failed to select CUDA device: {}",
-                                    cudaGetErrorString(status)));
+    detail::throw_error(
+        std::format("Failed to select CUDA device: {}", status));
 }
 
 /** @brief Wrap GauXC's master stream as a non-owning LibTorch stream. */
@@ -200,7 +201,7 @@ SkalaDeviceDriver::SkalaDeviceDriver(
       cudaGetDeviceProperties(&properties, device_id_.raw());
   if (properties_status != cudaSuccess)
     detail::throw_error(std::format("Failed to query CUDA launch limits: {}",
-                                    cudaGetErrorString(properties_status)));
+                                    properties_status));
   const auto task_limit =
       std::min(properties.maxGridSize[1], properties.maxGridSize[2]);
   if (task_limit <= 0) detail::throw_error("Invalid CUDA task launch limit");
