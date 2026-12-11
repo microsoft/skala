@@ -15,7 +15,7 @@ PLACEHOLDER_PATTERN = re.compile(r"@[A-Z][A-Z0-9_]*@")
 # in xc_func_init on vGPU devices (0.9.0 fails on the A10-4Q CI runners; 0.8.1 works).
 # Keep it in sync with the pin in pixi.toml.
 EXTRA_DEPENDENCIES = {
-    "skala-cuda12x": ["gpu4pyscf-libxc-cuda12x==0.8.1"],
+    "skala-cuda12x": ["gpu4pyscf-libxc-cuda12x==0.8.1", "torch<2.15"],
 }
 
 

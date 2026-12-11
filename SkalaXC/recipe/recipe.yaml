@@ -59,7 +59,7 @@ outputs:
             - gxx_linux-64 ${{ cuda13_gcc }}.*
             - gfortran_linux-64 ${{ cuda13_gcc }}.*
             - cuda-compiler >=13,<14
-        - cmake >=3.21,<4
+        - cmake >=3.25.2,<4
         - git
         - ninja
         - pkg-config
@@ -168,7 +168,7 @@ outputs:
           then: gxx_linux-64 ${{ cuda12_gcc }}.*
         - if: cuda == "cuda13"
           then: gxx_linux-64 ${{ cuda13_gcc }}.*
-        - cmake >=3.21,<4
+        - cmake >=3.25.2,<4
         - ninja
       host:
         - ${{ pin_subpackage('libskalaxc', exact=True) }}

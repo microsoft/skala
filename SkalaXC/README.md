@@ -24,13 +24,16 @@ OMP_NUM_THREADS=4 pixi run -e gauxc-openmp-fortran \
 pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
 ```
 
-Alternatively provide CMake 3.21+, a C++20 compiler, LibTorch, BLAS, HDF5, and
+Alternatively provide CMake 3.25.2+, a C++20 compiler, LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
 are fetched when unavailable. ExchCXX and IntegratorXX are always built from
 source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
 pinned revision, and IntegratorXX uses `SKALAXC_INTEGRATORXX_GIT_TAG`.
 The pinned GauXC revision is fetched during configuration; set
 `SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
+
+The CMake minimum includes CUDA C++20 support. CUDA host compilers must be
+GCC 10+ or Clang 10+ and satisfy the selected CUDA toolkit's upper version bound.
 
 `SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
 Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler

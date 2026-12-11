@@ -25,7 +25,7 @@ mpi = ["mpi4py>=4"]
 [tool.scikit-build]
 minimum-version = "build-system.requires"
 experimental = true
-cmake.version = ">=3.21"
+cmake.version = ">=3.25.2"
 build-dir = "build/{wheel_tag}"
 wheel.packages = ["src/skalaxc"]
 wheel.exclude = ["**/_build_info.py.in"]

@@ -58,11 +58,11 @@ from typing import Any, cast
 
 import numpy as np
 import torch
-from dftd3.pyscf import DFTD3Dispersion
 from pyscf.df import df_jk
 from typing_extensions import override
 
 from pyscf import dft, gto
+from skala.dispersion import DFTD3Dispersion
 from skala.functional.base import ExcFunctionalBase
 from skala.pyscf.gradients import SkalaRKSGradient, SkalaUKSGradient
 from skala.pyscf.grids import SkalaGrids
@@ -129,7 +129,7 @@ class SkalaRKS(dft.rks.RKS):
     def energy_nuc(self) -> float:
         enuc = float(super().energy_nuc())
         if self.with_dftd3:
-            edisp = float(self.with_dftd3.kernel()[0])
+            edisp = self.with_dftd3.get_energy()
             self.scf_summary["dispersion"] = edisp
             enuc += edisp
         return enuc
@@ -237,7 +237,7 @@ class SkalaUKS(dft.uks.UKS):
     def energy_nuc(self) -> float:
         enuc = float(super().energy_nuc())
         if self.with_dftd3:
-            edisp = float(self.with_dftd3.kernel()[0])
+            edisp = self.with_dftd3.get_energy()
             self.scf_summary["dispersion"] = edisp
             enuc += edisp
         return enuc

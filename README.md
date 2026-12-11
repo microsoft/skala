@@ -60,6 +60,7 @@ To install all dependencies from PyPI, use the GPU specific package with the
 matching CUDA version, e.g., for CUDA 12:
 
 ```bash
+pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cu126
 pip install skala-cuda12x
 ```
 

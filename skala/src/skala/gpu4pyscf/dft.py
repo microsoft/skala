@@ -59,11 +59,11 @@ from typing import Any, cast
 
 import cupy as cp
 import torch
-from dftd3.pyscf import DFTD3Dispersion
 from gpu4pyscf import dft
 from gpu4pyscf.df import df_jk
 
 from pyscf import gto
+from skala.dispersion import DFTD3Dispersion
 from skala.functional.base import ExcFunctionalBase
 from skala.gpu4pyscf.gradients import SkalaRKSGradient, SkalaUKSGradient
 from skala.gpu4pyscf.grids import SkalaGrids
@@ -114,7 +114,7 @@ class SkalaRKS(dft.rks.RKS):
         # pyrefly: ignore[bad-argument-type]
         enuc = float(super().energy_nuc())
         if self.with_dftd3:
-            edisp = float(self.with_dftd3.kernel()[0])
+            edisp = self.with_dftd3.get_energy()
             self.scf_summary["dispersion"] = edisp
             enuc += edisp
         return enuc
@@ -214,7 +214,7 @@ class SkalaUKS(dft.uks.UKS):
         # pyrefly: ignore[bad-argument-type]
         enuc = float(super().energy_nuc())
         if self.with_dftd3:
-            edisp = float(self.with_dftd3.kernel()[0])
+            edisp = self.with_dftd3.get_energy()
             self.scf_summary["dispersion"] = edisp
             enuc += edisp
         return enuc

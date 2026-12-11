@@ -35,7 +35,6 @@ The default Pytorch installation is the GPU version, which the *skala* package i
 
    pip install torch --index-url https://download.pytorch.org/whl/cpu
 
-
 Reproducible source environments
 --------------------------------
 
