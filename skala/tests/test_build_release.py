@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import tomllib
+import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
 
@@ -95,3 +96,18 @@ def test_matching_skala_artifacts_excludes_compatibility_distributions(
     artifacts = check_release_artifacts.matching_artifacts(tmp_path, "skala")
 
     assert {artifact.name for artifact in artifacts} == runtime_artifacts
+
+
+@pytest.mark.parametrize(
+    ("name", "version"), [("wrong-package", "1.0"), ("skala", "2.0")]
+)
+def test_release_rejects_mislabeled_wheel(
+    tmp_path: Path, name: str, version: str
+) -> None:
+    artifact = tmp_path / "skala-1.0-py3-none-any.whl"
+    with zipfile.ZipFile(artifact, "w") as wheel:
+        wheel.writestr(
+            "skala-1.0.dist-info/METADATA", f"Name: {name}\nVersion: {version}\n"
+        )
+    with pytest.raises(ValueError, match="Expected skala 1.0"):
+        check_release_artifacts.check_version(artifact, "skala", "1.0")

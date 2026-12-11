@@ -7,6 +7,8 @@ on:
       - '.github/workflows/docs.yml'
       - '.github/actions/setup-pixi/**'
       - 'benchmark/pyproject.toml'
+      - 'benchmark/reference/**'
+      - 'benchmark/src/skala_benchmark/report/**'
       - 'LICENSE.txt'
       - 'gauxc/docs/**'
       - 'gauxc/examples/**'
@@ -28,12 +30,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: false
 
 jobs:
   build:
@@ -66,20 +62,19 @@ jobs:
 
   deploy:
     needs: build
-    if: github.event_name != 'pull_request'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
 
     steps:
-      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
-        with:
-          persist-credentials: false
-
-      - name: Print CPU diagnostics
-        uses: ./.github/actions/cpu-diagnostics
-
       - name: Deploy to GitHub Pages
         id: deploy
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

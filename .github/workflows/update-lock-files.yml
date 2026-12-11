@@ -1,6 +1,6 @@
 name: Update pixi lock files
 
-permissions: 
+permissions:
   contents: write
   pull-requests: write
 
@@ -27,16 +27,34 @@ jobs:
           run-install: false
           cache: false
       - name: Update lock files
+        env:
+          # Resolve both CUDA target environments without a GPU on this runner.
+          CONDA_OVERRIDE_CUDA: '13'
+        run: pixi update --json > "$RUNNER_TEMP/pixi-diff.json"
+      - name: Format dependency changes
+        run: >-
+          pixi exec --spec 'pixi-diff-to-markdown==0.3.11' pixi-diff-to-markdown
+          < "$RUNNER_TEMP/pixi-diff.json" > "$RUNNER_TEMP/pixi-diff.md"
+      - name: Store full dependency report
+        id: report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: dependency-changes
+          path: ${{ runner.temp }}/pixi-diff.md
+      - name: Prepare pull request body
+        env:
+          REPORT_URL: ${{ steps.report.outputs.artifact-url }}
         run: |
-          set -o pipefail
-          pixi update --json | pixi exec pixi-diff-to-markdown==f86919f8f9fc46399cb514554e3258ca1d540109 > diff.md
+          if (( $(wc -c < "$RUNNER_TEMP/pixi-diff.md") > 65536 )); then
+            printf 'Full dependency update report: [download Markdown](%s)\n' "$REPORT_URL" > "$RUNNER_TEMP/pixi-diff.md"
+          fi
       - name: Create pull request
         uses: peter-evans/create-pull-request@5f6978faf089d4d20b00c7766989d076bb2fc7f1 # v8.1.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
           commit-message: Update pixi lock file
           title: Update pixi lock file
-          body-path: diff.md
+          body-path: ${{ runner.temp }}/pixi-diff.md
           branch: update-pixi
           base: main
           labels: pixi
