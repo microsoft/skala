@@ -6,7 +6,14 @@ import argparse
 import tarfile
 import zipfile
 from collections.abc import Iterable
+from email.parser import BytesHeaderParser
 from pathlib import Path, PurePosixPath
+
+from packaging.utils import (
+    canonicalize_name,
+    parse_sdist_filename,
+    parse_wheel_filename,
+)
 
 PACKAGES = ("skala", "microsoft-skala", "skala-cuda12x", "skala-cuda13x")
 
@@ -65,6 +72,34 @@ def assert_no_forbidden_paths(paths: Iterable[PurePosixPath], artifact: Path) ->
         raise ValueError(f"Forbidden members in {artifact}:\n{members}")
 
 
+def check_version(artifact: Path, package: str, version: str) -> None:
+    """Verify that both the filename and the embedded metadata identify the release."""
+    if artifact.suffix == ".whl":
+        name, file_version, _, _ = parse_wheel_filename(artifact.name)
+        with zipfile.ZipFile(artifact) as wheel:
+            distribution, version_field, _ = artifact.name.split("-", 2)
+            member = f"{distribution}-{version_field}.dist-info/METADATA"
+            headers = BytesHeaderParser().parsebytes(wheel.read(member))
+    else:
+        name, file_version = parse_sdist_filename(artifact.name)
+        with tarfile.open(artifact, "r:gz") as sdist:
+            member_name = f"{artifact.name.removesuffix('.tar.gz')}/PKG-INFO"
+            stream = sdist.extractfile(member_name)
+            if stream is None:
+                raise ValueError(f"No package metadata in {artifact}")
+            with stream:
+                headers = BytesHeaderParser().parse(stream)
+
+    if (name, str(file_version)) != (canonicalize_name(package), version) or (
+        headers["Name"],
+        headers["Version"],
+    ) != (package, version):
+        raise ValueError(
+            f"Expected {package} {version}; got {artifact.name} with metadata "
+            f"{headers['Name']} {headers['Version']}"
+        )
+
+
 def validate_artifact(artifact: Path, package: str) -> None:
     """Validate one built artifact for the selected distribution."""
     paths = archive_paths(artifact)
@@ -115,10 +150,15 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("package", choices=PACKAGES)
     parser.add_argument("--dist-dir", type=Path, default=Path("dist"))
+    parser.add_argument(
+        "--version", help="Require this release version in filenames and metadata"
+    )
     args = parser.parse_args()
 
     for artifact in matching_artifacts(args.dist_dir.resolve(), args.package):
         validate_artifact(artifact, args.package)
+        if args.version is not None:
+            check_version(artifact, args.package, args.version)
         print(f"validated {artifact}")
 
 
