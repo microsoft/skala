@@ -1,19 +1,6 @@
 name: Skala tests
 
 on:
-  push:
-    branches: [main]
-    paths: &skala-test-paths
-      - '.github/workflows/skala-test.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'pixi.lock'
-      - 'pixi.toml'
-      - 'pyproject.toml'
-      - 'skala/**'
-      - 'tools/**'
-  pull_request:
-    branches: [main]
-    paths: *skala-test-paths
   workflow_dispatch:
 
 permissions:

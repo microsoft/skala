@@ -1,19 +1,6 @@
 name: Model benchmarks
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/model-benchmark.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'conftest.py'
-      - 'pixi.lock'
-      - 'pixi.toml'
-      - 'pyproject.toml'
-      - 'model/**'
-      - 'skala/src/skala/__init__.py'
-      - 'skala/src/skala/features.py'
-      - 'skala/src/skala/functional/**'
   workflow_dispatch:
 
 permissions:

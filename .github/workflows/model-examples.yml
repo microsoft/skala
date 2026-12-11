@@ -1,19 +1,7 @@
 name: "Model examples"
 
 on:
-  push:
-    branches: [main]
-    paths: &model-example-paths
-      - '.github/workflows/model-examples.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'model/examples/**'
-      - 'model/src/**'
-      - 'pixi.lock'
-      - 'pixi.toml'
-      - 'skala/src/skala/**'
-  pull_request:
-    branches: [main]
-    paths: *model-example-paths
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,0 +1,35 @@
+name: Issue 169 UKS reproducibility (macOS ARM)
+
+on:
+  push:
+    branches: [main]
+    paths: &issue-169-paths
+      - '.github/workflows/issue-169-arm.yml'
+      - '.github/actions/setup-pixi/**'
+      - 'pixi.lock'
+      - 'pixi.toml'
+      - 'pyproject.toml'
+      - 'skala/conftest.py'
+      - 'skala/src/**'
+      - 'skala/tests/test_fixed_density_issue_169.py'
+  pull_request:
+    branches: [main]
+    paths: *issue-169-paths
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+
+    - name: Setup Pixi
+      uses: ./.github/actions/setup-pixi
+      with:
+        environment: issue-169-arm
+
+    - name: Run UKS reproducibility test
+      run: pytest -v -s skala/tests/test_fixed_density_issue_169.py::test_fixed_density_uks_reproducibility

@@ -1,6 +1,7 @@
 name: Publish PyPI
 
-on: push
+on:
+  workflow_dispatch:
 
 permissions:
   contents: read

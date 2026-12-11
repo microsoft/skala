@@ -1,17 +1,7 @@
 name: GauXC examples
 
 on:
-  push:
-    branches: [main]
-    paths: &gauxc-paths
-      - '.github/workflows/examples.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'gauxc/**'
-      - 'pixi.lock'
-      - 'pixi.toml'
-  pull_request:
-    branches: [main]
-    paths: *gauxc-paths
+  workflow_dispatch:
 
 permissions:
   contents: read

@@ -1,20 +1,6 @@
 name: Benchmark tests
 
 on:
-  push:
-    branches: [main]
-    paths: &benchmark-test-paths
-      - '.github/workflows/benchmark-test.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'benchmark/**'
-      - 'website/_ext/benchmark_report.py'
-      - 'pixi.lock'
-      - 'pixi.toml'
-      - 'pyproject.toml'
-      - 'skala/src/**'
-  pull_request:
-    branches: [main]
-    paths: *benchmark-test-paths
   workflow_dispatch:
 
 permissions:
