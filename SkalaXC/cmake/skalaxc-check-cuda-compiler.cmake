@@ -10,9 +10,9 @@
 # std::format support is checked separately
 # for both C++ and CUDA compilation.
 function(_skalaxc_check_cuda_compiler_compatibility cuda_version)
-  if(cuda_version VERSION_LESS "12.3")
+  if(cuda_version VERSION_LESS "12.4")
     message(FATAL_ERROR
-      "SkalaXC requires CUDA Toolkit 12.3 or newer, but found ${cuda_version}. "
+      "SkalaXC requires CUDA Toolkit 12.4 or newer, but found ${cuda_version}. "
       "Older toolkits do not support GCC 13, which provides the required "
       "C++20 std::format support with libstdc++. Upgrade CUDA or configure "
       "with -DSKALAXC_ENABLE_CUDA=OFF.")
@@ -32,9 +32,7 @@ function(_skalaxc_check_cuda_compiler_compatibility cuda_version)
     endif()
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(_skalaxc_min_compiler "11")
-    if(cuda_version VERSION_LESS "12.4")
-      set(_skalaxc_max_compiler "16")
-    elseif(cuda_version VERSION_GREATER_EQUAL "12.4" AND cuda_version VERSION_LESS "12.5")
+    if(cuda_version VERSION_LESS "12.5")
       set(_skalaxc_max_compiler "17")
     elseif(cuda_version VERSION_GREATER_EQUAL "12.5" AND cuda_version VERSION_LESS "12.7")
       set(_skalaxc_max_compiler "18")

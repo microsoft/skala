@@ -35,6 +35,8 @@ The pinned GauXC revision is fetched during configuration; set
 
 The CMake minimum includes CUDA C++20 support. CUDA host compilers must be
 GCC 10+ or Clang 11+ and satisfy the selected CUDA toolkit's upper version bound.
+Building the library also requires libstdc++ 13+ or libc++ 19+ to pass its
+`std::format` feature check; installed public headers require only C++20.
 
 `SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
 Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler
@@ -108,7 +110,7 @@ any rank throws `SkalaXC::Exception` on every rank of the communicator. Use the
 `gauxc-mpi` environment for host MPI, or `gauxc-mpi-fortran` with Fortran.
 CUDA is experimental and off by default (`SKALAXC_ENABLE_CUDA=ON` to enable;
 configuration fails if no CUDA compiler is found).
-It requires CUDA Toolkit 12.3+, a compatible host compiler with `std::format`
+It requires CUDA Toolkit 12.4+, a compatible host compiler with `std::format`
 support, GPU-enabled LibTorch, and GPU runtime.
 LDA/PBE/TPSS energies, potentials, and gradients are covered, including
 repeated evaluation, on an A100 (sm_80). The traditional TorchScript archives

@@ -22,7 +22,7 @@ function(_skalaxc_check_format language)
       "SkalaXC requires C++20 std::format (__cpp_lib_format >= 201907L), "
       "but the ${language} compiler ${CMAKE_${language}_COMPILER} and its "
       "standard library failed the compile/link check. Use libstdc++ 13+ "
-      "(normally GCC 13+) or libc++ 17+ with a compatible compiler. "
+      "(normally GCC 13+) or libc++ 19+ with a compatible compiler. "
       "CUDA builds also require a toolkit-compatible host compiler and "
       "std::format support when compiling through the CUDA compiler.")
   endif()
