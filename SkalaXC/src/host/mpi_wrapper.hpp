@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <type_traits>
@@ -111,28 +112,18 @@ class CollectiveLayout {
 
 at::Tensor gather_torch_gradient(
     const SpinGradient& local_gradient, const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        rank_to_atom_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> rank_to_atom_permutation,
     const GauXC::RuntimeEnvironment& rt, int root = 0);
 
 SpinGradient scatter_torch_gradient(
     const at::Tensor& root_tensor, Eigen::Index local_points,
     const CollectiveLayout& point_layout,
-    const std::vector<SkalaXC::types::PermutationIndex>&
-        atom_to_rank_permutation,
+    std::span<const SkalaXC::types::PermutationIndex> atom_to_rank_permutation,
     const GauXC::RuntimeEnvironment& rt, int root = 0);
 
 #ifdef GAUXC_HAS_MPI
 
 namespace detail {
-
-template <typename T>
-struct ContiguousBuffer {
-  using value_type = std::remove_const_t<T>;
-
-  T* data;
-  std::size_t size;
-};
 
 template <typename T>
 MPI_Datatype datatype();
@@ -166,29 +157,34 @@ void check_contiguous(const Eigen::DenseBase<Derived>& values) {
 template <typename Derived>
 auto contiguous_buffer(const Eigen::DenseBase<Derived>& values) {
   check_contiguous(values);
-  return ContiguousBuffer<const typename Derived::Scalar>{
+  return std::span<const typename Derived::Scalar>{
       values.derived().data(), static_cast<std::size_t>(values.size())};
 }
 
 template <typename Derived>
 auto contiguous_buffer(Eigen::DenseBase<Derived>& values) {
   check_contiguous(values);
-  return ContiguousBuffer<typename Derived::Scalar>{
+  return std::span<typename Derived::Scalar>{
       values.derived().data(), static_cast<std::size_t>(values.size())};
 }
 
 template <typename T, typename Allocator>
 auto contiguous_buffer(const std::vector<T, Allocator>& values) {
-  return ContiguousBuffer<const T>{values.data(), values.size()};
+  return std::span<const T>{values.data(), values.size()};
 }
 
 template <typename T, typename Allocator>
 auto contiguous_buffer(std::vector<T, Allocator>& values) {
-  return ContiguousBuffer<T>{values.data(), values.size()};
+  return std::span<T>{values.data(), values.size()};
+}
+
+template <typename T, std::size_t Extent>
+auto contiguous_buffer(std::span<T, Extent> values) {
+  return values;
 }
 
 inline int mpi_count(std::size_t size) {
-  if (size > static_cast<std::size_t>(std::numeric_limits<int>::max()))
+  if (!std::in_range<int>(size))
     throw std::length_error("MPI buffer exceeds the supported count range");
   return static_cast<int>(size);
 }
@@ -216,17 +212,17 @@ void gather(const Source& source, Destination& root_destination,
   static_assert(
       std::is_same_v<value_type,
                      typename decltype(destination_buffer)::value_type>);
-  static_assert(!std::is_const_v<
-                    std::remove_pointer_t<decltype(destination_buffer.data)>>,
-                "MPI destination must be mutable");
+  static_assert(
+      !std::is_const_v<typename decltype(destination_buffer)::element_type>,
+      "MPI destination must be mutable");
   if (rt.comm_rank() == root &&
-      destination_buffer.size !=
-          source_buffer.size * static_cast<std::size_t>(rt.comm_size()))
+      destination_buffer.size() !=
+          source_buffer.size() * static_cast<std::size_t>(rt.comm_size()))
     throw std::invalid_argument("MPI gather destination has the wrong size");
 
-  const int count = detail::mpi_count(source_buffer.size);
-  MPI_Gather(source_buffer.data, count, detail::datatype<value_type>(),
-             destination_buffer.data, count, detail::datatype<value_type>(),
+  const int count = detail::mpi_count(source_buffer.size());
+  MPI_Gather(source_buffer.data(), count, detail::datatype<value_type>(),
+             destination_buffer.data(), count, detail::datatype<value_type>(),
              root, rt.comm());
 }
 
@@ -240,19 +236,19 @@ void gatherv(const Source& source, Destination& root_destination,
   static_assert(
       std::is_same_v<value_type,
                      typename decltype(destination_buffer)::value_type>);
-  static_assert(!std::is_const_v<
-                    std::remove_pointer_t<decltype(destination_buffer.data)>>,
-                "MPI destination must be mutable");
+  static_assert(
+      !std::is_const_v<typename decltype(destination_buffer)::element_type>,
+      "MPI destination must be mutable");
   detail::check_collective_metadata(layout, rt, root);
   if (rt.comm_rank() == root) {
-    if (source_buffer.size != static_cast<std::size_t>(layout.counts()[root]))
+    if (source_buffer.size() != static_cast<std::size_t>(layout.counts()[root]))
       throw std::invalid_argument("MPI gatherv root source size mismatch");
-    if (destination_buffer.size < static_cast<std::size_t>(layout.extent()))
+    if (destination_buffer.size() < static_cast<std::size_t>(layout.extent()))
       throw std::invalid_argument("MPI gatherv destination is too small");
   }
 
-  MPI_Gatherv(source_buffer.data, detail::mpi_count(source_buffer.size),
-              detail::datatype<value_type>(), destination_buffer.data,
+  MPI_Gatherv(source_buffer.data(), detail::mpi_count(source_buffer.size()),
+              detail::datatype<value_type>(), destination_buffer.data(),
               layout.counts().data(), layout.displacements().data(),
               detail::datatype<value_type>(), root, rt.comm());
 }
@@ -267,23 +263,23 @@ void scatterv(const Source& root_source, const CollectiveLayout& layout,
   static_assert(
       std::is_same_v<value_type,
                      typename decltype(destination_buffer)::value_type>);
-  static_assert(!std::is_const_v<
-                    std::remove_pointer_t<decltype(destination_buffer.data)>>,
-                "MPI destination must be mutable");
+  static_assert(
+      !std::is_const_v<typename decltype(destination_buffer)::element_type>,
+      "MPI destination must be mutable");
   detail::check_collective_metadata(layout, rt, root);
   if (rt.comm_rank() == root) {
-    if (destination_buffer.size !=
+    if (destination_buffer.size() !=
         static_cast<std::size_t>(layout.counts()[root]))
       throw std::invalid_argument(
           "MPI scatterv root destination size mismatch");
-    if (source_buffer.size < static_cast<std::size_t>(layout.extent()))
+    if (source_buffer.size() < static_cast<std::size_t>(layout.extent()))
       throw std::invalid_argument("MPI scatterv source is too small");
   }
 
-  MPI_Scatterv(source_buffer.data, layout.counts().data(),
+  MPI_Scatterv(source_buffer.data(), layout.counts().data(),
                layout.displacements().data(), detail::datatype<value_type>(),
-               destination_buffer.data,
-               detail::mpi_count(destination_buffer.size),
+               destination_buffer.data(),
+               detail::mpi_count(destination_buffer.size()),
                detail::datatype<value_type>(), root, rt.comm());
 }
 
@@ -291,10 +287,10 @@ template <typename Values>
 void allreduce_sum(Values& values, const GauXC::RuntimeEnvironment& rt) {
   auto buffer = detail::contiguous_buffer(values);
   using value_type = typename decltype(buffer)::value_type;
-  static_assert(!std::is_const_v<std::remove_pointer_t<decltype(buffer.data)>>,
+  static_assert(!std::is_const_v<typename decltype(buffer)::element_type>,
                 "MPI reduction buffer must be mutable");
-  if (buffer.size == 0) return;
-  MPI_Allreduce(MPI_IN_PLACE, buffer.data, detail::mpi_count(buffer.size),
+  if (buffer.size() == 0) return;
+  MPI_Allreduce(MPI_IN_PLACE, buffer.data(), detail::mpi_count(buffer.size()),
                 detail::datatype<value_type>(), MPI_SUM, rt.comm());
 }
 

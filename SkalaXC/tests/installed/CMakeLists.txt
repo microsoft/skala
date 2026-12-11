@@ -27,6 +27,11 @@ endif()
 enable_testing()
 
 add_executable(installed_consumer_cpp consumer.cpp)
+# Verify that installed public headers do not require std::format.
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/no-format/format"
+  "#error The public SkalaXC API must not depend on <format>\n")
+target_include_directories(installed_consumer_cpp PRIVATE
+  "${CMAKE_CURRENT_BINARY_DIR}/no-format")
 target_link_libraries(installed_consumer_cpp PRIVATE SkalaXC::skalaxc)
 target_compile_features(installed_consumer_cpp PRIVATE cxx_std_20)
 add_test(NAME installed_consumer_cpp COMMAND installed_consumer_cpp)

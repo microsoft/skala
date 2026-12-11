@@ -4,6 +4,7 @@
 #include "index_types.hpp"
 
 #include <cstdint>
+#include <span>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -155,7 +156,7 @@ class ChannelGradient final {
    * @param destination_for_source Destination index for every source point.
    */
   void permute_points(
-      const std::vector<types::PermutationIndex>& destination_for_source) {
+      std::span<const types::PermutationIndex> destination_for_source) {
     if (destination_for_source.size() != static_cast<std::size_t>(points()))
       throw std::invalid_argument("ChannelGradient permutation size mismatch");
 

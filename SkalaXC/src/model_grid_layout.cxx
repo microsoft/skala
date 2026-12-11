@@ -16,7 +16,7 @@ ModelGridLayout::ModelGridLayout(
     [[maybe_unused]] bool build_collective_metadata) {
   if (atom_count.raw() >
       static_cast<std::uint64_t>(std::numeric_limits<int>::max()))
-    SKALAXC_EXCEPTION("Atom count exceeds supported size");
+    throw_error("Atom count exceeds supported size");
   const auto atom_count_value = static_cast<std::size_t>(atom_count.raw());
 
   std::vector<std::size_t> task_order(tasks.size());
@@ -32,11 +32,11 @@ ModelGridLayout::ModelGridLayout(
     const auto& task = tasks[task_index];
     if (task.iParent < 0 ||
         static_cast<std::uint64_t>(task.iParent) >= atom_count.raw())
-      SKALAXC_EXCEPTION("Invalid task parent atom");
+      throw_error("Invalid task parent atom");
     if (task.points.size() >
         static_cast<std::size_t>(std::numeric_limits<int>::max() -
                                  local_point_count_.raw()))
-      SKALAXC_EXCEPTION("Local model grid exceeds supported size");
+      throw_error("Local model grid exceeds supported size");
 
     const auto point_count =
         types::GridPointCount{static_cast<std::int64_t>(task.points.size())};
@@ -106,7 +106,7 @@ ModelGridLayout::ModelGridLayout(
   }
 #else
   if (rt.comm_size() > 1)
-    SKALAXC_EXCEPTION("MPI runtime used by a non-MPI SkalaXC build");
+    throw_error("MPI runtime used by a non-MPI SkalaXC build");
 #endif
 }
 
@@ -136,7 +136,7 @@ std::vector<ModelDomainBatch> ModelGridLayout::make_local_batches(
     batch.grid_size = local_atom_point_counts_[batch.atoms.front().raw()];
     for (const auto atom : batch.atoms) {
       if (local_atom_point_counts_[atom.raw()] != batch.grid_size)
-        SKALAXC_EXCEPTION("Model batch mixes atomic grid sizes");
+        throw_error("Model batch mixes atomic grid sizes");
       for (const auto& block : task_blocks_) {
         if (block.parent_atom != atom) continue;
         batch.task_blocks.push_back(

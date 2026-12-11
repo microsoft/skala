@@ -152,7 +152,7 @@ unset(_skalaxc_interface_value)
 target_compile_features(skalaxc PUBLIC cxx_std_20)
 target_compile_definitions(skalaxc PRIVATE SKALAXC_BUILDING_LIBRARY)
 
-# SKALAXC_EXCEPTION puts __FILE__ into messages that reach users (through
+# Exception source locations put file names into messages that reach users (through
 # skalaxc_last_error_message and the Python and Fortran bindings). Report paths
 # relative to the SkalaXC source directory, so neither those messages nor the
 # library carry the path of the machine that built it. Unlike
