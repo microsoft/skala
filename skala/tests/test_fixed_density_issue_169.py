@@ -10,15 +10,27 @@ On the matching platform, choose ``issue-169-linux`` or ``issue-169-arm``:
 The standard functional loader downloads and caches the verified CPU rev1 checkpoint.
 Substitute ``issue-169-arm`` on macOS arm64. The original source was commit
 ``4f3f072b820183d4c77b47bcea6df9736655d12a``; this uses the current checkout.
-The locked conda builds of PyTorch and PySCF may differ from the reporter's
-builds, despite matching package versions.
+Both environments pin Python, NumPy, CPU PyTorch and PySCF to the same versions;
+the platform-specific binaries and numerical libraries can still differ.
 Ten consecutive UKS evaluations must produce bitwise-identical potentials.
 This checks repeatability within one process, not agreement between platforms.
+
+The model-only test replays the inputs captured at the first helium UKS call to
+``TracedFunctional.get_exc`` in the locked Linux environment. Both platforms read
+the same fixture. Each writes ``model_outputs.npz`` in the pytest temporary
+directory: ``energy`` and each ``dE_d<feature>`` have evaluation as their first
+axis (index 0 is the first call). Integer layout inputs have no gradient.
 """
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from pathlib import Path
+
 import numpy as np
+import pytest
 import torch
 from numpy.typing import NDArray
+from skala.features import Feature
 from skala.functional import load_functional
 from skala.functional.load import TracedFunctional
 from skala.pyscf.grids import SkalaGrids
@@ -27,13 +39,22 @@ from skala.pyscf.numint import SkalaNumInt
 from pyscf import gto
 
 
-def test_fixed_density_uks_reproducibility() -> None:
-    """Compare all UKS potential bits across ten identical evaluations."""
+@contextmanager
+def _single_threaded_float64() -> Iterator[None]:
     previous_dtype = torch.get_default_dtype()
     previous_threads = torch.get_num_threads()
     try:
         torch.set_num_threads(1)
         torch.set_default_dtype(torch.float64)
+        yield
+    finally:
+        torch.set_default_dtype(previous_dtype)
+        torch.set_num_threads(previous_threads)
+
+
+def test_fixed_density_uks_reproducibility() -> None:
+    """Compare all UKS potential bits across ten identical evaluations."""
+    with _single_threaded_float64():
         density = np.array(
             [
                 [
@@ -106,6 +127,51 @@ def test_fixed_density_uks_reproducibility() -> None:
                 f"UKS potential from run {run} is not bitwise identical to run 1; "
                 f"max absolute difference: {np.max(np.abs(potential - reference))!r}"
             )
-    finally:
-        torch.set_default_dtype(previous_dtype)
-        torch.set_num_threads(previous_threads)
+
+
+def test_fixed_features_model_reproducibility(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Replay frozen helium inputs and record the energy and all floating-input gradients."""
+    with _single_threaded_float64():
+        functional = load_functional("skala-1.1-rev1", device=torch.device("cpu"))
+        assert isinstance(functional, TracedFunctional)
+        fixture = Path(__file__).with_name("data") / "issue_169_helium_features.npz"
+        with np.load(fixture, allow_pickle=False) as archive:
+            features = {
+                Feature(key): torch.from_numpy(archive[key]) for key in archive.files
+            }
+        assert set(features) == set(functional.features)
+        inputs = {
+            key: value.requires_grad_()
+            for key, value in features.items()
+            if value.is_floating_point()
+        }
+        runs: dict[str, list[torch.Tensor]] = {"energy": []}
+        for _ in range(10):
+            energy = functional.get_exc(features)
+            gradients = torch.autograd.grad(energy, tuple(inputs.values()))
+            runs["energy"].append(energy.detach().clone())
+            for key, gradient in zip(inputs, gradients, strict=True):
+                runs.setdefault(f"dE_d{key}", []).append(gradient.detach().clone())
+
+    outputs = {key: torch.stack(values).numpy() for key, values in runs.items()}
+    output_path = tmp_path_factory.getbasetemp() / "model_outputs.npz"
+    np.savez_compressed(output_path, allow_pickle=False, **outputs)
+    print(f"Saved ten model evaluations to {output_path}")
+    assert all(np.isfinite(values).all() for values in outputs.values())
+    mismatches = {}
+    for run, energy_value in enumerate(outputs["energy"]):
+        changed = [
+            key
+            for key, values in outputs.items()
+            if values[run].tobytes() != values[0].tobytes()
+        ]
+        if changed:
+            mismatches[run + 1] = changed
+        print(
+            f"Model run {run + 1}: energy={energy_value.item()!r}, changed vs run 1: {changed}"
+        )
+    assert not mismatches, (
+        f"Outputs differing bitwise from the first evaluation: {mismatches}"
+    )
