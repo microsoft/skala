@@ -20,8 +20,17 @@ The model-only test replays the inputs captured at the first helium UKS call to
 the same fixture. Each writes ``model_outputs.npz`` in the pytest temporary
 directory: ``energy`` and each ``dE_d<feature>`` have evaluation as their first
 axis (index 0 is the first call). Integer layout inputs have no gradient.
+
+The separate FP64 test writes ``model_outputs_fp64.npz`` with the same layout.
+Its shared CPU trace was generated once with
+``pixi run --locked -e dev python skala/tests/data/generate_issue_169_fp64.py``.
+The generator strictly loads rev1 weights into the eager model before promoting
+it to FP64. It checks the reloaded trace against the eager energy and gradients.
+If regenerating the fixture, update its pinned SHA-256 below.
 """
 
+import gzip
+import io
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -136,27 +145,53 @@ def test_fixed_features_model_reproducibility(
     with _single_threaded_float64():
         functional = load_functional("skala-1.1-rev1", device=torch.device("cpu"))
         assert isinstance(functional, TracedFunctional)
-        fixture = Path(__file__).with_name("data") / "issue_169_helium_features.npz"
-        with np.load(fixture, allow_pickle=False) as archive:
-            features = {
-                Feature(key): torch.from_numpy(archive[key]) for key in archive.files
-            }
-        assert set(features) == set(functional.features)
-        inputs = {
-            key: value.requires_grad_()
-            for key, value in features.items()
-            if value.is_floating_point()
+        _replay_fixed_features(
+            functional, tmp_path_factory.getbasetemp() / "model_outputs.npz"
+        )
+
+
+def test_fixed_features_fp64_trace_reproducibility(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Replay the same inputs through the shared, retraced FP64 CPU model."""
+    with _single_threaded_float64():
+        trace = Path(__file__).with_name("data") / "issue_169_cpu_fp64.fun.gz"
+        functional = TracedFunctional.load(
+            io.BytesIO(gzip.decompress(trace.read_bytes())),
+            device=torch.device("cpu"),
+            expected_hash="c0d7edac179154f900ddf30099b3f1cb6fdb71d326ae2ccd34020645e22fc699",
+        )
+        assert all(
+            tensor.dtype == torch.float64
+            for tensor in functional.state_dict().values()
+            if tensor.is_floating_point()
+        )
+        _replay_fixed_features(
+            functional, tmp_path_factory.getbasetemp() / "model_outputs_fp64.npz"
+        )
+
+
+def _replay_fixed_features(functional: TracedFunctional, output_path: Path) -> None:
+    fixture = Path(__file__).with_name("data") / "issue_169_helium_features.npz"
+    with np.load(fixture, allow_pickle=False) as archive:
+        features = {
+            Feature(key): torch.from_numpy(archive[key]) for key in archive.files
         }
-        runs: dict[str, list[torch.Tensor]] = {"energy": []}
-        for _ in range(10):
-            energy = functional.get_exc(features)
-            gradients = torch.autograd.grad(energy, tuple(inputs.values()))
-            runs["energy"].append(energy.detach().clone())
-            for key, gradient in zip(inputs, gradients, strict=True):
-                runs.setdefault(f"dE_d{key}", []).append(gradient.detach().clone())
+    assert set(features) == set(functional.features)
+    inputs = {
+        key: value.requires_grad_()
+        for key, value in features.items()
+        if value.is_floating_point()
+    }
+    runs: dict[str, list[torch.Tensor]] = {"energy": []}
+    for _ in range(10):
+        energy = functional.get_exc(features)
+        gradients = torch.autograd.grad(energy, tuple(inputs.values()))
+        runs["energy"].append(energy.detach().clone())
+        for key, gradient in zip(inputs, gradients, strict=True):
+            runs.setdefault(f"dE_d{key}", []).append(gradient.detach().clone())
 
     outputs = {key: torch.stack(values).numpy() for key, values in runs.items()}
-    output_path = tmp_path_factory.getbasetemp() / "model_outputs.npz"
     np.savez_compressed(output_path, allow_pickle=False, **outputs)
     print(f"Saved ten model evaluations to {output_path}")
     assert all(np.isfinite(values).all() for values in outputs.values())

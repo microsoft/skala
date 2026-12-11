@@ -13,6 +13,7 @@ on:
       - 'skala/src/**'
       - 'skala/tests/test_fixed_density_issue_169.py'
       - 'skala/tests/data/issue_169_helium_features.npz'
+      - 'skala/tests/data/issue_169_cpu_fp64.fun.gz'
   pull_request:
     branches: [main]
     paths: *issue-169-paths
@@ -36,17 +37,18 @@ jobs:
     - name: Run UKS reproducibility test
       run: pytest -v -s skala/tests/test_fixed_density_issue_169.py::test_fixed_density_uks_reproducibility
 
-    - name: Run frozen-feature model test
+    - name: Run frozen-feature model tests (published and FP64)
       id: model
       if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       run: >-
         pytest -v -s --basetemp="$RUNNER_TEMP/issue-169-model"
         skala/tests/test_fixed_density_issue_169.py::test_fixed_features_model_reproducibility
+        skala/tests/test_fixed_density_issue_169.py::test_fixed_features_fp64_trace_reproducibility
 
     - name: Upload model energies and gradients
       if: ${{ !cancelled() && steps.model.outcome != 'skipped' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: issue-169-model-linux
-        path: ${{ runner.temp }}/issue-169-model/model_outputs.npz
+        path: ${{ runner.temp }}/issue-169-model/model_outputs*.npz
         if-no-files-found: error
