@@ -91,6 +91,7 @@ def test_fixed_density_rks_uks() -> None:
         grids = SkalaGrids(mol)
         grids.level = 3
         grids.build()
+        assert grids.weights is not None
         assert len(grids.weights) == 7936
         assert abs(np.einsum("ij,ji", density, mol.intor("int1e_ovlp")) - 2) < 1e-14
 
