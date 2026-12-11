@@ -1,6 +1,9 @@
 name: Publish PyPI
 
-on: push
+on:
+  push:
+    branches: ['**']
+    tags: ['v[0-9]*']
 
 permissions:
   contents: read
@@ -30,11 +33,18 @@ jobs:
     - name: Build a binary wheel and a source tarball
       run: python tools/build_release.py ${{ matrix.package }}
 
+    - name: Validate built distributions
+      run: |
+        args=()
+        if [[ "$GITHUB_REF_TYPE" == tag ]]; then args=(--version "${GITHUB_REF_NAME#v}"); fi
+        python tools/check_release_artifacts.py ${{ matrix.package }} "${args[@]}"
+
     - name: Store the distribution packages
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: ${{ matrix.package }}-pkg
         path: dist/
+        if-no-files-found: error
 
   build-conda:
     name: Build unpublished conda artifact
@@ -62,11 +72,30 @@ jobs:
         path: dist-conda/*.conda
         if-no-files-found: error
 
+  release-check:
+    name: Validate Skala release tag and package versions
+    if: github.ref_type == 'tag' && !github.event.deleted
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        persist-credentials: false
+    - uses: ./.github/actions/setup-pixi
+      with:
+        environment: test-py311-pyscf214-torch213
+    - name: Check release tag
+      run: |
+        version=$(python -c 'from pathlib import Path; from tools.build_release import project_version; print(project_version(Path("skala")))')
+        if [[ "$GITHUB_REF_NAME" != "v$version" ]]; then
+          echo "::error::Release tag $GITHUB_REF_NAME does not match Skala version $version"
+          exit 1
+        fi
+    - name: Check component versions and dependencies
+      run: python -m pytest -v tests/test_package_metadata.py
+
   publish-to-pypi:
     name: Publish to PyPI
-    if: startsWith(github.ref, 'refs/tags/')  # only publish to PyPI on tag pushes
-    needs:
-    - build
+    needs: [build, release-check]
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
