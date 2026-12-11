@@ -14,8 +14,8 @@ package. The binding CMake project never searches for or links Torch itself.
 Binary artifacts carry `_skalaxc`, their matching `libskalaxc`, model files,
 and native build metadata. They require NumPy and Torch 2.14 or 2.15 from the
 target environment. Native packages use Torch 2.14 for CUDA 12 and Torch 2.15
-for CPU and CUDA 13. Runtime Torch must match the native build's minor line
-and C++ ABI.
+for CPU and CUDA 13. Wheel metadata requires the native build's Torch minor
+line; runtime Torch must also match its C++ ABI.
 
 A source build first installs SkalaXC into an isolated prefix using the
 `Torch_DIR` and C++ ABI reported by `tools/torch_config.py`, then builds this

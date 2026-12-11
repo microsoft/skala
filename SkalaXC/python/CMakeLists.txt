@@ -6,6 +6,17 @@ find_package(Python 3.11...<3.14 REQUIRED COMPONENTS Interpreter Development.Mod
 find_package(nanobind CONFIG REQUIRED)
 find_package(SkalaXC 0.1.0 EXACT CONFIG REQUIRED)
 
+if(SKBUILD)
+  file(REAL_PATH "$ENV{SkalaXC_DIR}/SkalaXCConfig.cmake" _metadata_config)
+  file(REAL_PATH "${SkalaXC_CONFIG}" _selected_config)
+  if(NOT _metadata_config STREQUAL _selected_config)
+    message(FATAL_ERROR
+      "The selected SkalaXC package must match SkalaXC_DIR used for wheel metadata")
+  endif()
+  unset(_metadata_config)
+  unset(_selected_config)
+endif()
+
 set(SKALAXC_PYTHON_LAYOUT "WHEEL" CACHE STRING
   "Python package layout: WHEEL bundles native assets; CONDA uses the environment prefix")
 set_property(CACHE SKALAXC_PYTHON_LAYOUT PROPERTY STRINGS WHEEL CONDA)
