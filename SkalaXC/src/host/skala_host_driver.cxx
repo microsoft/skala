@@ -229,13 +229,13 @@ void validate_zmat_inputs(const AlphaBetaMatrix& density_potential,
        zmat_components.components() != 8) ||
       zmat_components.rows() != basis_components.rows() ||
       zmat_components.points() != basis_components.points())
-    detail::throw_error("Invalid Z-matrix dimensions");
+    throw_error("Invalid Z-matrix dimensions");
 
   const auto point_count = basis_components.points();
   if (density_potential.rows() != point_count ||
       density_potential.cols() != spin_dimension ||
       gradient_potential.points() != point_count)
-    detail::throw_error("Invalid Z-matrix potential dimensions");
+    throw_error("Invalid Z-matrix potential dimensions");
 }
 
 void eval_zmat_gga_vxc_uks(const AlphaBetaMatrix& density_potential,
@@ -300,7 +300,7 @@ SkalaHostDriver::SkalaHostDriver(
   // quadrature weights aligned to that sorted task order. The driver only
   // builds its host LocalWorkDriver, ML model, and per-task feature storage.
   if (not lb_.state().modified_weights_are_stored)
-    detail::throw_error(
+    throw_error(
         "SkalaHostDriver requires weight-partitioned tasks; call "
         "MolecularWeights::modify_weights first");
 
@@ -365,7 +365,7 @@ std::vector<std::vector<double>> partition_host_weights(
   auto lwd = GauXC::LocalWorkDriverFactory::make_local_work_driver(
       GauXC::ExecutionSpace::Host, "Default");
   auto* host_lwd = dynamic_cast<GauXC::LocalHostWorkDriver*>(lwd.get());
-  if (!host_lwd) detail::throw_error("Expected a LocalHostWorkDriver");
+  if (!host_lwd) throw_error("Expected a LocalHostWorkDriver");
 
   auto raw_weights = sort_tasks_and_snapshot_weights(lb);
   auto& tasks = lb.get_tasks();
@@ -415,7 +415,7 @@ double SkalaHostDriver::eval_exc_vxc_uks(ConstColMajorMatrixMap scalar_density,
   mpi::collective_try(rt, [&] {
     if (!valid_ao_matrix(scalar_density) || !valid_ao_matrix(spin_density) ||
         !valid_ao_matrix(scalar_potential) || !valid_ao_matrix(spin_potential))
-      detail::throw_error(
+      throw_error(
           "UKS density and potential matrices must be dense nbf x nbf "
           "column-major views");
   });
@@ -510,7 +510,7 @@ void SkalaHostDriver::eval_exc_grad_uks(ConstColMajorMatrixMap scalar_density,
     if (!valid_density(scalar_density) || !valid_density(spin_density) ||
         gradient.rows() != atom_count || gradient.cols() != 3 ||
         gradient.innerStride() != 1 || gradient.outerStride() != 3)
-      detail::throw_error("Invalid density matrix or atom-major gradient view");
+      throw_error("Invalid density matrix or atom-major gradient view");
   });
 
   const auto diagnostics_before =
@@ -620,14 +620,14 @@ void SkalaHostDriver::exc_grad_local_work_(
     ConstColMajorMatrixMap scalar_density, ConstColMajorMatrixMap spin_density,
     RowMajorMatrixMap gradient, bool is_gga, bool is_mgga) {
   auto* lwd = dynamic_cast<GauXC::LocalHostWorkDriver*>(lwd_.get());
-  if (!lwd) detail::throw_error("Expected a LocalHostWorkDriver");
+  if (!lwd) throw_error("Expected a LocalHostWorkDriver");
 
   const auto& basis = lb_.basis();
   const auto& mol = lb_.molecule();
   const auto& molmeta = lb_.molmeta();
   auto& lb_state = lb_.state();
   if (!lb_state.modified_weights_are_stored)
-    detail::throw_error("Weights Have Not Been Modified");
+    throw_error("Weights Have Not Been Modified");
   const GauXC::XCWeightAlg weight_alg = lb_state.weight_alg;
 
   GauXC::BasisSetMap basis_map(basis, mol);
@@ -801,7 +801,7 @@ void SkalaHostDriver::pre_skala_local_work_(
 
   const bool needs_gradient = is_gga || is_mgga;
   auto* lwd = dynamic_cast<GauXC::LocalHostWorkDriver*>(lwd_.get());
-  if (!lwd) detail::throw_error("Expected a LocalHostWorkDriver");
+  if (!lwd) throw_error("Expected a LocalHostWorkDriver");
   const auto& mol = lb_.molecule();
   GauXC::BasisSetMap basis_map(basis, mol);
   const int32_t nbf = basis.nbf();
@@ -811,7 +811,7 @@ void SkalaHostDriver::pre_skala_local_work_(
 
   auto& lb_state = lb_.state();
   if (not lb_state.modified_weights_are_stored)
-    detail::throw_error("Weights Have Not Been Modified");
+    throw_error("Weights Have Not Been Modified");
 
 #ifdef _OPENMP
 #pragma omp parallel
@@ -879,7 +879,7 @@ void SkalaHostDriver::post_skala_local_work_(
 
   const bool needs_gradient = is_gga || is_mgga;
   auto* lwd = dynamic_cast<GauXC::LocalHostWorkDriver*>(lwd_.get());
-  if (!lwd) detail::throw_error("Expected a LocalHostWorkDriver");
+  if (!lwd) throw_error("Expected a LocalHostWorkDriver");
   const auto& mol = lb_.molecule();
   GauXC::BasisSetMap basis_map(basis, mol);
   const int32_t nbf = basis.nbf();

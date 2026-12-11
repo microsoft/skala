@@ -21,7 +21,7 @@ void permute_rows(
   for (Eigen::Index source = 0; source < values.rows(); ++source) {
     const auto destination = destination_for_source[source].raw();
     if (destination < 0 || destination >= values.rows())
-      detail::throw_error("Invalid point-record permutation");
+      throw_error("Invalid point-record permutation");
     permuted.row(destination) = values.row(source);
   }
   values = std::move(permuted);
@@ -35,7 +35,7 @@ void permute_values(
   for (Eigen::Index source = 0; source < values.size(); ++source) {
     const auto destination = destination_for_source[source].raw();
     if (destination < 0 || destination >= values.size())
-      detail::throw_error("Invalid point permutation");
+      throw_error("Invalid point permutation");
     permuted(destination) = values(source);
   }
   values = std::move(permuted);
@@ -49,7 +49,7 @@ at::Tensor get_exc(const torch::jit::Method& exc_func, FeatureDict features) {
   kwargs["mol"] = features;
   auto output = exc_func(args, kwargs);
   if (!output.isTensor())
-    detail::throw_error("Integrated model energy must be a tensor");
+    throw_error("Integrated model energy must be a tensor");
   return output.toTensor();
 }
 
@@ -59,23 +59,23 @@ void validate_model_tensor(const at::Tensor& tensor,
                            c10::ScalarType expected_type,
                            at::IntArrayRef expected_sizes,
                            bool require_contiguous, bool require_gradient) {
-  if (!tensor.defined()) detail::throw_error("Undefined {}", description);
+  if (!tensor.defined()) throw_error("Undefined {}", description);
   if (tensor.device() != expected_device)
-    detail::throw_error("{} is on the wrong device", description);
+    throw_error("{} is on the wrong device", description);
   if (tensor.scalar_type() != expected_type)
-    detail::throw_error("{} has the wrong dtype", description);
+    throw_error("{} has the wrong dtype", description);
   if (!tensor.sizes().equals(expected_sizes))
-    detail::throw_error("{} has invalid dimensions", description);
+    throw_error("{} has invalid dimensions", description);
   if (require_contiguous && !tensor.is_contiguous())
-    detail::throw_error("{} must be contiguous", description);
+    throw_error("{} must be contiguous", description);
   if (require_gradient && !tensor.requires_grad())
-    detail::throw_error("{} is not connected to autograd", description);
+    throw_error("{} is not connected to autograd", description);
 }
 
 at::Tensor validated_model_gradient(const at::Tensor& feature,
                                     std::string_view description) {
   if (!feature.defined())
-    detail::throw_error("Undefined model feature for {}", description);
+    throw_error("Undefined model feature for {}", description);
   const auto& gradient = feature.grad();
   validate_model_tensor(gradient, description, feature.device(),
                         feature.scalar_type(), feature.sizes());
@@ -83,14 +83,14 @@ at::Tensor validated_model_gradient(const at::Tensor& feature,
 }
 
 at::Tensor model_tensor_finite_check(const at::Tensor& tensor) {
-  if (!tensor.defined()) detail::throw_error("Cannot check undefined tensor");
+  if (!tensor.defined()) throw_error("Cannot check undefined tensor");
   return tensor.isfinite().all();
 }
 
 void validate_model_tensor_finite(const at::Tensor& tensor,
                                   std::string_view description) {
   if (!model_tensor_finite_check(tensor).item<bool>())
-    detail::throw_error("Non-finite {}", description);
+    throw_error("Non-finite {}", description);
 }
 
 at::Tensor evaluate_model_energy(const SkalaModel& model,
@@ -114,7 +114,7 @@ std::pair<std::vector<types::PermutationIndex>,
   const auto communicator_size_value =
       static_cast<std::size_t>(communicator_size.raw());
   if (all_rank_atom_sizes.size() != atom_count_value * communicator_size_value)
-    detail::throw_error("Invalid per-rank atom point counts");
+    throw_error("Invalid per-rank atom point counts");
 
   std::vector<types::PermutationIndex> perm(
       static_cast<std::size_t>(total_points.raw()));
@@ -180,7 +180,7 @@ void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
       grid_coords.rows() != point_count ||
       (kinetic.size() != 0 && kinetic.rows() != point_count) ||
       perm.size() != static_cast<std::size_t>(point_count))
-    detail::throw_error("Invalid atom-order permutation dimensions");
+    throw_error("Invalid atom-order permutation dimensions");
   permute_values(grid_weights, perm);
   permute_rows(density, perm);
   permute_rows(grid_coords, perm);
@@ -194,7 +194,7 @@ void reorder_to_rank_order(AlphaBetaMatrix& density, AlphaBetaMatrix& kinetic,
   if (density.rows() != point_count ||
       (kinetic.size() != 0 && kinetic.rows() != point_count) ||
       inv_perm.size() != static_cast<std::size_t>(point_count))
-    detail::throw_error("Invalid rank-order permutation dimensions");
+    throw_error("Invalid rank-order permutation dimensions");
   permute_rows(density, inv_perm);
   permute_rows(kinetic, inv_perm);
 }

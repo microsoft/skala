@@ -20,6 +20,9 @@
 #include <utility>
 #include <vector>
 
+using namespace SkalaXC;
+using SkalaXC::detail::resolve_model_path;
+
 namespace {
 
 class TempModelDirectory {
@@ -70,36 +73,36 @@ FeatureDict make_model_features(const std::vector<std::string>& feature_keys,
 
   for (const auto& key : feature_keys) {
     at::Tensor tensor;
-    switch (SkalaXC::reverse_feat_map().at(key)) {
-      case SkalaXC::SKALA_FEATURE::DEN:
+    switch (reverse_feat_map().at(key)) {
+      case SKALA_FEATURE::DEN:
         tensor = torch::full({2, point_count}, 0.4, double_options);
         break;
-      case SkalaXC::SKALA_FEATURE::DDEN:
+      case SKALA_FEATURE::DDEN:
         tensor = torch::full({2, 3, point_count}, 0.05, double_options);
         break;
-      case SkalaXC::SKALA_FEATURE::TAU:
+      case SKALA_FEATURE::TAU:
         tensor = torch::full({2, point_count}, 0.2, double_options);
         break;
-      case SkalaXC::SKALA_FEATURE::POINTS:
+      case SKALA_FEATURE::POINTS:
         tensor = torch::arange(point_count * 3, double_options)
                      .reshape({point_count, 3})
                      .mul(0.01)
                      .add(0.2);
         break;
-      case SkalaXC::SKALA_FEATURE::WEIGHTS:
+      case SKALA_FEATURE::WEIGHTS:
         tensor = torch::linspace(0.1, 0.8, point_count, double_options);
         tensor.requires_grad_(true);
         break;
-      case SkalaXC::SKALA_FEATURE::COORDS:
+      case SKALA_FEATURE::COORDS:
         tensor = torch::zeros({atom_count, 3}, double_options);
         break;
-      case SkalaXC::SKALA_FEATURE::ATOMIC_GRID_WEIGHTS:
+      case SKALA_FEATURE::ATOMIC_GRID_WEIGHTS:
         tensor = torch::full({point_count}, 0.25, double_options);
         break;
-      case SkalaXC::SKALA_FEATURE::ATOMIC_GRID_SIZES:
+      case SKALA_FEATURE::ATOMIC_GRID_SIZES:
         tensor = torch::full({atom_count}, grid_size, integer_options);
         break;
-      case SkalaXC::SKALA_FEATURE::ATOMIC_GRID_SIZE_BOUND_SHAPE:
+      case SKALA_FEATURE::ATOMIC_GRID_SIZE_BOUND_SHAPE:
         tensor = torch::zeros({grid_size, 0}, integer_options);
         break;
       default:
@@ -112,11 +115,10 @@ FeatureDict make_model_features(const std::vector<std::string>& feature_keys,
 
 void check_integrated_energy(const std::filesystem::path& path,
                              const c10::Device& device) {
-  SkalaXC::SkalaModel model(path.string(), device);
+  SkalaModel model(path.string(), device);
   auto features = make_model_features(model.feature_keys(), device);
-  const auto weights =
-      features.at(SkalaXC::feat_map().at(SkalaXC::SKALA_FEATURE::WEIGHTS));
-  auto energy = SkalaXC::evaluate_model_energy(model, features, device);
+  const auto weights = features.at(feat_map().at(SKALA_FEATURE::WEIGHTS));
+  auto energy = evaluate_model_energy(model, features, device);
 
   REQUIRE(energy.defined());
   REQUIRE(energy.numel() == 1);
@@ -138,45 +140,44 @@ TEST_CASE("Model tensor validation rejects malformed boundary values",
   const auto doubles = torch::TensorOptions().dtype(torch::kFloat64);
 
   CHECK_THROWS_WITH(
-      SkalaXC::validate_model_tensor({}, "test tensor", cpu, torch::kFloat64,
-                                     {2}),
+      validate_model_tensor({}, "test tensor", cpu, torch::kFloat64, {2}),
       Catch::Matchers::ContainsSubstring("Undefined test tensor"));
 
   const auto wrong_type = torch::zeros({2}, torch::kFloat32);
-  CHECK_THROWS_WITH(SkalaXC::validate_model_tensor(wrong_type, "test tensor",
-                                                   cpu, torch::kFloat64, {2}),
+  CHECK_THROWS_WITH(validate_model_tensor(wrong_type, "test tensor", cpu,
+                                          torch::kFloat64, {2}),
                     Catch::Matchers::ContainsSubstring("wrong dtype"));
 
   const auto wrong_shape = torch::zeros({3}, doubles);
-  CHECK_THROWS_WITH(SkalaXC::validate_model_tensor(wrong_shape, "test tensor",
-                                                   cpu, torch::kFloat64, {2}),
+  CHECK_THROWS_WITH(validate_model_tensor(wrong_shape, "test tensor", cpu,
+                                          torch::kFloat64, {2}),
                     Catch::Matchers::ContainsSubstring("invalid dimensions"));
 
   const auto nonscalar_energy = torch::zeros({1}, doubles).requires_grad_(true);
-  CHECK_THROWS_WITH(SkalaXC::validate_model_tensor(
-                        nonscalar_energy, "integrated model energy", cpu,
-                        torch::kFloat64, {}, false, true),
-                    Catch::Matchers::ContainsSubstring("invalid dimensions"));
+  CHECK_THROWS_WITH(
+      validate_model_tensor(nonscalar_energy, "integrated model energy", cpu,
+                            torch::kFloat64, {}, false, true),
+      Catch::Matchers::ContainsSubstring("invalid dimensions"));
 
   const auto noncontiguous = torch::zeros({2, 3}, doubles).transpose(0, 1);
-  CHECK_THROWS_WITH(SkalaXC::validate_model_tensor(noncontiguous, "test tensor",
-                                                   cpu, torch::kFloat64,
-                                                   noncontiguous.sizes(), true),
-                    Catch::Matchers::ContainsSubstring("must be contiguous"));
+  CHECK_THROWS_WITH(
+      validate_model_tensor(noncontiguous, "test tensor", cpu, torch::kFloat64,
+                            noncontiguous.sizes(), true),
+      Catch::Matchers::ContainsSubstring("must be contiguous"));
 
   const auto detached = torch::zeros({}, doubles);
   CHECK_THROWS_WITH(
-      SkalaXC::validate_model_tensor(detached, "integrated model energy", cpu,
-                                     torch::kFloat64, {}, false, true),
+      validate_model_tensor(detached, "integrated model energy", cpu,
+                            torch::kFloat64, {}, false, true),
       Catch::Matchers::ContainsSubstring("not connected to autograd"));
 
   CHECK_THROWS_WITH(
-      SkalaXC::validate_model_tensor_finite(
+      validate_model_tensor_finite(
           torch::full({1}, std::numeric_limits<double>::quiet_NaN(), doubles),
           "test tensor"),
       Catch::Matchers::ContainsSubstring("Non-finite test tensor"));
   CHECK_THROWS_WITH(
-      SkalaXC::validate_model_tensor_finite(
+      validate_model_tensor_finite(
           torch::full({1}, std::numeric_limits<double>::infinity(), doubles),
           "test tensor"),
       Catch::Matchers::ContainsSubstring("Non-finite test tensor"));
@@ -185,12 +186,11 @@ TEST_CASE("Model tensor validation rejects malformed boundary values",
   if (torch::cuda::is_available()) {
     const c10::Device cuda(c10::DeviceType::CUDA, 0);
     const auto device_tensor = torch::ones({2}, doubles.device(cuda));
-    CHECK_THROWS_WITH(
-        SkalaXC::validate_model_tensor(device_tensor, "test tensor", cpu,
-                                       torch::kFloat64, {2}),
-        Catch::Matchers::ContainsSubstring("wrong device"));
+    CHECK_THROWS_WITH(validate_model_tensor(device_tensor, "test tensor", cpu,
+                                            torch::kFloat64, {2}),
+                      Catch::Matchers::ContainsSubstring("wrong device"));
 
-    const auto deferred = SkalaXC::model_tensor_finite_check(device_tensor);
+    const auto deferred = model_tensor_finite_check(device_tensor);
     CHECK(deferred.device() == cuda);
     CHECK(deferred.scalar_type() == torch::kBool);
     CHECK(deferred.numel() == 1);
@@ -202,17 +202,16 @@ TEST_CASE("Model gradient validation preserves the feature contract",
           "[skala][model-validation]") {
   auto feature = torch::ones({2, 3}, torch::kFloat64).requires_grad_(true);
   CHECK_THROWS_WITH(
-      SkalaXC::validated_model_gradient(feature, "test gradient"),
+      validated_model_gradient(feature, "test gradient"),
       Catch::Matchers::ContainsSubstring("Undefined test gradient"));
 
   feature.square().sum().backward();
-  const auto gradient =
-      SkalaXC::validated_model_gradient(feature, "test gradient");
+  const auto gradient = validated_model_gradient(feature, "test gradient");
   CHECK(gradient.sizes() == feature.sizes());
   CHECK(gradient.scalar_type() == feature.scalar_type());
   CHECK(gradient.device() == feature.device());
   CHECK(gradient.is_contiguous());
-  CHECK(SkalaXC::model_tensor_finite_check(gradient).item<bool>());
+  CHECK(model_tensor_finite_check(gradient).item<bool>());
 }
 
 TEST_CASE("Model return values must be tensors", "[skala][model-validation]") {
@@ -222,7 +221,7 @@ def forward(self, mol: Dict[str, Tensor]) -> int:
   return 1
 )JIT");
   FeatureDict features;
-  CHECK_THROWS_WITH(SkalaXC::get_exc(module.get_method("forward"), features),
+  CHECK_THROWS_WITH(get_exc(module.get_method("forward"), features),
                     Catch::Matchers::ContainsSubstring("must be a tensor"));
 }
 
@@ -234,19 +233,19 @@ TEST_CASE("Model resolution uses explicit and configured paths",
 
   const auto explicit_path = temporary.path() / "explicit.fun";
   create_file(explicit_path);
-  REQUIRE(SkalaXC::detail::resolve_model_path(
-              explicit_path.string(), installed) == explicit_path.string());
+  REQUIRE(resolve_model_path(explicit_path.string(), installed) ==
+          explicit_path.string());
 
   create_file(installed / "pbe.fun");
-  REQUIRE(SkalaXC::detail::resolve_model_path("PBE", installed) ==
+  REQUIRE(resolve_model_path("PBE", installed) ==
           (installed / "pbe.fun").string());
 
   create_file(installed / "custom.fun");
-  REQUIRE(SkalaXC::detail::resolve_model_path("custom.fun", installed) ==
+  REQUIRE(resolve_model_path("custom.fun", installed) ==
           (installed / "custom.fun").string());
 
   try {
-    (void)SkalaXC::detail::resolve_model_path("missing.fun", installed);
+    (void)resolve_model_path("missing.fun", installed);
     FAIL("missing model resolution succeeded");
   } catch (const std::exception& error) {
     const std::string message = error.what();
@@ -255,7 +254,7 @@ TEST_CASE("Model resolution uses explicit and configured paths",
   }
 
   CHECK_THROWS_WITH(
-      SkalaXC::detail::resolve_model_path("SKALA", installed),
+      resolve_model_path("SKALA", installed),
       Catch::Matchers::ContainsSubstring("specify a local checkpoint path"));
 }
 
@@ -275,7 +274,7 @@ TEST_CASE("Named models ignore same-named files in the working directory",
   } guard;
   std::filesystem::current_path(workdir);
 
-  REQUIRE(SkalaXC::detail::resolve_model_path("PBE", installed) ==
+  REQUIRE(resolve_model_path("PBE", installed) ==
           (installed / "pbe.fun").string());
 }
 
@@ -283,7 +282,7 @@ TEST_CASE("Skala model loading validates paths and metadata",
           "[skala][model-loading]") {
   const std::filesystem::path valid_path =
       std::filesystem::path(SKALAXC_MODEL_PATH) / "pbe.fun";
-  SkalaXC::SkalaModel valid_model(valid_path.string());
+  SkalaModel valid_model(valid_path.string());
   CHECK(valid_model.is_gga());
   CHECK_FALSE(valid_model.is_mgga());
   CHECK_FALSE(valid_model.feature_keys().empty());
@@ -291,22 +290,21 @@ TEST_CASE("Skala model loading validates paths and metadata",
 
   const std::filesystem::path skala_path =
       std::filesystem::path(SKALAXC_MODEL_PATH) / "skala-1.1.fun";
-  SkalaXC::SkalaModel skala_model(skala_path.string());
+  SkalaModel skala_model(skala_path.string());
   CHECK_FALSE(skala_model.is_gga());
   CHECK(skala_model.is_mgga());
   CHECK_FALSE(skala_model.feature_keys().empty());
   CHECK_NOTHROW(skala_model.energy_function());
 
   TempModelDirectory temporary;
-  CHECK_THROWS(
-      SkalaXC::SkalaModel((temporary.path() / "missing.fun").string()));
+  CHECK_THROWS(SkalaModel((temporary.path() / "missing.fun").string()));
 
   const auto corrupt_path = temporary.path() / "corrupt.fun";
   {
     std::ofstream corrupt(corrupt_path);
     corrupt << "not a TorchScript archive";
   }
-  CHECK_THROWS(SkalaXC::SkalaModel(corrupt_path.string()));
+  CHECK_THROWS(SkalaModel(corrupt_path.string()));
 
   torch::jit::ExtraFilesMap source_metadata{{"protocol_version", ""},
                                             {"features", ""}};
@@ -316,17 +314,17 @@ TEST_CASE("Skala model loading validates paths and metadata",
   const auto unsupported_protocol = temporary.path() / "protocol.fun";
   save_with_metadata(module, unsupported_protocol, "1",
                      source_metadata.at("features"));
-  CHECK_THROWS(SkalaXC::SkalaModel(unsupported_protocol.string()));
+  CHECK_THROWS(SkalaModel(unsupported_protocol.string()));
 
   const auto malformed_features = temporary.path() / "malformed-features.fun";
   save_with_metadata(module, malformed_features, "2", "{}");
-  CHECK_THROWS(SkalaXC::SkalaModel(malformed_features.string()));
+  CHECK_THROWS(SkalaModel(malformed_features.string()));
 
   const auto unsupported_features =
       temporary.path() / "unsupported-features.fun";
   save_with_metadata(module, unsupported_features, "2",
                      R"(["unsupported_feature"])");
-  CHECK_THROWS(SkalaXC::SkalaModel(unsupported_features.string()));
+  CHECK_THROWS(SkalaModel(unsupported_features.string()));
 }
 
 TEST_CASE("Kinetic-density models must also declare density gradients",
@@ -343,7 +341,7 @@ def get_exc(self, mol: Dict[str, Tensor]) -> Tensor:
     save_with_metadata(module, path, "2",
                        R"(["density", "kin", "grid_weights"])");
     REQUIRE_THROWS_WITH(
-        SkalaXC::SkalaModel(path.string()),
+        SkalaModel(path.string()),
         Catch::Matchers::ContainsSubstring(
             "Models requesting 'kin' must also declare 'grad'"));
   }
@@ -353,7 +351,7 @@ def get_exc(self, mol: Dict[str, Tensor]) -> Tensor:
          {R"(["density", "kin", "grad", "grid_weights"])",
           R"(["density", "grad", "kin", "grid_weights"])"}) {
       save_with_metadata(module, path, "2", metadata);
-      const SkalaXC::SkalaModel model(path.string());
+      const SkalaModel model(path.string());
       REQUIRE(model.is_mgga());
       REQUIRE_FALSE(model.is_gga());
     }
@@ -363,7 +361,7 @@ def get_exc(self, mol: Dict[str, Tensor]) -> Tensor:
     for (const auto* filename : {"tpss.fun", "skala-1.1.fun"}) {
       const auto model_path =
           std::filesystem::path(SKALAXC_MODEL_PATH) / filename;
-      const SkalaXC::SkalaModel model(model_path.string());
+      const SkalaModel model(model_path.string());
       REQUIRE(model.is_mgga());
       REQUIRE_FALSE(model.is_gga());
     }
@@ -399,7 +397,7 @@ def forward(self, mol: Dict[str, Tensor]) -> Tensor:
   const auto path = temporary.path() / "missing-integrated-energy.fun";
   save_with_metadata(module, path, "2", R"(["density", "grid_weights"])");
 
-  CHECK_THROWS(SkalaXC::SkalaModel(path.string()));
+  CHECK_THROWS(SkalaModel(path.string()));
 }
 
 TEST_CASE("Runtime rank zero broadcasts the model archive",
@@ -418,7 +416,7 @@ TEST_CASE("Runtime rank zero broadcasts the model archive",
     const std::string selector = runtime.comm_rank() == 0
                                      ? valid_path.string()
                                      : "/non-root-must-not-read.fun";
-    const SkalaXC::SkalaModel model(selector, runtime);
+    const SkalaModel model(selector, runtime);
     CHECK(model.is_gga());
     CHECK_FALSE(model.feature_keys().empty());
   }
@@ -427,7 +425,7 @@ TEST_CASE("Runtime rank zero broadcasts the model archive",
     const std::string selector = runtime.comm_rank() == 0
                                      ? "/rank-zero-missing-model.fun"
                                      : valid_path.string();
-    CHECK_THROWS(SkalaXC::SkalaModel(selector, runtime));
+    CHECK_THROWS(SkalaModel(selector, runtime));
   }
 
   MPI_Comm_free(&runtime_communicator);

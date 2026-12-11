@@ -9,6 +9,8 @@
 #include <numeric>
 #include <vector>
 
+using SkalaXC::detail::task_batch_end;
+
 TEST_CASE("CUDA task tiles respect launch and memory limits",
           "[skala][task-batching]") {
   constexpr std::size_t launch_limit = 65535;
@@ -20,12 +22,10 @@ TEST_CASE("CUDA task tiles respect launch and memory limits",
   auto begin = tasks.begin();
   std::size_t batches = 0;
   while (begin != tasks.end()) {
-    const auto candidate_end =
-        SkalaXC::detail::task_batch_end(begin, tasks.end(), launch_limit);
+    const auto candidate_end = task_batch_end(begin, tasks.end(), launch_limit);
     REQUIRE(static_cast<std::size_t>(candidate_end - begin) <= launch_limit);
     // Model GauXC accepting only the prefix that fits its memory arena.
-    const auto end =
-        SkalaXC::detail::task_batch_end(begin, candidate_end, memory_limit);
+    const auto end = task_batch_end(begin, candidate_end, memory_limit);
     REQUIRE(end > begin);
     for (auto task = begin; task != end; ++task) ++visits[*task];
     begin = end;
@@ -36,18 +36,15 @@ TEST_CASE("CUDA task tiles respect launch and memory limits",
   CHECK(batches == (task_count + capacity - 1) / capacity);
   CHECK(std::all_of(visits.begin(), visits.end(),
                     [](unsigned count) { return count == 1; }));
-  CHECK(SkalaXC::detail::task_batch_end(tasks.end(), tasks.end(),
-                                        launch_limit) == tasks.end());
-  CHECK_THROWS_AS(
-      SkalaXC::detail::task_batch_end(tasks.begin(), tasks.end(), 0),
-      std::invalid_argument);
+  CHECK(task_batch_end(tasks.end(), tasks.end(), launch_limit) == tasks.end());
+  CHECK_THROWS_AS(task_batch_end(tasks.begin(), tasks.end(), 0),
+                  std::invalid_argument);
 }
 
 TEST_CASE("CUDA task tiles bound forward traversal and oversized limits",
           "[skala][task-batching]") {
   const std::forward_list<int> tasks{0, 1, 2, 3};
-  CHECK(*SkalaXC::detail::task_batch_end(tasks.begin(), tasks.end(), 2) == 2);
-  CHECK(SkalaXC::detail::task_batch_end(
-            tasks.begin(), tasks.end(),
-            std::numeric_limits<std::size_t>::max()) == tasks.end());
+  CHECK(*task_batch_end(tasks.begin(), tasks.end(), 2) == 2);
+  CHECK(task_batch_end(tasks.begin(), tasks.end(),
+                       std::numeric_limits<std::size_t>::max()) == tasks.end());
 }

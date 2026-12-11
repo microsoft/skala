@@ -10,7 +10,7 @@
 #include <type_traits>
 #include <utility>
 
-namespace SkalaXC::detail {
+namespace SkalaXC {
 
 [[noreturn]] inline void throw_error(
     std::string_view message,
@@ -22,6 +22,8 @@ namespace SkalaXC::detail {
          << "  Line     " << location.line() << '\n';
   throw Exception(stream.str());
 }
+
+namespace detail {
 
 // Capture the caller location during literal conversion, before entering the
 // variadic helper, while retaining std::format's compile-time format checking.
@@ -37,14 +39,17 @@ struct ErrorFormatString {
       : format(text), location(caller) {}
 };
 
+}  // namespace detail
+
 template <typename... Args>
   requires(sizeof...(Args) > 0 &&
            (!std::is_same_v<std::remove_cvref_t<Args>, std::source_location> &&
             ...))
 [[noreturn]] inline void throw_error(
-    ErrorFormatString<std::type_identity_t<Args>...> message, Args&&... args) {
+    detail::ErrorFormatString<std::type_identity_t<Args>...> message,
+    Args&&... args) {
   throw_error(std::format(message.format, std::forward<Args>(args)...),
               message.location);
 }
 
-}  // namespace SkalaXC::detail
+}  // namespace SkalaXC

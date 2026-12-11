@@ -17,7 +17,7 @@ namespace SkalaXC::cuda {
  */
 inline void check_launch(const char* operation) {
   const cudaError_t status = cudaGetLastError();
-  if (status != cudaSuccess) detail::throw_error("{}: {}", operation, status);
+  if (status != cudaSuccess) throw_error("{}: {}", operation, status);
 }
 
 }  // namespace SkalaXC::cuda
