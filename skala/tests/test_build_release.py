@@ -17,7 +17,11 @@ REPOSITORY = Path(__file__).resolve().parents[2]
         (
             "skala-cuda12x",
             "skala_cuda",
-            ["gpu4pyscf-cuda12x==1.9.0", "gpu4pyscf-libxc-cuda12x==0.8.1"],
+            [
+                "gpu4pyscf-cuda12x==1.9.0",
+                "gpu4pyscf-libxc-cuda12x==0.8.1",
+                "torch<2.15",
+            ],
             False,
         ),
         ("skala-cuda13x", "skala_cuda", ["gpu4pyscf-cuda13x==1.9.0"], False),

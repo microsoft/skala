@@ -1,10 +1,21 @@
-cmake_minimum_required(VERSION 3.21 FATAL_ERROR)
+cmake_minimum_required(VERSION 3.25.2 FATAL_ERROR)
 
 project(SkalaXCPython VERSION 0.1.0 LANGUAGES CXX)
 
 find_package(Python 3.11...<3.14 REQUIRED COMPONENTS Interpreter Development.Module)
 find_package(nanobind CONFIG REQUIRED)
 find_package(SkalaXC 0.1.0 EXACT CONFIG REQUIRED)
+
+if(SKBUILD)
+  file(REAL_PATH "$ENV{SkalaXC_DIR}/SkalaXCConfig.cmake" _metadata_config)
+  file(REAL_PATH "${SkalaXC_CONFIG}" _selected_config)
+  if(NOT _metadata_config STREQUAL _selected_config)
+    message(FATAL_ERROR
+      "The selected SkalaXC package must match SkalaXC_DIR used for wheel metadata")
+  endif()
+  unset(_metadata_config)
+  unset(_selected_config)
+endif()
 
 set(SKALAXC_PYTHON_LAYOUT "WHEEL" CACHE STRING
   "Python package layout: WHEEL bundles native assets; CONDA uses the environment prefix")
@@ -31,7 +42,7 @@ endif()
 
 nanobind_add_module(_skalaxc src/bindings/module.cxx)
 target_link_libraries(_skalaxc PRIVATE SkalaXC::skalaxc)
-target_compile_features(_skalaxc PRIVATE cxx_std_17)
+target_compile_features(_skalaxc PRIVATE cxx_std_20)
 set(_skalaxc_stub_common_patterns
   "${CMAKE_CURRENT_SOURCE_DIR}/src/bindings/stubgen-common.patterns")
 set(_skalaxc_stub_variant_patterns)

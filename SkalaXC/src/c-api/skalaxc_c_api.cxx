@@ -136,6 +136,26 @@ SkalaXC::AtomicGridSizeDefault to_atomic_grid(int32_t atomic_grid) {
       return SkalaXC::AtomicGridSizeDefault::GM3;
     case SkalaXC_AtomicGridSizeDefault_GM5:
       return SkalaXC::AtomicGridSizeDefault::GM5;
+    case SkalaXC_AtomicGridSizeDefault_PySCF0:
+      return SkalaXC::AtomicGridSizeDefault::PySCF0;
+    case SkalaXC_AtomicGridSizeDefault_PySCF1:
+      return SkalaXC::AtomicGridSizeDefault::PySCF1;
+    case SkalaXC_AtomicGridSizeDefault_PySCF2:
+      return SkalaXC::AtomicGridSizeDefault::PySCF2;
+    case SkalaXC_AtomicGridSizeDefault_PySCF3:
+      return SkalaXC::AtomicGridSizeDefault::PySCF3;
+    case SkalaXC_AtomicGridSizeDefault_PySCF4:
+      return SkalaXC::AtomicGridSizeDefault::PySCF4;
+    case SkalaXC_AtomicGridSizeDefault_PySCF5:
+      return SkalaXC::AtomicGridSizeDefault::PySCF5;
+    case SkalaXC_AtomicGridSizeDefault_PySCF6:
+      return SkalaXC::AtomicGridSizeDefault::PySCF6;
+    case SkalaXC_AtomicGridSizeDefault_PySCF7:
+      return SkalaXC::AtomicGridSizeDefault::PySCF7;
+    case SkalaXC_AtomicGridSizeDefault_PySCF8:
+      return SkalaXC::AtomicGridSizeDefault::PySCF8;
+    case SkalaXC_AtomicGridSizeDefault_PySCF9:
+      return SkalaXC::AtomicGridSizeDefault::PySCF9;
     default:
       throw std::invalid_argument("invalid atomic grid size");
   }

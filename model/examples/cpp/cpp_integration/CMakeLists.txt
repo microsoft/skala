@@ -18,5 +18,5 @@ target_link_libraries(
 )
 set_property(
   TARGET ${PROJECT_NAME}
-  PROPERTY CXX_STANDARD 17
+  PROPERTY CXX_STANDARD 20
 )

@@ -11,7 +11,7 @@ GauXC dependencies
 
 The following dependencies are required for building GauXC with Skala support:
 
-- C/C++ compiler (with C++17 support)
+- C/C++ compiler (with C++20 support)
 - CMake (version 3.20 or higher)
 - `exchcxx <https://github.com/wavefunction91/exchcxx>`__\ * (version 1 or higher)
 - `libxc <https://libxc.gitlab.io/>`__\ * (version 7 or higher)

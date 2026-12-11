@@ -32,7 +32,8 @@ then select that exact installation for the Python build:
    OMP_NUM_THREADS=4 pixi run -e skalaxc-python-host \
      python -m pytest -v SkalaXC/python/tests
 
-The package requires Python 3.11--3.13 and the supported Torch 2.13 minor line.
+The package requires Python 3.11--3.13 and Torch 2.14 or 2.15.
+Native packages use Torch 2.14 for CUDA 12 and Torch 2.15 for CPU and CUDA 13.
 The native library and runtime Torch must have compatible versions and C++
 ABIs. The binding itself does not link Torch directly. The default wheel
 layout bundles the native library and models; conda packages use the

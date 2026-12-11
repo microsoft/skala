@@ -33,7 +33,7 @@ Repository resources include:
 
 All information below relates to the Python package `skala`.
 Skala supports Linux and macOS with Python 3.11 through 3.13, the latest
-PySCF release (2.14), and the two latest PyTorch release lines (2.12 and 2.13).
+PySCF release (2.15), and the two latest PyTorch release lines (2.14 and 2.15).
 
 Skala is a neural network functional and runs comparatively faster on a GPU. With GPU4PySCF on
 an NVIDIA A100, an SCF iteration with Skala costs about as much as one with the meta-GGA
@@ -48,6 +48,7 @@ To install all dependencies from PyPI, use the GPU specific package with the
 matching CUDA version, e.g., for CUDA 12:
 
 ```bash
+pip install "torch>=2.14,<2.15" --index-url https://download.pytorch.org/whl/cu126
 pip install skala-cuda12x
 ```
 
@@ -57,20 +58,22 @@ For a reproducible source environment, choose one of the locked GPU environments
 
 | Environment | CUDA | PyTorch |
 |---|---:|---:|
-| `gpu-cuda12-torch212` | 12 | 2.12 |
-| `gpu-cuda12-torch213` | 12 | 2.13 |
-| `gpu-cuda13-torch213` | 13 | 2.13 |
+| `gpu-cuda12-torch214` | 12 | 2.14 |
+| `gpu-cuda13-torch214` | 13 | 2.14 |
+| `gpu-cuda13-torch215` | 13 | 2.15 |
 
 For example:
 
 ```bash
-pixi install --locked -e gpu-cuda12-torch213
-pixi run -e gpu-cuda12-torch213 python your_script.py
+pixi install --locked -e gpu-cuda12-torch214
+pixi run -e gpu-cuda12-torch214 python your_script.py
 ```
 
 The workspace records CUDA 12 and CUDA 13 as explicit platforms, so the lock can
 be installed while building a container without an attached GPU. Check your
 driver's maximum supported CUDA version with `nvidia-smi`.
+
+Torch 2.15 GPU builds require CUDA 13; CUDA 12 environments use Torch 2.14.
 
 Run an SCF calculation with Skala for a hydrogen molecule on GPU:
 
@@ -125,7 +128,7 @@ pip install skala
 ```
 
 For a reproducible source environment, use the default environment from the
-committed Pixi lockfile. It uses Python 3.12, PySCF 2.14, and CPU-only PyTorch 2.13:
+committed Pixi lockfile. It uses Python 3.12, PySCF 2.15, and CPU-only PyTorch 2.15:
 
 ```bash
 pixi install --locked -e default

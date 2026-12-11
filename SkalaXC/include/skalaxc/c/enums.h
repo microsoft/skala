@@ -28,8 +28,11 @@ enum SkalaXC_RadialQuad {
 };
 
 /**
- * @brief Atomic grid size preset, in ascending accuracy (mirrors
- * SkalaXC::AtomicGridSizeDefault).
+ * @brief Atomic grid size preset (mirrors SkalaXC::AtomicGridSizeDefault).
+ *
+ * FineGrid through SuperFineGrid are in ascending accuracy. PySCF0 through
+ * PySCF9 reproduce the per-element radial and angular sizes of PySCF's
+ * ``Grids.level`` 0-9.
  */
 enum SkalaXC_AtomicGridSizeDefault {
   SkalaXC_AtomicGridSizeDefault_FineGrid,       ///< Fine grid (least accurate)
@@ -37,7 +40,17 @@ enum SkalaXC_AtomicGridSizeDefault {
   SkalaXC_AtomicGridSizeDefault_SuperFineGrid,  ///< Superfine grid (most
                                                 ///< accurate)
   SkalaXC_AtomicGridSizeDefault_GM3,            ///< Treutler-Ahlrichs GM3
-  SkalaXC_AtomicGridSizeDefault_GM5             ///< Treutler-Ahlrichs GM5
+  SkalaXC_AtomicGridSizeDefault_GM5,            ///< Treutler-Ahlrichs GM5
+  SkalaXC_AtomicGridSizeDefault_PySCF0,         ///< PySCF grid level 0
+  SkalaXC_AtomicGridSizeDefault_PySCF1,         ///< PySCF grid level 1
+  SkalaXC_AtomicGridSizeDefault_PySCF2,         ///< PySCF grid level 2
+  SkalaXC_AtomicGridSizeDefault_PySCF3,         ///< PySCF grid level 3
+  SkalaXC_AtomicGridSizeDefault_PySCF4,         ///< PySCF grid level 4
+  SkalaXC_AtomicGridSizeDefault_PySCF5,         ///< PySCF grid level 5
+  SkalaXC_AtomicGridSizeDefault_PySCF6,         ///< PySCF grid level 6
+  SkalaXC_AtomicGridSizeDefault_PySCF7,         ///< PySCF grid level 7
+  SkalaXC_AtomicGridSizeDefault_PySCF8,         ///< PySCF grid level 8
+  SkalaXC_AtomicGridSizeDefault_PySCF9          ///< PySCF grid level 9
 };
 
 /**

@@ -265,7 +265,17 @@ NB_MODULE(_skalaxc, module) {
       .value("ULTRA_FINE", SkalaXC::AtomicGridSizeDefault::UltraFineGrid)
       .value("SUPER_FINE", SkalaXC::AtomicGridSizeDefault::SuperFineGrid)
       .value("GM3", SkalaXC::AtomicGridSizeDefault::GM3)
-      .value("GM5", SkalaXC::AtomicGridSizeDefault::GM5);
+      .value("GM5", SkalaXC::AtomicGridSizeDefault::GM5)
+      .value("PYSCF0", SkalaXC::AtomicGridSizeDefault::PySCF0)
+      .value("PYSCF1", SkalaXC::AtomicGridSizeDefault::PySCF1)
+      .value("PYSCF2", SkalaXC::AtomicGridSizeDefault::PySCF2)
+      .value("PYSCF3", SkalaXC::AtomicGridSizeDefault::PySCF3)
+      .value("PYSCF4", SkalaXC::AtomicGridSizeDefault::PySCF4)
+      .value("PYSCF5", SkalaXC::AtomicGridSizeDefault::PySCF5)
+      .value("PYSCF6", SkalaXC::AtomicGridSizeDefault::PySCF6)
+      .value("PYSCF7", SkalaXC::AtomicGridSizeDefault::PySCF7)
+      .value("PYSCF8", SkalaXC::AtomicGridSizeDefault::PySCF8)
+      .value("PYSCF9", SkalaXC::AtomicGridSizeDefault::PySCF9);
   nb::enum_<SkalaXC::PruningScheme>(module, "PruningScheme")
       .value("UNPRUNED", SkalaXC::PruningScheme::Unpruned)
       .value("ROBUST", SkalaXC::PruningScheme::Robust)

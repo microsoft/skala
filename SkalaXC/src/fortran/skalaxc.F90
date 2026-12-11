@@ -64,7 +64,12 @@ module skalaxc
 
    public :: skalaxc_atomicgridsize_finegrid, skalaxc_atomicgridsize_ultrafinegrid, &
      & skalaxc_atomicgridsize_superfinegrid, skalaxc_atomicgridsize_gm3, &
-     & skalaxc_atomicgridsize_gm5
+     & skalaxc_atomicgridsize_gm5, &
+     & skalaxc_atomicgridsize_pyscf0, skalaxc_atomicgridsize_pyscf1, &
+     & skalaxc_atomicgridsize_pyscf2, skalaxc_atomicgridsize_pyscf3, &
+     & skalaxc_atomicgridsize_pyscf4, skalaxc_atomicgridsize_pyscf5, &
+     & skalaxc_atomicgridsize_pyscf6, skalaxc_atomicgridsize_pyscf7, &
+     & skalaxc_atomicgridsize_pyscf8, skalaxc_atomicgridsize_pyscf9
    enum, bind(c)
       !> @brief Fine grid (least accurate)
       enumerator :: skalaxc_atomicgridsize_finegrid
@@ -76,6 +81,26 @@ module skalaxc
       enumerator :: skalaxc_atomicgridsize_gm3
       !> @brief Treutler-Ahlrichs GM5 grid
       enumerator :: skalaxc_atomicgridsize_gm5
+      !> @brief PySCF grid level 0
+      enumerator :: skalaxc_atomicgridsize_pyscf0
+      !> @brief PySCF grid level 1
+      enumerator :: skalaxc_atomicgridsize_pyscf1
+      !> @brief PySCF grid level 2
+      enumerator :: skalaxc_atomicgridsize_pyscf2
+      !> @brief PySCF grid level 3
+      enumerator :: skalaxc_atomicgridsize_pyscf3
+      !> @brief PySCF grid level 4
+      enumerator :: skalaxc_atomicgridsize_pyscf4
+      !> @brief PySCF grid level 5
+      enumerator :: skalaxc_atomicgridsize_pyscf5
+      !> @brief PySCF grid level 6
+      enumerator :: skalaxc_atomicgridsize_pyscf6
+      !> @brief PySCF grid level 7
+      enumerator :: skalaxc_atomicgridsize_pyscf7
+      !> @brief PySCF grid level 8
+      enumerator :: skalaxc_atomicgridsize_pyscf8
+      !> @brief PySCF grid level 9
+      enumerator :: skalaxc_atomicgridsize_pyscf9
    end enum
 
    !> @brief Named-constant bundle (e.g. skalaxc_atomicgridsize%ultrafinegrid).
@@ -85,6 +110,16 @@ module skalaxc
       integer(c_int) :: superfinegrid = skalaxc_atomicgridsize_superfinegrid
       integer(c_int) :: gm3 = skalaxc_atomicgridsize_gm3
       integer(c_int) :: gm5 = skalaxc_atomicgridsize_gm5
+      integer(c_int) :: pyscf0 = skalaxc_atomicgridsize_pyscf0
+      integer(c_int) :: pyscf1 = skalaxc_atomicgridsize_pyscf1
+      integer(c_int) :: pyscf2 = skalaxc_atomicgridsize_pyscf2
+      integer(c_int) :: pyscf3 = skalaxc_atomicgridsize_pyscf3
+      integer(c_int) :: pyscf4 = skalaxc_atomicgridsize_pyscf4
+      integer(c_int) :: pyscf5 = skalaxc_atomicgridsize_pyscf5
+      integer(c_int) :: pyscf6 = skalaxc_atomicgridsize_pyscf6
+      integer(c_int) :: pyscf7 = skalaxc_atomicgridsize_pyscf7
+      integer(c_int) :: pyscf8 = skalaxc_atomicgridsize_pyscf8
+      integer(c_int) :: pyscf9 = skalaxc_atomicgridsize_pyscf9
    end type skalaxc_atomicgridsize_enum
    type(skalaxc_atomicgridsize_enum), parameter, public :: &
      & skalaxc_atomicgridsize = skalaxc_atomicgridsize_enum()
