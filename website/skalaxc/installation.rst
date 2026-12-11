@@ -19,9 +19,10 @@ a Fortran compiler is found and skipped otherwise. ``-DSKALAXC_BUILD_FORTRAN=ON`
 makes a missing compiler an error and ``OFF`` never builds it. C/C++-only builds
 can use ``gauxc-openmp``, which has no Fortran compiler.
 
-The public library requires C++20 and CMake 3.25.2 or newer, including support
-for CUDA C++20. CUDA host compilers must be GCC 10+ or Clang 11+ and satisfy
-the selected CUDA toolkit's upper version bound. LibTorch and BLAS
+The public library requires C++20 with ``std::format`` support and CMake 3.25.2
+or newer, including support for CUDA C++20. CUDA host compilers must be GCC 10+
+or Clang 11+ and satisfy the selected CUDA toolkit's upper version bound.
+LibTorch and BLAS
 must be available to the build, and HDF5 too unless it is disabled below. GauXC is a private source dependency, not
 part of the public interface; consumers link only the installed SkalaXC target.
 The pinned GauXC revision is fetched automatically; set
@@ -49,8 +50,9 @@ Limitations
 
 The validated production backend is host UKS evaluation of energy, potentials,
 and gradients. RKS is not implemented. CUDA is experimental and disabled by
-default; enabling it requires a compatible CUDA compiler, GPU-enabled
-LibTorch, and validation on the target GPU. The archived PBE and TPSS models
+default; enabling it requires CUDA Toolkit 12.3+, a compatible host compiler
+with ``std::format`` support, GPU-enabled LibTorch, and validation on the target
+GPU. The archived PBE and TPSS models
 can fail after their first evaluations with "too many resources requested for
 launch" because PyTorch installs a fused backward kernel (observed for PBE and
 TPSS on sm_80 and for TPSS on sm_120, see microsoft/skala#132; LDA was not

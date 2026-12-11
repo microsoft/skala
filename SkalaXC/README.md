@@ -24,7 +24,8 @@ OMP_NUM_THREADS=4 pixi run -e gauxc-openmp-fortran \
 pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
 ```
 
-Alternatively provide CMake 3.25.2+, a C++20 compiler, LibTorch, BLAS, HDF5, and
+Alternatively provide CMake 3.25.2+, a C++20 compiler with `std::format` support,
+LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
 are fetched when unavailable. ExchCXX and IntegratorXX are always built from
 source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
@@ -107,7 +108,8 @@ any rank throws `SkalaXC::Exception` on every rank of the communicator. Use the
 `gauxc-mpi` environment for host MPI, or `gauxc-mpi-fortran` with Fortran.
 CUDA is experimental and off by default (`SKALAXC_ENABLE_CUDA=ON` to enable;
 configuration fails if no CUDA compiler is found).
-It requires a compatible CUDA compiler, GPU-enabled LibTorch, and GPU runtime.
+It requires CUDA Toolkit 12.3+, a compatible host compiler with `std::format`
+support, GPU-enabled LibTorch, and GPU runtime.
 LDA/PBE/TPSS energies, potentials, and gradients are covered, including
 repeated evaluation, on an A100 (sm_80). The traditional TorchScript archives
 can fail after their first evaluations with "too many resources requested for
