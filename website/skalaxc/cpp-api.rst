@@ -14,10 +14,13 @@ GauXC, LibTorch, ATen, and Eigen types are not exported by the shared library.
 The templated matrix adapter accepts a caller-owned compatible matrix type
 without requiring Eigen in the public library ABI.
 Matrix types must expose ``value_type = double``, ``rows()``, ``cols()``,
-and const/mutable ``data()`` access to column-major storage with unit inner
-stride. These requirements are checked with C++20 constraints. The allocating
-potential overload additionally requires construction from row and column
-counts; matrix views can use the caller-owned output overload instead.
+and readable ``data()`` access to column-major storage with unit inner stride.
+Density inputs may be read-only views, such as ``Eigen::Map<const Matrix>``.
+Potential outputs additionally require mutable ``data()`` access and may use a
+different matrix type from the density inputs. These requirements are checked
+with C++20 constraints. The allocating potential overload requires a writable
+``MatrixType`` constructible from row and column counts; read-only matrix views
+can use the caller-owned potential outputs or either gradient overload instead.
 Dynamic extents and outer strides are still validated collectively at runtime.
 
 Pipeline

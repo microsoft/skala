@@ -783,15 +783,13 @@ class SKALAXC_EXPORT MolecularWeightsFactory {
 
 namespace detail {
 
-/** @brief Matrix storage and access requirements for the public adapter. */
+/** @brief Readable matrix storage requirements for the public adapter. */
 template <typename MatrixType>
-concept ColumnMajorDoubleMatrix = requires(MatrixType& output,
-                                           const MatrixType& input) {
+concept ColumnMajorDoubleMatrix = requires(const MatrixType& input) {
   requires std::same_as<typename MatrixType::value_type, double>;
   { input.rows() } -> std::convertible_to<std::int64_t>;
   { input.cols() } -> std::convertible_to<std::int64_t>;
   { input.data() } -> std::convertible_to<const double*>;
-  { output.data() } -> std::convertible_to<double*>;
 } && [] {
   if constexpr (requires { MatrixType::IsRowMajor; })
     return !static_cast<bool>(MatrixType::IsRowMajor);
@@ -801,6 +799,13 @@ concept ColumnMajorDoubleMatrix = requires(MatrixType& output,
     return static_cast<int>(MatrixType::InnerStrideAtCompileTime) == 1;
   return true;
 }();
+
+/** @brief Writable matrix storage requirements for potential outputs. */
+template <typename MatrixType>
+concept WritableColumnMajorDoubleMatrix =
+    ColumnMajorDoubleMatrix<MatrixType> && requires(MatrixType& output) {
+      { output.data() } -> std::convertible_to<double*>;
+    };
 
 }  // namespace detail
 
@@ -815,6 +820,8 @@ concept ColumnMajorDoubleMatrix = requires(MatrixType& output,
  * exposes @c rows(), @c cols(), and @c data(). Row-major and strided matrix
  * types are unsupported; a matrix whose outer stride differs from @c rows()
  * (for example an @c Eigen::Map with @c OuterStride) is rejected.
+ * Density inputs may be read-only. Potential outputs require writable storage;
+ * the allocating overload also requires a constructible @p MatrixType.
  *
  * @warning An integrator instance is not safe for concurrent calls, moves, or
  * destruction. Serialize access to a shared instance or use one integrator per
@@ -862,16 +869,17 @@ class XCIntegrator {
    * Atomic units. Ps = Pa + Pb and Pz = Pa - Pb for the alpha and beta density
    * matrices in the AO basis. Basis functions follow the BasisSet shell order,
    * with GauXC's order inside a shell. A PySCF density in a spherical basis is
-   * used unchanged when l = 1 shells are Cartesian and the others pure; Cartesian
-   * l >= 2 shells are normalized differently from PySCF's.
-   * The energy is in Hartree; the potentials are its derivatives with respect
-   * to Ps and Pz.
+   * used unchanged when l = 1 shells are Cartesian and the others pure;
+   * Cartesian l >= 2 shells are normalized differently from PySCF's. The energy
+   * is in Hartree; the potentials are its derivatives with respect to Ps and
+   * Pz.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC energy, scalar potential matrix, and spin potential matrix.
    */
   exc_vxc_type_uks eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz)
-    requires std::constructible_from<MatrixType, std::int64_t, std::int64_t>
+    requires detail::WritableColumnMajorDoubleMatrix<MatrixType> &&
+             std::constructible_from<MatrixType, std::int64_t, std::int64_t>
   {
     require_core();
     const std::int64_t n = core_->nbf();
@@ -883,6 +891,7 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate UKS ML XC energy and potential into caller-owned matrices.
+   * @tparam OutputMatrixType Writable column-major double matrix type.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @param VXCs Pre-sized `nbf` by `nbf` scalar potential output.
@@ -892,8 +901,9 @@ class XCIntegrator {
    * invalid. Extents are validated before either output is modified. Under MPI
    * an invalid extent on any rank throws on every rank of the communicator.
    */
+  template <detail::WritableColumnMajorDoubleMatrix OutputMatrixType>
   value_type eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz,
-                          MatrixType& VXCs, MatrixType& VXCz) {
+                          OutputMatrixType& VXCs, OutputMatrixType& VXCz) {
     require_core();
     // Extents are forwarded rather than checked here: the backend validates
     // them collectively so an invalid shape on one MPI rank fails every rank.
