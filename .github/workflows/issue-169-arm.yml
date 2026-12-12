@@ -16,6 +16,9 @@ on:
       - 'skala/tests/data/issue_169_cpu_fp64.fun.gz'
       - 'skala/tests/data/issue_169_cpu_fp32.fun.gz'
       - 'skala/tests/data/generate_issue_169_trace.py'
+      - 'skala/tests/data/generate_issue_169_layer_probes.py'
+      - 'skala/tests/data/issue_169_layer_probes.h5'
+      - 'model/tests/test_issue_169_layer_probes.py'
       - 'skala/tests/issue_169_layers.py'
       - 'model/src/**'
   pull_request:
@@ -31,6 +34,8 @@ jobs:
     runs-on: macos-15
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        lfs: true
 
     - name: Setup Pixi
       id: setup
@@ -51,6 +56,7 @@ jobs:
         skala/tests/test_fixed_density_issue_169.py::test_fixed_features_fp32_trace_reproducibility
         skala/tests/test_fixed_density_issue_169.py::test_fixed_features_fp32_eager_reproducibility
         skala/tests/test_fixed_density_issue_169.py::test_fixed_features_fp64_eager_reproducibility
+        model/tests/test_issue_169_layer_probes.py
 
     - name: Upload model energies and gradients
       if: ${{ !cancelled() && steps.model.outcome != 'skipped' }}
@@ -66,4 +72,12 @@ jobs:
       with:
         name: issue-169-eager-layers-macos-arm
         path: ${{ runner.temp }}/issue-169-model/eager_layers*.h5
+        if-no-files-found: error
+
+    - name: Upload isolated layer outputs and input gradients
+      if: ${{ !cancelled() && steps.model.outcome != 'skipped' }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: issue-169-isolated-layers-macos-arm
+        path: ${{ runner.temp }}/issue-169-model/isolated_*.npz
         if-no-files-found: error

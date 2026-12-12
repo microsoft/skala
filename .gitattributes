@@ -1,1 +1,2 @@
 benchmark/reference/measurements.json filter=lfs diff=lfs merge=lfs -text
+skala/tests/data/issue_169_layer_probes.h5 filter=lfs diff=lfs merge=lfs -text
