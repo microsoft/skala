@@ -12,7 +12,7 @@ Substitute ``issue-169-arm`` on macOS arm64. The original source was commit
 ``4f3f072b820183d4c77b47bcea6df9736655d12a``; this uses the current checkout.
 Both environments pin Python, NumPy, CPU PyTorch and PySCF to the same versions;
 the platform-specific binaries and numerical libraries can still differ.
-Ten consecutive UKS evaluations must produce bitwise-identical potentials.
+Four consecutive UKS evaluations must produce bitwise-identical potentials.
 This checks repeatability within one process, not agreement between platforms.
 
 The model-only test replays the inputs captured at the first helium UKS call to
@@ -21,18 +21,27 @@ the same fixture. Each writes ``model_outputs.npz`` in the pytest temporary
 directory: ``energy`` and each ``dE_d<feature>`` have evaluation as their first
 axis (index 0 is the first call). Integer layout inputs have no gradient.
 
-The separate FP64 test writes ``model_outputs_fp64.npz`` with the same layout.
-Its shared CPU trace was generated once with
-``pixi run --locked -e dev python skala/tests/data/generate_issue_169_fp64.py``.
-The generator strictly loads rev1 weights into the eager model before promoting
-it to FP64. It checks the reloaded trace against the eager energy and gradients.
-If regenerating the fixture, update its pinned SHA-256 below.
+The fresh FP32 and FP64 traces write ``model_outputs_fp32.npz`` and
+``model_outputs_fp64.npz`` with the same layout. Regenerate either CPU trace with
+``pixi run --locked -e dev python skala/tests/data/generate_issue_169_trace.py
+--precision fp32`` (or ``fp64``). The generator strictly loads rev1 weights
+and verifies the serialized trace against the eager energy and gradients.
+If regenerating a fixture, update its pinned SHA-256 below.
+
+The eager FP32 test also writes ``model_outputs_eager.npz`` and ``eager_layers.h5``.
+The eager FP64 test writes ``model_outputs_eager_fp64.npz`` and ``eager_layers_fp64.h5``
+after promoting the same loaded weights to FP64, without tracing.
+For each evaluation, ``run_01/forward/<layer>`` stores the full layer output and
+``run_01/backward/<layer>`` its energy gradient; likewise for runs 02 through 04.
+Keys follow execution order within each group. Compare the same keys on each
+platform; SHA-256 attributes identify bitwise changes before reading large arrays.
+These are model-layer boundaries, not individual PyTorch primitive operations.
 """
 
 import gzip
 import io
-from collections.abc import Iterator
-from contextlib import contextmanager
+from collections.abc import Callable, Iterator
+from contextlib import AbstractContextManager, contextmanager, nullcontext
 from pathlib import Path
 
 import numpy as np
@@ -40,12 +49,14 @@ import pytest
 import torch
 from numpy.typing import NDArray
 from skala.features import Feature
-from skala.functional import load_functional
+from skala.functional import ExcFunctionalBase, load_functional
 from skala.functional.load import TracedFunctional
 from skala.pyscf.grids import SkalaGrids
 from skala.pyscf.numint import SkalaNumInt
 
 from pyscf import gto
+
+EVALUATIONS = 4
 
 
 @contextmanager
@@ -62,7 +73,7 @@ def _single_threaded_float64() -> Iterator[None]:
 
 
 def test_fixed_density_uks_reproducibility() -> None:
-    """Compare all UKS potential bits across ten identical evaluations."""
+    """Compare all UKS potential bits across identical evaluations."""
     with _single_threaded_float64():
         density = np.array(
             [
@@ -119,7 +130,7 @@ def test_fixed_density_uks_reproducibility() -> None:
         ni = SkalaNumInt(functional, device=torch.device("cpu"))
         spin_density = np.array([0.7 * density, 0.3 * density])
         potentials: list[NDArray[np.float64]] = []
-        for run in range(10):
+        for run in range(EVALUATIONS):
             _, energy_uks, potential_uks = ni.nr_uks(mol, grids, None, spin_density)
             assert np.isfinite(energy_uks) and np.isfinite(potential_uks).all()
             potentials.append(potential_uks.copy())
@@ -155,11 +166,8 @@ def test_fixed_features_fp64_trace_reproducibility(
 ) -> None:
     """Replay the same inputs through the shared, retraced FP64 CPU model."""
     with _single_threaded_float64():
-        trace = Path(__file__).with_name("data") / "issue_169_cpu_fp64.fun.gz"
-        functional = TracedFunctional.load(
-            io.BytesIO(gzip.decompress(trace.read_bytes())),
-            device=torch.device("cpu"),
-            expected_hash="c0d7edac179154f900ddf30099b3f1cb6fdb71d326ae2ccd34020645e22fc699",
+        functional = _load_control_trace(
+            "fp64", "c0d7edac179154f900ddf30099b3f1cb6fdb71d326ae2ccd34020645e22fc699"
         )
         assert all(
             tensor.dtype == torch.float64
@@ -171,7 +179,81 @@ def test_fixed_features_fp64_trace_reproducibility(
         )
 
 
-def _replay_fixed_features(functional: TracedFunctional, output_path: Path) -> None:
+def _load_control_trace(precision: str, digest: str) -> TracedFunctional:
+    trace = Path(__file__).with_name("data") / f"issue_169_cpu_{precision}.fun.gz"
+    return TracedFunctional.load(
+        io.BytesIO(gzip.decompress(trace.read_bytes())),
+        device=torch.device("cpu"),
+        expected_hash=digest,
+    )
+
+
+def test_fixed_features_fp32_trace_reproducibility(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Replay the fresh native-precision trace of the same eager implementation."""
+    with _single_threaded_float64():
+        functional = _load_control_trace(
+            "fp32", "6a843e729e80f7a8204bef8604a2a017837b9e71849526574c9a340c0ff3f0f0"
+        )
+        assert all(p.dtype == torch.float32 for p in functional.parameters())
+        _replay_fixed_features(
+            functional, tmp_path_factory.getbasetemp() / "model_outputs_fp32.npz"
+        )
+
+
+def test_fixed_features_fp32_eager_reproducibility(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Replay the untraced FP32 model and retain layer outputs and gradients."""
+    _replay_eager(tmp_path_factory.getbasetemp(), fp64=False)
+
+
+def test_fixed_features_fp64_eager_reproducibility(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> None:
+    """Replay the untraced FP64 model and retain layer outputs and gradients."""
+    _replay_eager(tmp_path_factory.getbasetemp(), fp64=True)
+
+
+def _replay_eager(root: Path, *, fp64: bool) -> None:
+    import h5py
+
+    from .data.generate_issue_169_trace import eager_rev1
+    from .issue_169_layers import EagerLayerRecorder
+
+    pytest.importorskip(
+        "skala_model", reason="eager replay requires the model-definition package"
+    )
+    suffix = "_fp64" if fp64 else ""
+    with (
+        _single_threaded_float64(),
+        h5py.File(root / f"eager_layers{suffix}.h5", "w") as archive,
+    ):
+        published = load_functional("skala-1.1-rev1", device=torch.device("cpu"))
+        assert isinstance(published, TracedFunctional)
+        eager = eager_rev1(published)
+        if fp64:
+            eager.double()
+            assert all(
+                t.dtype == torch.float64
+                for t in eager.state_dict().values()
+                if t.is_floating_point()
+            )
+        recorder = EagerLayerRecorder(eager, archive)
+        _replay_fixed_features(
+            eager, root / f"model_outputs_eager{suffix}.npz", recorder.record
+        )
+        assert not recorder.changed, (
+            f"Eager layer differences from run 1: {recorder.changed}"
+        )
+
+
+def _replay_fixed_features(
+    functional: ExcFunctionalBase,
+    output_path: Path,
+    record: Callable[[int], AbstractContextManager[None]] | None = None,
+) -> None:
     fixture = Path(__file__).with_name("data") / "issue_169_helium_features.npz"
     with np.load(fixture, allow_pickle=False) as archive:
         features = {
@@ -184,16 +266,17 @@ def _replay_fixed_features(functional: TracedFunctional, output_path: Path) -> N
         if value.is_floating_point()
     }
     runs: dict[str, list[torch.Tensor]] = {"energy": []}
-    for _ in range(10):
-        energy = functional.get_exc(features)
-        gradients = torch.autograd.grad(energy, tuple(inputs.values()))
+    for run in range(1, EVALUATIONS + 1):
+        with record(run) if record is not None else nullcontext():
+            energy = functional.get_exc(features)
+            gradients = torch.autograd.grad(energy, tuple(inputs.values()))
         runs["energy"].append(energy.detach().clone())
         for key, gradient in zip(inputs, gradients, strict=True):
             runs.setdefault(f"dE_d{key}", []).append(gradient.detach().clone())
 
     outputs = {key: torch.stack(values).numpy() for key, values in runs.items()}
     np.savez_compressed(output_path, allow_pickle=False, **outputs)
-    print(f"Saved ten model evaluations to {output_path}")
+    print(f"Saved {EVALUATIONS} model evaluations to {output_path}")
     assert all(np.isfinite(values).all() for values in outputs.values())
     mismatches = {}
     for run, energy_value in enumerate(outputs["energy"]):

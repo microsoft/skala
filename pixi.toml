@@ -27,6 +27,9 @@ skala = { path = "skala", editable = true }
 [feature.issue-169.dependencies]
 python = "==3.13.18"
 numpy = "==2.3.5"
+e3nn = ">=0.5,<0.7"
+opt_einsum_fx = "*"
+h5py = "*"
 ase = "*"
 dftd3-python = ">=1.5,<2"
 typing-extensions = ">=4.16.0,<5"
@@ -37,7 +40,7 @@ pyscf = "==2.14.0"
 OMP_NUM_THREADS = "1"
 OPENBLAS_NUM_THREADS = "1"
 VECLIB_MAXIMUM_THREADS = "1"
-PYTHONPATH = "$PIXI_PROJECT_ROOT/skala/src"
+PYTHONPATH = "$PIXI_PROJECT_ROOT/skala/src:$PIXI_PROJECT_ROOT/model/src"
 
 [feature.model-definition.dependencies]
 e3nn = ">=0.5,<0.7"
