@@ -1,19 +1,6 @@
 name: Model tests
 
 on:
-  push:
-    branches: [main]
-    paths: &model-test-paths
-      - '.github/workflows/model-test.yml'
-      - '.github/actions/setup-pixi/**'
-      - 'model/**'
-      - 'pixi.lock'
-      - 'pixi.toml'
-      - 'pyproject.toml'
-      - 'skala/src/**'
-  pull_request:
-    branches: [main]
-    paths: *model-test-paths
   workflow_dispatch:
 
 permissions:

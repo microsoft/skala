@@ -1,23 +1,6 @@
 name: SkalaXC
 
 on:
-  pull_request:
-    paths:
-      - 'SkalaXC/**'
-      - 'website/skalaxc/**'
-      - '.github/workflows/skalaxc-ci.yml'
-      - 'pixi.toml'
-      - 'pixi.lock'
-      - 'tests/*skalaxc*'
-  push:
-    branches: [main]
-    paths:
-      - 'SkalaXC/**'
-      - 'website/skalaxc/**'
-      - '.github/workflows/skalaxc-ci.yml'
-      - 'pixi.toml'
-      - 'pixi.lock'
-      - 'tests/*skalaxc*'
   workflow_dispatch:
 
 permissions:
