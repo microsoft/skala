@@ -3,6 +3,8 @@
 """Isolated FP32 forward and input-gradient probes for issue #169.
 
 Both runners use the same frozen inputs, incoming gradients and layer state.
+The radial-basis probe starts at the squared distances passed to the layer,
+not the grid coordinates, so it excludes the upstream geometry calculation.
 The fixture also contains the canonical FP64 output and input gradient obtained
 by promoting those FP32 operands. Refresh it from the repository root with:
 
@@ -23,6 +25,7 @@ import pytest
 import torch
 from numpy.typing import NDArray
 from skala_model.layers import ScaledSigmoid
+from skala_model.model import ExpRadialScaleModel
 from torch import nn
 
 FIXTURE = (
@@ -37,7 +40,9 @@ def _fp32_rank(value: NDArray[np.float32]) -> NDArray[np.int64]:
 
 
 @pytest.mark.parametrize(
-    "name", ["linear", "scaled_sigmoid"], ids=["second-linear", "scaled-sigmoid"]
+    "name",
+    ["linear", "scaled_sigmoid", "radial_basis"],
+    ids=["second-linear", "scaled-sigmoid", "radial-basis"],
 )
 def test_isolated_layer(name: str, tmp_path_factory: pytest.TempPathFactory) -> None:
     """Hold both the activation and the incoming gradient fixed across platforms."""
@@ -56,6 +61,10 @@ def test_isolated_layer(name: str, tmp_path_factory: pytest.TempPathFactory) -> 
             layer.load_state_dict(
                 {"weight": weight, "bias": torch.from_numpy(group["bias"][...])}
             )
+        elif name == "radial_basis":
+            temps = torch.from_numpy(group["temps"][...])
+            layer = ExpRadialScaleModel(embedding_size=temps.numel()).to(temps)
+            layer.load_state_dict({"temps": temps})
         else:
             layer = ScaledSigmoid(scale=float(group.attrs["scale"]))
         reference = {

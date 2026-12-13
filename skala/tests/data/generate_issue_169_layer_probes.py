@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-"""Freeze the two isolated layer probes once in the issue-169-linux environment."""
+"""Freeze the isolated layer probes once in the issue-169-linux environment."""
 
 import copy
 from contextlib import ExitStack
@@ -35,7 +35,11 @@ def main() -> None:
         if tensor.is_floating_point():
             tensor.requires_grad_()
 
-    stages = {"linear": model.input_model[2], "scaled_sigmoid": model.output_model[-1]}
+    stages = {
+        "linear": model.input_model[2],
+        "scaled_sigmoid": model.output_model[-1],
+        "radial_basis": model.radial_basis,
+    }
     captured: dict[str, tuple[torch.Tensor, torch.Tensor]] = {}
 
     def capture(
