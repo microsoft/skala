@@ -17,9 +17,22 @@ import torch
 from skala.features import Feature
 from skala.functional import resolve_functional_artifact
 from skala.functional.load import PROTOCOL_VERSION, TracedFunctional
+from typing_extensions import override
 
 if TYPE_CHECKING:
     from skala_model import SkalaFunctional
+
+
+class _RadialFP64(torch.nn.Module):
+    """Promote only the captured radial calculation, not its input geometry or consumers."""
+
+    def __init__(self, radial: torch.nn.Module) -> None:
+        super().__init__()
+        self.radial = radial.double()
+
+    @override
+    def forward(self, dist2: torch.Tensor) -> torch.Tensor:
+        return self.radial(dist2.double()).to(dist2.dtype)
 
 
 def eager_rev1(published: TracedFunctional) -> SkalaFunctional:
@@ -41,7 +54,9 @@ def eager_rev1(published: TracedFunctional) -> SkalaFunctional:
 def main() -> None:
     """Trace the rev1 weights and verify the serialized forward and backward."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--precision", choices=("fp32", "fp64"), required=True)
+    parser.add_argument(
+        "--precision", choices=("fp32", "fp64", "radial_fp64"), required=True
+    )
     precision = parser.parse_args().precision
     data = Path(__file__).parent
     cpu = torch.device("cpu")
@@ -55,6 +70,8 @@ def main() -> None:
     model = eager_rev1(published)
     if precision == "fp64":
         model.double()
+    elif precision == "radial_fp64":
+        model.set_submodule("radial_basis", _RadialFP64(model.radial_basis))
 
     with np.load(data / "issue_169_helium_features.npz", allow_pickle=False) as archive:
         features = {

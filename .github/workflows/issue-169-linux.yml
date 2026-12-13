@@ -15,6 +15,8 @@ on:
       - 'skala/tests/data/issue_169_helium_features.npz'
       - 'skala/tests/data/issue_169_cpu_fp64.fun.gz'
       - 'skala/tests/data/issue_169_cpu_fp32.fun.gz'
+      - 'skala/tests/data/issue_169_cpu_radial_fp64.fun.gz'
+      - 'skala/tests/data/compare_issue_169_radial.py'
       - 'skala/tests/data/generate_issue_169_trace.py'
       - 'skala/tests/data/generate_issue_169_layer_probes.py'
       - 'skala/tests/data/issue_169_layer_probes.h5'
@@ -32,6 +34,8 @@ permissions:
 jobs:
   test:
     runs-on: ubuntu-latest
+    outputs:
+      radial_archive: ${{ steps.radial_archive.outputs.artifact-id }}
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       with:
@@ -81,3 +85,50 @@ jobs:
         name: issue-169-isolated-layers-linux
         path: ${{ runner.temp }}/issue-169-model/isolated_*.npz
         if-no-files-found: error
+
+    - name: Run radial precision A/B on x86
+      id: radial
+      if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+      run: >-
+        pytest -v -s --basetemp="$RUNNER_TEMP/radial-ab"
+        skala/tests/test_fixed_density_issue_169.py::test_radial_precision_comparison
+
+    - name: Upload x86 radial precision A/B
+      id: radial_archive
+      if: ${{ !cancelled() && steps.radial.outcome == 'success' }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: issue-169-radial-ab-x86
+        path: ${{ runner.temp }}/radial-ab/ab_*.npz
+        if-no-files-found: error
+
+  compare-radial-arm:
+    name: Compare radial precision on macOS ARM against Linux x86
+    needs: test
+    # The independent cold-call diagnostics can fail even when the A/B data is valid.
+    if: ${{ !cancelled() && needs.test.outputs.radial_archive != '' }}
+    runs-on: macos-15
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      with:
+        lfs: true
+    - uses: ./.github/actions/setup-pixi
+      with:
+        environment: issue-169-arm
+    - name: Run radial precision A/B on ARM
+      run: >-
+        pytest -v -s --basetemp="$RUNNER_TEMP/radial-ab"
+        skala/tests/test_fixed_density_issue_169.py::test_radial_precision_comparison
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: issue-169-radial-ab-arm
+        path: ${{ runner.temp }}/radial-ab/ab_*.npz
+        if-no-files-found: error
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      with:
+        name: issue-169-radial-ab-x86
+        path: ${{ runner.temp }}/radial-x86
+    - name: Report same-commit ARM–x86 differences
+      run: >-
+        python skala/tests/data/compare_issue_169_radial.py
+        "$RUNNER_TEMP/radial-x86" "$RUNNER_TEMP/radial-ab" >> "$GITHUB_STEP_SUMMARY"
