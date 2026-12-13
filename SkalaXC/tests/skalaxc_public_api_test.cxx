@@ -97,7 +97,6 @@ struct StateContractResults {
   bool uninitialized_integrator;
   bool uninitialized_caller_owned_integrator;
   bool unmodified_weights;
-  bool empty_functional;
   bool mismatched_execution_space;
   bool duplicate_weight_modification;
   bool reusable_load_balancer;
@@ -131,7 +130,7 @@ BuiltIntegrator build(const std::string& fixture, const std::string& model,
   auto mw = mw_factory.get_instance();
   mw.modify_weights(lb);
 
-  SkalaXC::functional_type func(model);
+  SkalaXC::TorchScriptModel func{model};
   SkalaXC::XCIntegratorFactory<Matrix> xc_factory(
       SkalaXC::ExecutionSpace::Host, timing_settings, domain_batch_mode);
   return BuiltIntegrator{xc_factory.get_instance(func, lb),
@@ -169,7 +168,7 @@ StateContractResults check_state_contracts(const std::string& fixture) {
       SkalaXC::ExecutionSpace::Host);
 
   results.unmodified_weights = throws_skala_exception([&] {
-    (void)host_factory.get_instance(SkalaXC::functional_type("PBE"), lb);
+    (void)host_factory.get_instance(SkalaXC::TorchScriptModel{"PBE"}, lb);
   });
 
   SkalaXC::MolecularWeightsFactory mw_factory(
@@ -178,8 +177,8 @@ StateContractResults check_state_contracts(const std::string& fixture) {
   auto mw = mw_factory.get_instance();
   mw.modify_weights(lb);
 
-  auto first = host_factory.get_instance(SkalaXC::functional_type("PBE"), lb);
-  auto second = host_factory.get_instance(SkalaXC::functional_type("PBE"), lb);
+  auto first = host_factory.get_instance(SkalaXC::TorchScriptModel{"PBE"}, lb);
+  auto second = host_factory.get_instance(SkalaXC::TorchScriptModel{"PBE"}, lb);
   const auto density =
       SkalaXC::test::load_uks_density(fixture, "/DENSITY_SCALAR", "/DENSITY_Z");
   (void)first.eval_exc_vxc(density.scalar, density.spin);
@@ -194,12 +193,10 @@ StateContractResults check_state_contracts(const std::string& fixture) {
           1 &&
       second_before.timing(SkalaXC::TimingMetric::ModelLoad).call_count == 1;
 
-  results.empty_functional = throws_skala_exception(
-      [&] { (void)host_factory.get_instance(SkalaXC::functional_type{}, lb); });
   results.mismatched_execution_space = throws_skala_exception([&] {
     SkalaXC::XCIntegratorFactory<Matrix> device_factory(
         SkalaXC::ExecutionSpace::Device);
-    (void)device_factory.get_instance(SkalaXC::functional_type("PBE"), lb);
+    (void)device_factory.get_instance(SkalaXC::TorchScriptModel{"PBE"}, lb);
   });
   results.duplicate_weight_modification =
       throws_skala_exception([&] { mw.modify_weights(lb); });
@@ -525,7 +522,7 @@ SkalaXC::XCIntegrator<M> make_host_integrator(
       .get_instance()
       .modify_weights(lb);
   return SkalaXC::XCIntegratorFactory<M>(SkalaXC::ExecutionSpace::Host)
-      .get_instance(SkalaXC::functional_type("PBE"), lb);
+      .get_instance(SkalaXC::TorchScriptModel{"PBE"}, lb);
 }
 
 bool read_only_matrix_api_works(const std::string& fixture) {
@@ -809,7 +806,6 @@ int main() {
                  state_contracts.uninitialized_caller_owned_integrator);
   check_contract("integrator rejected unmodified weights",
                  state_contracts.unmodified_weights);
-  check_contract("empty functional rejected", state_contracts.empty_functional);
   check_contract("mismatched execution spaces rejected",
                  state_contracts.mismatched_execution_space);
   check_contract("duplicate weight modification rejected",

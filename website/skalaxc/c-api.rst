@@ -32,12 +32,7 @@ built. Diagnostics snapshots must be prepared with
 library and the caller may be built against different header versions.
 Status values and every enumeration-valued argument are fixed-width
 ``int32_t``, so they do not depend on compiler options such as
-``-fshort-enums``. Likewise ``skalaxc_functional_create`` does not load the model; a
-missing or misspelled model name, which is case-sensitive, is reported by
-``skalaxc_xc_integrator_create``. Named models are looked up in
-``SKALAXC_MODEL_PATH`` or, if unset, in the ``share/skalaxc/skala_models``
-directory of the installation that contains the library, falling back to the
-path recorded when the library was built.
+``-fshort-enums``.
 
 Evaluation accepts caller-owned ``double`` arrays in column-major order,
 with ``nbf * nbf`` elements per density or potential channel. Nuclear
@@ -51,6 +46,42 @@ are destroyed, and destroy those handles before finalizing MPI. A NULL
 matrix or gradient pointer on any rank makes every rank return an error, but a
 NULL integrator handle or ``exc_out`` is rejected before the collective, so on
 only some ranks it leaves the others waiting.
+
+Grid sizes and shell screening
+------------------------------------------------------------
+
+Use ``skalaxc_molgrid_create_default`` for an atomic-grid preset. To choose
+point counts instead, pass the radial count and a supported Lebedev angular
+count. For example, for 35 radial points and 110 angular points:
+
+.. code-block:: c
+
+   status = skalaxc_molgrid_create_default_with_sizes(
+       mol, SkalaXC_PruningScheme_Unpruned, 128, SkalaXC_RadialQuad_MuraKnowles,
+       35, 110, &grid);
+
+After adding or reading shells, ``skalaxc_basisset_set_shell_tolerance(basis,
+0, 1e-12)`` sets the first shell's screening tolerance. Indices are zero-based
+and count shells, not basis functions. Set tolerances before creating the load
+balancer. A nonpositive finite tolerance disables screening for that shell;
+other shells keep their own thresholds.
+
+Choosing a functional
+------------------------------------------------------------
+
+* ``skalaxc_functional_create_torchscript("PBE", &func)`` selects the bundled
+  TorchScript PBE model. A trusted checkpoint path may be used instead.
+  ``skalaxc_functional_create`` retains the same TorchScript semantics.
+* ``skalaxc_functional_create_conventional("PBE", &func)`` selects the
+  conventional semilocal XC contribution by name. GauXC evaluates it directly;
+  no checkpoint is loaded and no GauXC header is required.
+
+Both selectors return owning handles destroyed with
+``skalaxc_functional_destroy``. Selection does not load the model; a missing
+or misspelled model name, which is case-sensitive, is reported when creating
+the integrator. Named models are looked up in ``SKALAXC_MODEL_PATH`` or, if
+unset, in ``share/skalaxc/skala_models`` relative to the installed library,
+falling back to the path recorded at build time.
 
 Status and error reporting
 ------------------------------------------------------------

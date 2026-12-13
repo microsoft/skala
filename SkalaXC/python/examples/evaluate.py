@@ -32,7 +32,7 @@ def main() -> None:
     ).get_instance()
     weights.modify_weights(load_balancer)
     integrator = skalaxc.XCIntegratorFactory(skalaxc.ExecutionSpace.HOST).get_instance(
-        skalaxc.Functional(args.model), load_balancer
+        skalaxc.Functional(skalaxc.TorchScriptModel(args.model)), load_balancer
     )
     with h5py.File(args.fixture) as handle:
         scalar = np.asfortranarray(handle["/DENSITY_SCALAR"], dtype=np.float64)

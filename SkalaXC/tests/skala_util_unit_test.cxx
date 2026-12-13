@@ -45,16 +45,15 @@ TEST_CASE("Atoms and shells reject values that can never be valid",
 }
 
 TEST_CASE("functional_type carries a model selector", "[skala][settings]") {
-  functional_type empty;
-  REQUIRE(empty.empty());
-  REQUIRE(empty.model().empty());
+  static_assert(!std::is_default_constructible_v<functional_type>);
+  REQUIRE_THROWS_AS(functional_type(TorchScriptModel{""}), Exception);
+  REQUIRE_THROWS_AS(functional_type(ConventionalFunctional{""}), Exception);
 
-  functional_type pbe("PBE");
-  REQUIRE_FALSE(pbe.empty());
-  REQUIRE(pbe.model() == "PBE");
+  functional_type pbe(TorchScriptModel{"PBE"});
+  REQUIRE(pbe.name() == "PBE");
 
-  functional_type custom("/tmp/custom_model.fun");
-  REQUIRE(custom.model() == "/tmp/custom_model.fun");
+  functional_type custom(TorchScriptModel{"/tmp/custom_model.fun"});
+  REQUIRE(custom.name() == "/tmp/custom_model.fun");
 }
 
 TEST_CASE("Task model data starts empty", "[skala][features]") {

@@ -174,5 +174,5 @@ def make_skalaxc_integrator(
     weights = skalaxc.MolecularWeightsFactory(execution_space).get_instance()
     weights.modify_weights(load_balancer)
     return skalaxc.XCIntegratorFactory(execution_space).get_instance(
-        skalaxc.Functional(model), load_balancer
+        skalaxc.Functional(skalaxc.TorchScriptModel(model)), load_balancer
     )

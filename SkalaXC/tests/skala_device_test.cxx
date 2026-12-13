@@ -77,7 +77,7 @@ Result evaluate(const SkalaXC::RuntimeEnvironment& runtime,
   SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
       execution_space, timing_settings, batch_mode);
   auto integrator = integrator_factory.get_instance(
-      SkalaXC::functional_type(model), load_balancer);
+      SkalaXC::TorchScriptModel{model}, load_balancer);
   Result result = integrator.eval_exc_vxc(scalar_density, spin_density);
   if (repeat) result = integrator.eval_exc_vxc(scalar_density, spin_density);
   if (diagnostics) *diagnostics = integrator.diagnostics();
@@ -103,7 +103,7 @@ std::vector<double> evaluate_gradient(
   SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
       execution_space, SkalaXC::TimingSettings{}, batch_mode);
   auto integrator = integrator_factory.get_instance(
-      SkalaXC::functional_type(model), load_balancer);
+      SkalaXC::TorchScriptModel{model}, load_balancer);
   auto result = integrator.eval_exc_grad(scalar_density, spin_density);
   if (repeat) result = integrator.eval_exc_grad(scalar_density, spin_density);
   return result;
@@ -381,7 +381,7 @@ TEST_CASE("Skala CUDA traditional models survive repeated evaluation",
         .get_instance()
         .modify_weights(load_balancer);
     return SkalaXC::XCIntegratorFactory<Matrix>(space).get_instance(
-        SkalaXC::functional_type(model), load_balancer);
+        SkalaXC::TorchScriptModel{model}, load_balancer);
   };
 
   for (const std::string model : {"LDA", "PBE", "TPSS"}) {
@@ -525,7 +525,7 @@ TEST_CASE("Skala CUDA restores a non-default caller Torch stream",
         SkalaXC::ExecutionSpace::Device, SkalaXC::TimingSettings{},
         SkalaXC::DomainBatchMode::Aggressive);
     auto integrator = integrator_factory.get_instance(
-        SkalaXC::functional_type("PBE"), load_balancer);
+        SkalaXC::TorchScriptModel{"PBE"}, load_balancer);
     CHECK(c10::cuda::getCurrentCUDAStream(device_settings.device_id) ==
           caller_stream);
 

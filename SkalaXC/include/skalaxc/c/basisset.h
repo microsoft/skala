@@ -54,6 +54,19 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     int32_t normalize) SKALAXC_EXPORT;
 
 /**
+ * @brief Set the screening tolerance of an existing shell.
+ * @param basis Basis-set handle (set tolerances before creating the load
+ *              balancer).
+ * @param shell_index Zero-based shell index (in basis-set order).
+ * @param tolerance Finite radial screening threshold. A nonpositive value
+ *                  disables screening for this shell.
+ * @return SKALAXC_SUCCESS on success, or an error status.
+ */
+skalaxc_status_t skalaxc_basisset_set_shell_tolerance(
+    skalaxc_basisset_t basis, int64_t shell_index, double tolerance)
+    SKALAXC_EXPORT;
+
+/**
  * @brief Create a basis set from native arrays.
  * @param nshells Number of basis shells.
  * @param shell_l [nshells] Angular momentum per shell.

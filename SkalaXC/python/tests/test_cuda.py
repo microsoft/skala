@@ -71,7 +71,7 @@ def make_integrator(
     weights.modify_weights(load_balancer)
     return skalaxc.XCIntegratorFactory(
         execution_space, domain_batch_mode=batch_mode
-    ).get_instance(skalaxc.Functional(model), load_balancer)
+    ).get_instance(skalaxc.Functional(skalaxc.TorchScriptModel(model)), load_balancer)
 
 
 @pytest.mark.parametrize(

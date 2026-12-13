@@ -290,6 +290,30 @@ struct skalaxc_xc_integrator {
   std::unique_ptr<SkalaXC::detail::IntegratorCore> core;
 };
 
+namespace {
+
+template <typename Selector>
+skalaxc_status_t create_functional(const char* value,
+                                   skalaxc_functional_t* out) {
+  if (out) *out = nullptr;
+  if (!value || !out) {
+    set_error("null argument");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  if (*value == '\0') {
+    set_error("Functional name must not be empty");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  return translate_exceptions<true>([&] {
+    auto handle = std::make_unique<skalaxc_functional>(
+        skalaxc_functional{SkalaXC::functional_type(Selector{value})});
+    *out = handle.release();
+    return SKALAXC_SUCCESS;
+  });
+}
+
+}  // namespace
+
 extern "C" {
 
 const char* skalaxc_version(void) { return SkalaXC::version().data(); }
@@ -559,6 +583,24 @@ skalaxc_status_t skalaxc_basisset_from_arrays(
   });
 }
 
+skalaxc_status_t skalaxc_basisset_set_shell_tolerance(
+    skalaxc_basisset_t basis, int64_t shell_index, double tolerance) {
+  if (!basis) {
+    set_error("null argument");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  if (shell_index < 0 ||
+      static_cast<uint64_t>(shell_index) >= basis->basis.size()) {
+    set_error("shell index out of range");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  return translate_exceptions<true>([&] {
+    auto& shell = basis->basis[static_cast<std::size_t>(shell_index)];
+    shell.set_tolerance(tolerance);
+    return SKALAXC_SUCCESS;
+  });
+}
+
 #ifdef SKALAXC_HAS_HDF5
 skalaxc_status_t skalaxc_basisset_from_hdf5(const char* path, const char* dset,
                                             skalaxc_basisset_t* out) {
@@ -613,6 +655,26 @@ skalaxc_status_t skalaxc_molgrid_create_default(
     }
     auto mg = SkalaXC::MolGridFactory::create_default_molgrid(
         mol->mol, pruning, SkalaXC::BatchSize(batch_size), radial, atomic);
+    auto handle = std::make_unique<skalaxc_molgrid>(std::move(mg));
+    *out = handle.release();
+    return SKALAXC_SUCCESS;
+  });
+}
+
+skalaxc_status_t skalaxc_molgrid_create_default_with_sizes(
+    skalaxc_molecule_t mol, int32_t pruning, int64_t batch_size,
+    int32_t radial_quad, int64_t radial_size, int64_t angular_size,
+    skalaxc_molgrid_t* out) {
+  if (out) *out = nullptr;
+  if (!mol || !out) {
+    set_error("null argument");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  return translate_exceptions<true>([&] {
+    auto mg = SkalaXC::MolGridFactory::create_default_molgrid(
+        mol->mol, to_pruning(pruning), SkalaXC::BatchSize(batch_size),
+        to_radial_quad(radial_quad), SkalaXC::RadialSize(radial_size),
+        SkalaXC::AngularSize(angular_size));
     auto handle = std::make_unique<skalaxc_molgrid>(std::move(mg));
     *out = handle.release();
     return SKALAXC_SUCCESS;
@@ -692,17 +754,17 @@ void skalaxc_molecular_weights_destroy(skalaxc_molecular_weights_t mw) {
 
 skalaxc_status_t skalaxc_functional_create(const char* model,
                                            skalaxc_functional_t* out) {
-  if (out) *out = nullptr;
-  if (!model || !out) {
-    set_error("null argument");
-    return SKALAXC_INVALID_ARGUMENT;
-  }
-  return translate_exceptions([&] {
-    auto handle = std::make_unique<skalaxc_functional>(
-        skalaxc_functional{SkalaXC::functional_type(model)});
-    *out = handle.release();
-    return SKALAXC_SUCCESS;
-  });
+  return skalaxc_functional_create_torchscript(model, out);
+}
+
+skalaxc_status_t skalaxc_functional_create_torchscript(
+    const char* model, skalaxc_functional_t* out) {
+  return create_functional<SkalaXC::TorchScriptModel>(model, out);
+}
+
+skalaxc_status_t skalaxc_functional_create_conventional(
+    const char* name, skalaxc_functional_t* out) {
+  return create_functional<SkalaXC::ConventionalFunctional>(name, out);
 }
 
 void skalaxc_functional_destroy(skalaxc_functional_t func) { delete func; }

@@ -28,7 +28,9 @@
 #include <gauxc/util/mpi.hpp>
 #include <gauxc/xc_integrator/local_work_driver.hpp>
 #include <gauxc/xc_task.hpp>
+#include <integratorxx/quadratures/s2/lebedev_laikov.hpp>
 
+#include "conventional_driver.hpp"
 #include "host/atomic_domain_load_balancer.hpp"
 #include "host/eigen_types.hpp"
 #include "host/skala_host_driver.hpp"
@@ -43,6 +45,7 @@
 #include <cmath>
 #include <cstddef>
 #include <format>
+#include <limits>
 #include <memory>
 #include <utility>
 #include <vector>
@@ -183,7 +186,6 @@ constexpr double kShellCenterTolerance = 1e-6;
 // its radial function crosses this tolerance. The bounds below keep that walk
 // finite: it takes ~1/sqrt(alpha) steps, never ends if the radial peak stays
 // below the tolerance, and normalization overflows for extreme coefficients.
-constexpr double kGauXCShellTolerance = 1e-10;
 constexpr double kMinExponent = 1e-8;
 constexpr double kMaxExponent = 1e12;
 constexpr double kMinCoefficient = 1e-30;
@@ -246,7 +248,7 @@ void validate_basis(const BasisSet<double>& basis, const Molecule& mol,
       throw Exception(std::format(
           "Shell {} has contraction coefficients outside [{:.6f}, {:.6f}]", i,
           kMinCoefficient, kMaxCoefficient));
-    if (!s.normalized() && radial_peak < kGauXCShellTolerance)
+    if (!s.normalized() && radial_peak < Shell<double>::default_tolerance)
       throw Exception(
           std::format("Shell {} has an unnormalized radial function below the "
                       "shell tolerance",
@@ -268,6 +270,31 @@ GauXC::Molecule to_gauxc(const Molecule& mol) {
   return out;
 }
 
+void apply_shell_tolerance(GauXC::Shell<double>& shell, double tolerance) {
+  if (tolerance == Shell<double>::default_tolerance) return;
+  if (tolerance > 0) {
+    // GauXC's inward cutoff search has no lower bound. Check that its
+    // 0.01-bohr samples actually reach the threshold on the realized shell
+    // (after normalization); otherwise it can run forever past the origin.
+    auto coefficients = shell.coeff();
+    double r = 0;
+    for (int i = 0; i < shell.nprim(); ++i) {
+      coefficients[i] = std::abs(coefficients[i]);
+      const auto alpha = shell.alpha_data()[i];
+      r = std::max(
+          r, std::sqrt((-std::log(tolerance) + 0.5 * std::log(alpha)) / alpha));
+    }
+    while (GauXC::util::gau_rad_eval(shell.l(), shell.nprim(),
+                                     shell.alpha_data(), coefficients.data(),
+                                     r) < tolerance) {
+      r -= 0.01;
+      if (r < 0)
+        throw Exception("Shell tolerance exceeds the sampled radial function");
+    }
+  }
+  shell.set_shell_tolerance(tolerance);
+}
+
 // Shell centres must already have passed validate_basis.
 GauXC::BasisSet<double> to_gauxc(const BasisSet<double>& basis,
                                  const Molecule& mol) {
@@ -285,9 +312,10 @@ GauXC::BasisSet<double> to_gauxc(const BasisSet<double>& basis,
     }
     const Atom& atom = *atom_at(mol, s.O_data());
     GauXC::Shell<double>::cart_array O{atom.x, atom.y, atom.z};
-    out.push_back(GauXC::Shell<double>(
-        GauXC::PrimSize(nprim), GauXC::AngularMomentum(s.l()),
-        GauXC::SphericalType(s.pure()), alpha, coeff, O, s.normalized()));
+    out.emplace_back(GauXC::PrimSize(nprim), GauXC::AngularMomentum(s.l()),
+                     GauXC::SphericalType(s.pure()), alpha, coeff, O,
+                     s.normalized());
+    apply_shell_tolerance(out.back(), s.tolerance());
   }
   return out;
 }
@@ -472,9 +500,11 @@ MolGrid::~MolGrid() = default;
 MolGrid::MolGrid(MolGrid&&) noexcept = default;
 MolGrid& MolGrid::operator=(MolGrid&&) noexcept = default;
 
-MolGrid MolGridFactory::create_default_molgrid(
-    const Molecule& mol, PruningScheme pruning_scheme, BatchSize batch_size,
-    RadialQuad radial_quad, AtomicGridSizeDefault grid_size) {
+namespace {
+template <typename... Sizes>
+MolGrid make_molgrid(const Molecule& mol, PruningScheme pruning_scheme,
+                     BatchSize batch_size, RadialQuad radial_quad,
+                     Sizes... sizes) {
   try {
     if (batch_size.raw() <= 0)
       throw Exception("SkalaXC batch size must be positive");
@@ -482,7 +512,7 @@ MolGrid MolGridFactory::create_default_molgrid(
     GauXC::Molecule gmol = to_gauxc(mol);
     GauXC::MolGrid gmg = GauXC::MolGridFactory::create_default_molgrid(
         gmol, to_gauxc(pruning_scheme), GauXC::BatchSize(batch_size.raw()),
-        to_gauxc(radial_quad), to_gauxc(grid_size));
+        to_gauxc(radial_quad), sizes...);
     return detail::Access::make_molgrid(
         std::make_unique<MolGrid::Impl>(std::move(gmg)));
   } catch (const Exception&) {
@@ -490,6 +520,34 @@ MolGrid MolGridFactory::create_default_molgrid(
   } catch (const std::exception& e) {
     throw Exception(e.what());
   }
+}
+}  // namespace
+
+MolGrid MolGridFactory::create_default_molgrid(
+    const Molecule& mol, PruningScheme pruning_scheme, BatchSize batch_size,
+    RadialQuad radial_quad, AtomicGridSizeDefault grid_size) {
+  return make_molgrid(mol, pruning_scheme, batch_size, radial_quad,
+                      to_gauxc(grid_size));
+}
+
+MolGrid MolGridFactory::create_default_molgrid(
+    const Molecule& mol, PruningScheme pruning_scheme, BatchSize batch_size,
+    RadialQuad radial_quad, RadialSize radial_size, AngularSize angular_size) {
+  using Lebedev =
+      IntegratorXX::quadrature_traits<IntegratorXX::LebedevLaikov<double>>;
+  if (Lebedev::algebraic_order_by_npts(angular_size.raw()) < 0)
+    throw Exception("Unsupported Lebedev angular size");
+  // GauXC's pruning schemes split the radial shells into three regions.
+  const bool pruned = pruning_scheme != PruningScheme::Unpruned;
+  if (radial_size.raw() < (pruned ? 5 : 1))
+    throw Exception("Too few radial points for the selected pruning scheme");
+  if (radial_size.raw() >
+      std::numeric_limits<std::int32_t>::max() /
+          std::max<std::int64_t>(angular_size.raw(), pruned ? 50 : 1))
+    throw Exception("Atomic grid exceeds the supported point count");
+  return make_molgrid(mol, pruning_scheme, batch_size, radial_quad,
+                      GauXC::RadialSize(radial_size.raw()),
+                      GauXC::AngularSize(angular_size.raw()));
 }
 
 // ===========================================================================
@@ -697,8 +755,6 @@ std::unique_ptr<IntegratorCore> make_integrator_core(
     ExecutionSpace ex, const functional_type& func, const LoadBalancer& lb,
     TimingSettings timing_settings, DomainBatchMode domain_batch_mode) {
   try {
-    if (func.empty())
-      throw Exception("SkalaXC functional model must not be empty");
     const auto* lbimpl = Access::impl(lb);
     if (ex != lbimpl->ex)
       throw Exception(
@@ -712,14 +768,18 @@ std::unique_ptr<IntegratorCore> make_integrator_core(
           "SkalaXC XCIntegratorFactory requires modified weights; call "
           "MolecularWeights::modify_weights first");
     auto impl = std::make_unique<IntegratorCore::Impl>();
-    if (ex == ExecutionSpace::Host) {
+    if (func.is_conventional()) {
+      impl->driver = make_conventional_driver(
+          ex, lbimpl->lb, func.name(), lbimpl->device_id,
+          lbimpl->device_memory_fraction, timing_settings, domain_batch_mode);
+    } else if (ex == ExecutionSpace::Host) {
       impl->driver = std::make_unique<SkalaHostDriver>(
-          lbimpl->lb, lbimpl->raw_weights, func.model(), timing_settings,
+          lbimpl->lb, lbimpl->raw_weights, func.name(), timing_settings,
           domain_batch_mode);
     } else {
 #ifdef SKALAXC_HAS_CUDA
       impl->driver = std::make_unique<SkalaDeviceDriver>(
-          lbimpl->lb, lbimpl->raw_weights, func.model(), lbimpl->device_id,
+          lbimpl->lb, lbimpl->raw_weights, func.name(), lbimpl->device_id,
           lbimpl->device_memory_fraction, timing_settings, domain_batch_mode);
 #else
       throw Exception("SkalaXC was built without CUDA support");
@@ -738,4 +798,4 @@ std::unique_ptr<IntegratorCore> make_integrator_core(
 
 }  // namespace detail
 
-}  // namespace SkalaXC
+}  // namespace

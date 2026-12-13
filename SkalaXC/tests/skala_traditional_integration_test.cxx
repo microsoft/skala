@@ -345,7 +345,7 @@ SkalaResult evaluate_skala(const SkalaXC::RuntimeEnvironment& rt,
   auto mw = mw_factory.get_instance();
   mw.modify_weights(lb);
 
-  SkalaXC::functional_type func(model);
+  SkalaXC::TorchScriptModel func{model};
   SkalaXC::XCIntegratorFactory<Eigen::MatrixXd> integrator_factory(
       SkalaXC::ExecutionSpace::Host);
   auto integrator = integrator_factory.get_instance(func, lb);
@@ -378,6 +378,62 @@ std::uint64_t choose_seed(const GauXC::RuntimeEnvironment& rt) {
 }
 
 }  // namespace
+
+TEST_CASE("Conventional UKS on an explicitly sized grid matches GauXC",
+          "[skala][conventional]") {
+  const GauXC::RuntimeEnvironment rt{GAUXC_MPI_CODE(MPI_COMM_WORLD)};
+  const SkalaXC::RuntimeEnvironment skala_rt{SKALAXC_MPI_CODE(MPI_COMM_WORLD)};
+  const auto mol = make_molecule({{1, 0, 0, 0}, {1, 0, 0, 1.2}});
+  auto basis = GauXC::parse_basis(
+      mol, std::string(SKALAXC_TEST_BASIS_PATH) + "/cc-pvdz.g94",
+      GauXC::SphericalType(true));
+  const auto geometry = to_skala_molecule(mol);
+  auto shells = to_skala_basis(basis);
+  for (std::size_t i = 0; i < shells.size(); ++i) {
+    const double tolerance = (i % 2 == 0) ? 0.02 : 0.;
+    shells[i].set_tolerance(tolerance);
+    basis[i].set_shell_tolerance(tolerance);
+  }
+  auto reference_grid = GauXC::MolGridFactory::create_default_molgrid(
+      mol, GauXC::PruningScheme::Unpruned, GauXC::BatchSize(16),
+      GauXC::RadialQuad::MuraKnowles, GauXC::RadialSize(28),
+      GauXC::AngularSize(50));
+  auto grid = MolGridFactory::create_default_molgrid(
+      geometry, PruningScheme::Unpruned, BatchSize(16), RadialQuad::MuraKnowles,
+      RadialSize(28), AngularSize(50));
+  auto lb = LoadBalancerFactory(ExecutionSpace::Host)
+                .get_instance(skala_rt, geometry, grid, shells);
+  MolecularWeightsFactory(ExecutionSpace::Host, "Default")
+      .get_instance()
+      .modify_weights(lb);
+  XCIntegratorFactory<Eigen::MatrixXd> factory(ExecutionSpace::Host);
+  REQUIRE_THROWS_AS(
+      factory.get_instance(ConventionalFunctional{"not-a-functional"}, lb),
+      SkalaXC::Exception);
+  auto integrator = factory.get_instance(ConventionalFunctional{"BLYP"}, lb);
+  std::mt19937_64 rng(42);
+  const auto ps = random_spd(basis.nbf(), rng);
+  const auto pz = random_small_symmetric(ps, basis.nbf(), rng);
+  const auto ref = evaluate_reference(rt, mol, reference_grid, basis,
+                                      ExchCXX::Functional::BLYP, ps, pz);
+  const auto [exc, vs, vz] = integrator.eval_exc_vxc(ps, pz);
+  CHECK(rel_err(exc, ref.exc) < 1e-11);
+  CHECK(matrix_rel_err(vs, ref.vxc_scalar) < 1e-11);
+  CHECK(matrix_rel_err(vz, ref.vxc_z) < 1e-11);
+  const auto grad = integrator.eval_exc_grad(ps, pz);
+  REQUIRE(grad.size() == ref.gradient.size());
+  for (std::size_t i = 0; i < grad.size(); ++i)
+    CHECK(rel_err(grad[i], ref.gradient[i]) < 1e-11);
+  CHECK(integrator.diagnostics().timing(TimingMetric::ModelLoad).call_count ==
+        0);
+
+  Eigen::MatrixXd wrong(1, 1);
+  REQUIRE_THROWS_AS(integrator.eval_exc_vxc(ps, wrong), SkalaXC::Exception);
+  std::vector<double> wrong_gradient(1, 17.);
+  REQUIRE_THROWS_AS(integrator.eval_exc_grad(ps, pz, wrong_gradient),
+                    SkalaXC::Exception);
+  CHECK(wrong_gradient.front() == 17.);
+}
 
 TEST_CASE("Traditional density dumps support partial replay",
           "[skala][density-replay]") {

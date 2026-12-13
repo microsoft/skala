@@ -24,6 +24,40 @@ SKALA_1_1_REV1_CUDA_SHA256 = (
 )
 
 
+def test_conventional_functional_uses_explicit_grid_and_shell_tolerance() -> None:
+    with pytest.raises(skalaxc.SkalaXCError, match="empty"):
+        skalaxc.Functional(skalaxc.ConventionalFunctional(""))
+    molecule = skalaxc.Molecule()
+    molecule.append(skalaxc.Atom(1, 0.0, 0.0, 0.0))
+    shell = skalaxc.Shell(0, True, [1.0], [1.0], [0.0, 0.0, 0.0])
+    basis = skalaxc.BasisSet()
+    shell.set_tolerance(0.0)
+    basis.append(shell)
+    grid = skalaxc.MolGridFactory.create_default(
+        molecule, radial_size=24, angular_size=50
+    )
+    if skalaxc.MPI_ENABLED:
+        from mpi4py import MPI
+
+        runtime = skalaxc.RuntimeEnvironment(MPI.COMM_SELF)
+    else:
+        runtime = skalaxc.RuntimeEnvironment()
+    host = skalaxc.ExecutionSpace.HOST
+    lb = skalaxc.LoadBalancerFactory(host).get_instance(runtime, molecule, grid, basis)
+    skalaxc.MolecularWeightsFactory(host).get_instance().modify_weights(lb)
+    xc = skalaxc.XCIntegratorFactory(host).get_instance(
+        skalaxc.Functional(skalaxc.ConventionalFunctional("BLYP")), lb
+    )
+    energy, _, _ = xc.eval_exc_vxc(np.array([[1.0]]), np.array([[0.2]]))
+    assert energy < 0
+    assert xc.diagnostics().points == 24 * 50
+    assert xc.diagnostics().model_batches == 0
+    with pytest.raises(skalaxc.SkalaXCError, match="angular size"):
+        skalaxc.MolGridFactory.create_default(molecule, radial_size=24, angular_size=51)
+    with pytest.raises(skalaxc.SkalaXCError, match="finite"):
+        shell.set_tolerance(float("nan"))
+
+
 def test_cuda_version_compatibility_uses_major_family() -> None:
     assert skalaxc._cuda_versions_compatible("13.3.73", "13.0")
     assert skalaxc._cuda_versions_compatible("12.9", "12.1")
@@ -75,7 +109,7 @@ def build_integrator(
     ).get_instance()
     weights.modify_weights(load_balancer)
     return skalaxc.XCIntegratorFactory(skalaxc.ExecutionSpace.HOST).get_instance(
-        skalaxc.Functional(model), load_balancer
+        skalaxc.Functional(skalaxc.TorchScriptModel(model)), load_balancer
     )
 
 

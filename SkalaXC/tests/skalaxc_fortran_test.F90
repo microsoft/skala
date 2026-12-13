@@ -104,6 +104,8 @@ program skalaxc_fortran_test
    total = total + 1
    failures = failures + run_native_case(.true., 'arrays')
    total = total + 1
+   failures = failures + run_native_case(.true., 'conventional BLYP', conventional='BLYP')
+   total = total + 1
 
    failures = failures + run_handle_lifecycle_case()
    total = total + 1
@@ -248,9 +250,10 @@ contains
       end if
    end function run_handle_lifecycle_case
 
-   integer function run_native_case(use_arrays, name) result(rc)
+   integer function run_native_case(use_arrays, name, conventional) result(rc)
       logical, intent(in) :: use_arrays
       character(len=*), intent(in) :: name
+      character(len=*), intent(in), optional :: conventional
       type(skalaxc_runtime_environment_t) :: rt
       type(skalaxc_molecule_t)            :: mol
       type(skalaxc_basisset_t)            :: basis
@@ -340,6 +343,12 @@ contains
       end if
       if (status /= SKALAXC_SUCCESS) goto 100
 
+      status = basis%set_shell_tolerance(0_c_int64_t, 1e-12_c_double)
+      if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
+      status = basis%set_shell_tolerance(2_c_int64_t, 1e-12_c_double)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      status = basis%set_shell_tolerance(3_c_int64_t, 1e-12_c_double)
+      if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
 #ifdef SKALAXC_HAS_MPI
       status = skalaxc_runtime_environment_create(rt, MPI_COMM_WORLD)
 #else
@@ -353,16 +362,27 @@ contains
       runtime_size = rt%comm_size()
       if (runtime_rank /= world_rank .or. runtime_size /= world_size) goto 100
 #endif
-      status = mg%create_default(mol)
+      status = mg%create_default(mol, skalaxc_pruningscheme%unpruned, 128_c_int64_t, &
+                                 skalaxc_radialquad%mura_knowles, 35_c_int64_t, 110_c_int64_t)
       if (status /= SKALAXC_SUCCESS) goto 100
+      ! A failed replacement must leave the preceding grid usable.
+      status = mg%create_default(mol, skalaxc_pruningscheme%unpruned, 128_c_int64_t, &
+                                 skalaxc_radialquad%mura_knowles, 0_c_int64_t, 110_c_int64_t)
+      if (status == SKALAXC_SUCCESS) goto 100
       status = lb%create(skalaxc_executionspace%host, rt, mol, mg, basis)
       if (status /= SKALAXC_SUCCESS) goto 100
       status = mw%create(skalaxc_executionspace%host, skalaxc_xcweightalg%ssf)
       if (status /= SKALAXC_SUCCESS) goto 100
       status = mw%modify_weights(lb)
       if (status /= SKALAXC_SUCCESS) goto 100
-      status = func%create('LDA')
+      if (present(conventional)) then
+         status = func%create_conventional(conventional)
+      else
+         status = func%create_torchscript('LDA')
+      end if
       if (status /= SKALAXC_SUCCESS) goto 100
+      status = func%create_conventional('')
+      if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
       status = xc%create(skalaxc_executionspace%host, func, lb)
       if (status /= SKALAXC_SUCCESS) goto 100
 
@@ -371,7 +391,7 @@ contains
       status = xc%eval_exc_vxc_uks(Ps, Pz, VXCs, VXCz, exc)
       if (status /= SKALAXC_SUCCESS) goto 100
       ! Check the results now: output arguments are undefined after a failing call.
-      if (.not. ieee_is_finite(exc) .or. .not. all(ieee_is_finite(VXCs)) .or. &
+      if (.not. ieee_is_finite(exc) .or. exc >= 0.0_c_double .or. .not. all(ieee_is_finite(VXCs)) .or. &
           .not. all(ieee_is_finite(VXCz))) goto 100
       if (abs(VXCs(2) - VXCs(3)) >= 1e-10_c_double .or. &
           abs(VXCz(2) - VXCz(3)) >= 1e-10_c_double) goto 100
