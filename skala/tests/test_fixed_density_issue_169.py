@@ -37,11 +37,11 @@ Keys follow execution order within each group. Compare the same keys on each
 platform; SHA-256 attributes identify bitwise changes before reading large arrays.
 These are model-layer boundaries, not individual PyTorch primitive operations.
 
-The radial-precision A/B uses fresh FP32 and ``radial_fp64`` traces of the same
-rev1 weights. Only the radial layer promotes its squared-distance input and
-computes in FP64; its output is cast back to FP32. For each trace, four calls
+The precision comparison uses fresh FP32, radial-only FP64, and full FP64 traces
+of the same rev1 weights. The radial-only variant casts its output back to FP32;
+the full FP64 variant keeps the entire model in double precision. For each trace, four calls
 record the isolated radial outputs, frozen-feature energies and derivatives, and
-the full helium UKS potential. The Linux workflow also runs this A/B on macOS ARM
+the full helium UKS potential. The Linux workflow also runs these cases on macOS ARM
 and publishes the same-commit comparison in the ARM job summary. It measures the
 gap without assuming that changing precision improves agreement.
 """
@@ -265,7 +265,7 @@ def _replay_eager(root: Path, *, fp64: bool) -> None:
         )
 
 
-@pytest.mark.parametrize("precision", ["fp32", "radial_fp64"])
+@pytest.mark.parametrize("precision", ["fp32", "radial_fp64", "fp64"])
 def test_radial_precision_comparison(
     precision: str, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
@@ -274,17 +274,18 @@ def test_radial_precision_comparison(
 
     with _single_threaded_float64():
         functional = _load_control_trace(precision)
-        assert all(p.dtype == torch.float32 for p in functional.parameters())
+        model_dtype = torch.float64 if precision == "fp64" else torch.float32
+        assert all(p.dtype == model_dtype for p in functional.parameters())
         radial = functional._traced_model.radial_basis
         with h5py.File(
             Path(__file__).with_name("data") / "issue_169_layer_probes.h5"
         ) as probes:
             probe = probes["radial_basis"]
-            x = torch.from_numpy(probe["input"][...]).requires_grad_()
-            g = torch.from_numpy(probe["incoming_gradient"][...])
+            x = torch.from_numpy(probe["input"][...]).to(model_dtype).requires_grad_()
+            g = torch.from_numpy(probe["incoming_gradient"][...]).to(model_dtype)
             ref = torch.from_numpy(probe["reference_output"][...]).float()
             (temps,) = radial.buffers()
-            dtype = torch.float64 if precision == "radial_fp64" else torch.float32
+            dtype = torch.float32 if precision == "fp32" else torch.float64
             torch.testing.assert_close(
                 temps, torch.from_numpy(probe["temps"][...]).to(dtype), rtol=0, atol=0
             )
@@ -293,7 +294,7 @@ def test_radial_precision_comparison(
         radial_gradients: list[torch.Tensor] = []
         for _ in range(EVALUATIONS):
             y = radial(x)
-            assert y.dtype == torch.float32
+            assert y.dtype == model_dtype
             (dx,) = torch.autograd.grad(y, x, g)
             radial_outputs.append(y.detach())
             radial_gradients.append(dx)

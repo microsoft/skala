@@ -49,18 +49,19 @@ def main() -> None:
     parser.add_argument("x86", type=Path)
     parser.add_argument("arm", type=Path)
     args = parser.parse_args()
-    baseline = _gaps(args.x86, args.arm, "fp32")
-    mixed = _gaps(args.x86, args.arm, "radial_fp64")
-    print("### Maximum absolute Linux x86 vs macOS ARM differences\n")
-    print(
-        "| Observable | FP32, call 1 | Radial FP64, call 1 | FP32, calls 2–4 | Radial FP64, calls 2–4 |"
+    baseline, mixed, full = (
+        _gaps(args.x86, args.arm, precision)
+        for precision in ("fp32", "radial_fp64", "fp64")
     )
+    print("### Maximum absolute Linux x86 vs macOS ARM differences\n")
+    print("| Observable | Calls | FP32 | Radial-only FP64 | Full FP64 |")
     print("|---|---:|---:|---:|---:|")
-    for key, (first, repeat) in baseline.items():
-        mixed_first, mixed_repeat = mixed[key]
-        print(
-            f"| `{key}` | {first:.6g} | {mixed_first:.6g} | {repeat:.6g} | {mixed_repeat:.6g} |"
-        )
+    for key in baseline:
+        for index, calls in enumerate(("1", "2–4")):
+            print(
+                f"| `{key}` | {calls} | {baseline[key][index]:.6g} "
+                f"| {mixed[key][index]:.6g} | {full[key][index]:.6g} |"
+            )
 
 
 if __name__ == "__main__":

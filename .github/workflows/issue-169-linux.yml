@@ -86,14 +86,14 @@ jobs:
         path: ${{ runner.temp }}/issue-169-model/isolated_*.npz
         if-no-files-found: error
 
-    - name: Run radial precision A/B on x86
+    - name: Run FP32, radial-only FP64 and full FP64 UKS tests on x86
       id: radial
       if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
       run: >-
         pytest -v -s --basetemp="$RUNNER_TEMP/radial-ab"
         skala/tests/test_fixed_density_issue_169.py::test_radial_precision_comparison
 
-    - name: Upload x86 radial precision A/B
+    - name: Upload x86 UKS precision results
       id: radial_archive
       if: ${{ !cancelled() && steps.radial.outcome == 'success' }}
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -103,9 +103,9 @@ jobs:
         if-no-files-found: error
 
   compare-radial-arm:
-    name: Compare radial precision on macOS ARM against Linux x86
+    name: Compare UKS precision on macOS ARM against Linux x86
     needs: test
-    # The independent cold-call diagnostics can fail even when the A/B data is valid.
+    # The independent cold-call diagnostics can fail even when the precision data is valid.
     if: ${{ !cancelled() && needs.test.outputs.radial_archive != '' }}
     runs-on: macos-15
     steps:
@@ -115,7 +115,7 @@ jobs:
     - uses: ./.github/actions/setup-pixi
       with:
         environment: issue-169-arm
-    - name: Run radial precision A/B on ARM
+    - name: Run FP32, radial-only FP64 and full FP64 UKS tests on ARM
       run: >-
         pytest -v -s --basetemp="$RUNNER_TEMP/radial-ab"
         skala/tests/test_fixed_density_issue_169.py::test_radial_precision_comparison
