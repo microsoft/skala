@@ -37,3 +37,63 @@ jobs:
 
     - name: Run model unit tests
       run: pytest -v model/tests/test_model.py model/tests/test_utils.py
+
+    - name: Test numerical contract boundaries
+      run: pytest -v model/tests/test_platform_contract.py -k inclusive_bound
+
+  export-contract:
+    # Never run fork PR code on the self-hosted GPU. The ordinary unit tests above still run.
+    if: >-
+      github.ref == 'refs/heads/main' ||
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
+    name: Model contract (${{ matrix.platform }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {platform: x86, runner: ubuntu-latest, device: cpu, environment: default}
+          - {platform: arm, runner: macos-15, device: cpu, environment: default}
+          - {platform: gpu, runner: microsoft-skala-small-gpu-pool, device: cuda, environment: gpu-cuda12-torch213}
+    runs-on: ${{ matrix.runner }}
+    env:
+      OMP_NUM_THREADS: 1
+      MKL_NUM_THREADS: 1
+      OPENBLAS_NUM_THREADS: 1
+      VECLIB_MAXIMUM_THREADS: 1
+      SKALA_CONTRACT_DEVICE: ${{ matrix.device }}
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - uses: ./.github/actions/setup-pixi
+      with:
+        environment: ${{ matrix.environment }}
+        pixi-bin-path: ${{ matrix.device == 'cuda' && format('{0}/bin/pixi', runner.temp) || '' }}
+        post-cleanup: ${{ matrix.device == 'cuda' }}
+    - name: Evaluate published model
+      run: >-
+        pytest -v --basetemp="$RUNNER_TEMP/model-contract"
+        model/tests/test_platform_contract.py::test_published_model_outputs
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: model-contract-${{ matrix.platform }}
+        path: ${{ runner.temp }}/model-contract/outputs.npz
+        if-no-files-found: error
+
+  compare-contract:
+    name: Check pairwise numerical contract
+    needs: export-contract
+    if: ${{ !cancelled() && needs.export-contract.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+    - uses: ./.github/actions/setup-pixi
+      with:
+        environment: default
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      with:
+        pattern: model-contract-*
+        path: ${{ runner.temp }}/model-contract
+    - name: Compare forward values and input gradients
+      shell: bash
+      run: |
+        set -o pipefail
+        python model/tests/compare_platform_outputs.py "$RUNNER_TEMP/model-contract" | tee -a "$GITHUB_STEP_SUMMARY"
