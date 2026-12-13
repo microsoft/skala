@@ -10,11 +10,11 @@ import pytest
 import torch
 from model.tests.compare_platform_outputs import (
     BACKWARD_ATOL,
-    FEATURES,
     FORWARD_ATOL,
     PLATFORMS,
     compare,
     expected_shapes,
+    load_features,
     load_outputs,
 )
 from skala.features import Feature
@@ -29,11 +29,10 @@ def test_published_model_outputs(tmp_path_factory: pytest.TempPathFactory) -> No
         "Contract requires the pinned published checkpoint"
     )
     model = artifact.load(device).eval()
-    with np.load(FEATURES, allow_pickle=False) as fixture:
-        features = {
-            Feature(key): torch.from_numpy(value).to(device)
-            for key, value in fixture.items()
-        }
+    features = {
+        Feature(key): torch.from_numpy(value).to(device)
+        for key, value in load_features().items()
+    }
     assert set(features) == set(model.features)
     inputs = {
         k: v.requires_grad_() for k, v in features.items() if v.is_floating_point()

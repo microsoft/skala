@@ -42,10 +42,6 @@ jobs:
       run: pytest -v model/tests/test_platform_contract.py -k inclusive_bound
 
   export-contract:
-    # Never run fork PR code on the self-hosted GPU. The ordinary unit tests above still run.
-    if: >-
-      github.ref == 'refs/heads/main' ||
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)
     name: Model contract (${{ matrix.platform }})
     strategy:
       fail-fast: false

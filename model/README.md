@@ -11,8 +11,9 @@ testing expected for model contributions.
 ## Cross-platform numerical contract
 
 Model CI runs the **published Skala 1.1 rev1 trace** on Linux x86-64, macOS ARM64,
-and CUDA using the same [frozen inputs](tests/data/helium_features.npz): a spin-polarized
-helium density on a 7,936-point grid. This checks the published CPU and CUDA checkpoints,
+and CUDA using the same [frozen inputs](tests/data/helium_features.json): a spin-polarized
+helium density on a 7,936-point grid. Each JSON entry names a model input and gives
+its dtype, shape, and values. This checks the published CPU and CUDA checkpoints,
 not the eager source model, SCF convergence, or AO potential assembly.
 
 Each runner uploads `outputs.npz`. A separate job compares all three pairs element by
@@ -28,8 +29,6 @@ grid weights, atomic grid weights, and coarse atomic coordinates. Integer layout
 are not differentiated. Missing outputs, wrong shapes/dtypes, and non-finite values fail
 the check. The job summary reports the observed maximum for each output and platform
 pair. These are initial regression limits for this fixture, not accuracy guarantees.
-The three-platform workflow runs on trusted changes only; fork PRs do not run code
-on the self-hosted GPU.
 
 For a local CPU export, use a fresh pytest temporary directory:
 

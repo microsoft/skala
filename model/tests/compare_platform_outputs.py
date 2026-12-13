@@ -3,30 +3,42 @@
 """Check the published model's pairwise numerical contract on fixed helium inputs."""
 
 import argparse
+import json
 from itertools import combinations
 from pathlib import Path
 
 import numpy as np
 from numpy.typing import NDArray
 
-FEATURES = Path(__file__).with_name("data") / "helium_features.npz"
+FEATURES = Path(__file__).with_name("data") / "helium_features.json"
 FORWARD_ATOL = 1e-5
 BACKWARD_ATOL = 1e-4
 PLATFORMS = ("x86", "arm", "gpu")
 
 
+def load_features() -> dict[str, NDArray[np.float64] | NDArray[np.int64]]:
+    """Reconstruct the frozen input tensors, including the empty atomic layout tensor."""
+    with FEATURES.open(encoding="utf-8") as fixture:
+        return {
+            name: np.asarray(tensor["values"], dtype=tensor["dtype"]).reshape(
+                tensor["shape"]
+            )
+            for name, tensor in json.load(fixture).items()
+        }
+
+
 def expected_shapes() -> dict[str, tuple[int, ...]]:
     """Return the scalar, grid, and floating-input gradient shapes for the fixture."""
-    with np.load(FEATURES, allow_pickle=False) as features:
-        return {
-            "energy": (),
-            "energy_density": features["grid_weights"].shape,
-            **{
-                f"dE_d{name}": value.shape
-                for name, value in features.items()
-                if np.issubdtype(value.dtype, np.floating)
-            },
-        }
+    features = load_features()
+    return {
+        "energy": (),
+        "energy_density": features["grid_weights"].shape,
+        **{
+            f"dE_d{name}": value.shape
+            for name, value in features.items()
+            if np.issubdtype(value.dtype, np.floating)
+        },
+    }
 
 
 def load_outputs(path: Path) -> dict[str, NDArray[np.float64]]:
