@@ -78,16 +78,50 @@ TEST_CASE("Shell realization searches only at its selected tolerance",
   };
   const auto exact = std::sqrt(std::log(1e3));
   auto shell = weak_shell(1e-15);
-  CHECK(shell.cutoff_radius() >= exact);
-  CHECK(shell.cutoff_radius() <= exact + 0.01);
+  CHECK(std::abs(shell.cutoff_radius() - exact) < 1e-11);
   CHECK(std::isinf(weak_shell(0.).cutoff_radius()));
   auto deferred = weak_shell(Shell<double>::default_tolerance);
   deferred.set_tolerance(1e-15);
   CHECK(deferred.cutoff_radius() == shell.cutoff_radius());
+}
 
-  const Shell<double> narrow(PrimSize{1}, AngularMomentum{1}, SphericalType{1},
-                             {1e12}, {1.}, {}, false);
-  CHECK_THROWS_AS(narrow.cutoff_radius(), Exception);
+TEST_CASE("A tight shell cutoff is the outer crossing at its own length scale",
+          "[skala][settings]") {
+  const Shell<double> p(PrimSize{1}, AngularMomentum{1}, SphericalType{1},
+                        {1e12}, {1.}, {}, false);
+  const double r = p.cutoff_radius();
+  CHECK(r > std::sqrt(0.5 / 1e12));  // On the decaying side of the peak.
+  CHECK(std::abs(r * std::exp(-1e12 * r * r) / 1e-10 - 1.) < 1e-10);
+
+  const Shell<double> s(PrimSize{1}, AngularMomentum{0}, SphericalType{1},
+                        {1e6}, {1.}, {}, false);
+  CHECK(std::abs(s.cutoff_radius() - std::sqrt(-std::log(1e-10) / 1e6)) <
+        1e-14);
+}
+
+TEST_CASE("A contracted shell can cross its tolerance between primitive peaks",
+          "[skala][settings]") {
+  // Both primitive peak radii give a contracted value below 0.55,
+  // but the contraction reaches 0.573 near r=0.506.
+  const Shell<double> p(PrimSize{2}, AngularMomentum{1}, SphericalType{1},
+                        {1., 4.}, {1., -1.}, {}, false, 0.55);
+  const double r = p.cutoff_radius();
+  CHECK(r > 0.5064);
+  CHECK(std::abs(r * (std::exp(-r * r) + std::exp(-4 * r * r)) - 0.55) < 1e-11);
+}
+
+TEST_CASE(
+    "Disabling screening does not admit non-finite normalized coefficients",
+    "[skala][settings]") {
+  CHECK_THROWS_AS((Shell<double>{PrimSize{2},
+                                 AngularMomentum{0},
+                                 SphericalType{1},
+                                 {1., 1.},
+                                 {1., -1.},
+                                 {},
+                                 true,
+                                 0.}),
+                  Exception);
 }
 
 TEST_CASE("functional_type carries a model selector", "[skala][settings]") {

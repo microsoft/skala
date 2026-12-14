@@ -1,7 +1,18 @@
 diff --git a/gauxc/shell.hpp b/gauxc/shell.hpp
 --- a/gauxc/shell.hpp
 +++ b/gauxc/shell.hpp
-@@ -137,7 +137,9 @@ public:
+@@ -24,3 +24,4 @@
+ #include <gauxc/gauxc_config.hpp>
+ #include <gauxc/util/contiguous_container_data.hpp>
++#include <gauxc/util/skalaxc_shell_cutoff.hpp>
+ #include <gauxc/util/gau_rad_eval.hpp>
+@@ -128,4 +129,4 @@
+ #else
+-    cutoff_radius_ = util::gau_rad_cutoff( l_, nprim_, alpha_.data(),
++    cutoff_radius_ = util::bounded_shell_cutoff( l_, nprim_, alpha_.data(),
+       coeff_.data(), shell_tolerance_ );
+ #endif
+@@ -137,7 +138,9 @@ public:
    Shell( PrimSize nprim, AngularMomentum l, SphericalType pure,
 -    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true ) :
 +    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true,
@@ -13,31 +24,3 @@ diff --git a/gauxc/shell.hpp b/gauxc/shell.hpp
 
      if(nprim_ > static_cast<int32_t>(detail::shell_nprim_max)) {
        std::ostringstream oss;
-diff --git a/gauxc/util/gau_rad_eval.hpp b/gauxc/util/gau_rad_eval.hpp
---- a/gauxc/util/gau_rad_eval.hpp
-+++ b/gauxc/util/gau_rad_eval.hpp
-@@ -12,6 +12,7 @@
- #pragma once
- #include <cmath>
- #include <cstddef>
-+#include <stdexcept>
- #include <vector>
-
- namespace GauXC {
-@@ -47,5 +48,7 @@ T gau_rad_cutoff( int32_t l, int32_t nprim, const T* alpha, const T* coeff, T to
-   std::vector<T> abs_coeff( coeff, coeff + nprim );
-   for( auto& x : abs_coeff ) x = std::abs(x);
-   double rad_eval = gau_rad_eval(l, nprim, alpha, abs_coeff.data(), r);
-+  if (!std::isfinite(rad_eval))
-+    throw std::domain_error("Non-finite radial shell function");
-
-   const double step = 0.01;
-@@ -59,6 +62,8 @@ T gau_rad_cutoff( int32_t l, int32_t nprim, const T* alpha, const T* coeff, T to
-     // Walk to the right
-     while( rad_eval < tol ) {
-       r = r - step;
-+      if (r < 0.)
-+        throw std::domain_error("Shell tolerance exceeds the sampled radial function");
-       rad_eval = gau_rad_eval(l, nprim, alpha, abs_coeff.data(), r);
-     }
-     // Correct for the extra step

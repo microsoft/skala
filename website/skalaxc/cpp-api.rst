@@ -81,6 +81,8 @@ The first cutoff calculation uses this value, not the default.
 The default radial threshold is ``1e-10``; a finite nonpositive value
 disables shell screening (infinite radius). Build a new load balancer to use
 the updated screening; existing load balancers retain their snapshot.
+Disabling screening does not disable validation: a shell whose normalization
+produces non-finite coefficients is rejected.
 
 The complete public declarations are maintained with the implementation:
 

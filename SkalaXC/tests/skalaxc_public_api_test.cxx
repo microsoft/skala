@@ -493,7 +493,7 @@ std::vector<NamedCheck> check_input_validation(const std::string& fixture) {
        throws_skala_exception([&] { (void)with_shell(-1, exponent, center); })},
       {"excessive angular momentum rejected",
        throws_skala_exception([&] { (void)with_shell(9, exponent, center); })},
-      // GauXC's cutoff search never terminates for these shells.
+      // These shells violate the supported exponent and coefficient bounds.
       {"tiny exponent rejected",
        basis_throws(with_shell(shell.l(), 1e-14, center))},
       {"zero contraction coefficients rejected",

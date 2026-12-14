@@ -919,6 +919,35 @@ static int run_malformed_input_contracts(int* total) {
     ++*total;
   }
 
+  {
+    const double alpha = 1e6, coeff = 1.;
+    double radius = 0.;
+    const int passed =
+        skalaxc_basisset_add_shell_with_tolerance(basis, 0, 1, center, 1,
+                                                  &alpha, &coeff, 0,
+                                                  1e-8) == SKALAXC_SUCCESS &&
+        skalaxc_basisset_shell_cutoff_radius(basis, 1, &radius) ==
+            SKALAXC_SUCCESS &&
+        fabs(radius - sqrt(-log(1e-8) / alpha)) < 1e-14 &&
+        skalaxc_basisset_add_shell_with_tolerance(
+            basis, 0, 1, center, 1, &alpha, &coeff, 0, 0.) == SKALAXC_SUCCESS &&
+        skalaxc_basisset_shell_cutoff_radius(basis, 2, &radius) ==
+            SKALAXC_SUCCESS &&
+        isinf(radius) && radius > 0.;
+    printf("[%s] C initial shell tolerance and cutoff radius\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+    failures +=
+        check_malformed("cutoff radius for a nonexistent shell",
+                        skalaxc_basisset_shell_cutoff_radius(basis, 3, &radius),
+                        1, "shell index", total);
+    failures +=
+        check_malformed("null cutoff radius output",
+                        skalaxc_basisset_shell_cutoff_radius(basis, 0, NULL), 1,
+                        "null argument", total);
+  }
+
   skalaxc_grid_settings_default(&grid);
   grid.batch_size = 0;
   {

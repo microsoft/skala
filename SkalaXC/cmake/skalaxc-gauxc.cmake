@@ -21,7 +21,8 @@ set(SKALAXC_GAUXC_SOURCE_DIR "" CACHE PATH
     "Use this GauXC source tree instead of fetching the pinned revision")
 
 # The GauXC commit SkalaXC is validated against.
-set(SKALAXC_GAUXC_GIT_TAG "f8f11be83d8916772cdc822f8568ac5da7684b5f"
+set(_skalaxc_validated_gauxc_revision "f8f11be83d8916772cdc822f8568ac5da7684b5f")
+set(SKALAXC_GAUXC_GIT_TAG "${_skalaxc_validated_gauxc_revision}"
     CACHE STRING "GauXC commit to fetch")
 
 # GauXC build options. Master has no ONEDFT/skala option -- SkalaXC provides the
@@ -200,29 +201,30 @@ endif()
 # Keep the requested source path distinct from the acquired checkout.
 set(SKALAXC_GAUXC_RESOLVED_SOURCE_DIR "${_skalaxc_gauxc_source_dir}")
 #
-# Until GauXC accepts the tolerance in its constructor, compile against two
-# patched build-tree headers. Use the same definitions in every translation unit.
+# Use the same patched shell and cutoff search in every translation unit.
 function(_skalaxc_patch_shell_headers)
   find_package(Git REQUIRED)
   set(patch "${CMAKE_CURRENT_LIST_DIR}/gauxc-shell-tolerance.patch")
   set(work "${CMAKE_CURRENT_BINARY_DIR}/gauxc-shell-patch")
-  set(include "${CMAKE_CURRENT_BINARY_DIR}/gauxc-shell-include")
-  set(headers gauxc/shell.hpp gauxc/util/gau_rad_eval.hpp)
+  set(include "${work}/include")
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch}")
-  foreach(header IN LISTS headers)
-    configure_file("${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/include/${header}"
-                   "${work}/${header}" COPYONLY)
-  endforeach()
+  configure_file("${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/include/gauxc/shell.hpp"
+                 "${work}/gauxc/shell.hpp" COPYONLY)
   execute_process(
     COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
-            "${GIT_EXECUTABLE}" apply --no-index --whitespace=nowarn "${patch}"
+            "${GIT_EXECUTABLE}" apply --no-index --whitespace=fix "${patch}"
     WORKING_DIRECTORY "${work}"
-    COMMAND_ERROR_IS_FATAL ANY)
-  foreach(header IN LISTS headers)
-    get_filename_component(directory "${include}/${header}" DIRECTORY)
-    file(MAKE_DIRECTORY "${directory}")
-    file(COPY_FILE "${work}/${header}" "${include}/${header}" ONLY_IF_DIFFERENT)
-  endforeach()
+    RESULT_VARIABLE status ERROR_VARIABLE error)
+  if(NOT status EQUAL 0)
+    message(FATAL_ERROR
+      "Cannot apply SkalaXC's shell screening patch to ${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}. "
+      "Use an unmodified GauXC checkout at ${_skalaxc_validated_gauxc_revision}, "
+      "or unset SKALAXC_GAUXC_SOURCE_DIR and SKALAXC_GAUXC_GIT_TAG to fetch "
+      "the validated revision.\n${error}")
+  endif()
+  configure_file("${CMAKE_CURRENT_LIST_DIR}/gauxc-shell-cutoff.hpp"
+                 "${include}/gauxc/util/skalaxc_shell_cutoff.hpp" COPYONLY)
+  file(COPY_FILE "${work}/gauxc/shell.hpp" "${include}/gauxc/shell.hpp" ONLY_IF_DIFFERENT)
   target_include_directories(gauxc BEFORE PUBLIC "$<BUILD_INTERFACE:${include}>")
 endfunction()
 _skalaxc_patch_shell_headers()

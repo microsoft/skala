@@ -190,8 +190,7 @@ void activate_cuda_device(types::DeviceId device_id) {
 // on it); this tolerance only absorbs input round-off. Matching shells are
 // snapped to the atom's exact coordinates because GauXC matches them exactly.
 constexpr double kShellCenterTolerance = 1e-6;
-// Bound the cost of GauXC's radial cutoff search for diffuse shells and
-// keep extreme coefficients out of its normalization.
+// Keep extreme exponents and coefficients out of shell normalization.
 constexpr double kMinExponent = 1e-8;
 constexpr double kMaxExponent = 1e12;
 constexpr double kMinCoefficient = 1e-30;
