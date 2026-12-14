@@ -54,6 +54,26 @@ std::string cuda_skala_model() {
   return std::string(SKALAXC_MODEL_PATH) + "/skala-1.1-cuda.fun";
 }
 
+SkalaXC::XCIntegrator<Matrix> make_integrator(
+    const SkalaXC::RuntimeEnvironment& runtime,
+    SkalaXC::ExecutionSpace execution_space, const SkalaXC::Molecule& molecule,
+    const SkalaXC::BasisSet<double>& basis,
+    const SkalaXC::functional_type& functional,
+    SkalaXC::AtomicGridSizeDefault grid_size,
+    SkalaXC::DomainBatchMode batch_mode =
+        SkalaXC::DomainBatchMode::Conservative,
+    SkalaXC::TimingSettings timing = {}) {
+  auto grid = SkalaXC::test::make_molgrid(molecule, grid_size);
+  auto lb = SkalaXC::LoadBalancerFactory(execution_space)
+                .get_instance(runtime, molecule, grid, basis);
+  SkalaXC::MolecularWeightsFactory(execution_space, "Default")
+      .get_instance()
+      .modify_weights(lb);
+  return SkalaXC::XCIntegratorFactory<Matrix>(execution_space, timing,
+                                              batch_mode)
+      .get_instance(functional, lb);
+}
+
 Result evaluate(const SkalaXC::RuntimeEnvironment& runtime,
                 SkalaXC::ExecutionSpace execution_space,
                 const SkalaXC::Molecule& molecule,
@@ -64,20 +84,11 @@ Result evaluate(const SkalaXC::RuntimeEnvironment& runtime,
                     SkalaXC::DomainBatchMode::Conservative,
                 SkalaXC::TimingSettings timing_settings = {},
                 SkalaXC::DiagnosticsSnapshot* diagnostics = nullptr) {
-  auto grid = SkalaXC::test::make_molgrid(
-      molecule, SkalaXC::AtomicGridSizeDefault::UltraFineGrid);
-  SkalaXC::LoadBalancerFactory load_balancer_factory(execution_space,
-                                                     "Default");
-  auto load_balancer =
-      load_balancer_factory.get_instance(runtime, molecule, grid, basis);
-  SkalaXC::MolecularWeightsFactory weights_factory(
-      execution_space, "Default", SkalaXC::MolecularWeightsSettings{});
-  weights_factory.get_instance().modify_weights(load_balancer);
-
-  SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
-      execution_space, timing_settings, batch_mode);
-  auto integrator = integrator_factory.get_instance(
-      SkalaXC::TorchScriptModel{model}, load_balancer);
+  auto integrator =
+      make_integrator(runtime, execution_space, molecule, basis,
+                      SkalaXC::TorchScriptModel{model},
+                      SkalaXC::AtomicGridSizeDefault::UltraFineGrid, batch_mode,
+                      timing_settings);
   Result result = integrator.eval_exc_vxc(scalar_density, spin_density);
   if (repeat) result = integrator.eval_exc_vxc(scalar_density, spin_density);
   if (diagnostics) *diagnostics = integrator.diagnostics();
@@ -91,25 +102,48 @@ std::vector<double> evaluate_gradient(
     const Matrix& scalar_density, const Matrix& spin_density, bool repeat,
     SkalaXC::DomainBatchMode batch_mode =
         SkalaXC::DomainBatchMode::Conservative) {
-  auto grid = SkalaXC::test::make_molgrid(
-      molecule, SkalaXC::AtomicGridSizeDefault::FineGrid);
-  SkalaXC::LoadBalancerFactory load_balancer_factory(execution_space,
-                                                     "Default");
-  auto load_balancer =
-      load_balancer_factory.get_instance(runtime, molecule, grid, basis);
-  SkalaXC::MolecularWeightsFactory weights_factory(
-      execution_space, "Default", SkalaXC::MolecularWeightsSettings{});
-  weights_factory.get_instance().modify_weights(load_balancer);
-  SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
-      execution_space, SkalaXC::TimingSettings{}, batch_mode);
-  auto integrator = integrator_factory.get_instance(
-      SkalaXC::TorchScriptModel{model}, load_balancer);
+  auto integrator =
+      make_integrator(runtime, execution_space, molecule, basis,
+                      SkalaXC::TorchScriptModel{model},
+                      SkalaXC::AtomicGridSizeDefault::FineGrid, batch_mode);
   auto result = integrator.eval_exc_grad(scalar_density, spin_density);
   if (repeat) result = integrator.eval_exc_grad(scalar_density, spin_density);
   return result;
 }
 
 }  // namespace
+
+TEST_CASE("Conventional CUDA UKS energy potentials and gradients match host",
+          "[skala][cuda][conventional]") {
+  const auto system = SkalaXC::test::make_rotated_h2_sto3g_system();
+  const SkalaXC::RuntimeEnvironment host{SKALAXC_MPI_CODE(MPI_COMM_WORLD)};
+  const SkalaXC::RuntimeEnvironment device{
+      SKALAXC_MPI_CODE(MPI_COMM_WORLD, ) SkalaXC::DeviceRuntimeSettings{}};
+  Matrix ps(2, 2);
+  ps << 0.5, 0.2, 0.2, 0.7;
+  const Matrix pz = 0.2 * ps;
+  for (const auto* name : {"LDA", "TPSS"}) {
+    CAPTURE(name);
+    auto build = [&](const SkalaXC::RuntimeEnvironment& rt,
+                     SkalaXC::ExecutionSpace ex) {
+      return make_integrator(rt, ex, system.molecule, system.basis,
+                             SkalaXC::ConventionalFunctional{name},
+                             SkalaXC::AtomicGridSizeDefault::FineGrid);
+    };
+    auto cpu = build(host, SkalaXC::ExecutionSpace::Host);
+    auto gpu = build(device, SkalaXC::ExecutionSpace::Device);
+    const auto [e_ref, vs_ref, vz_ref] = cpu.eval_exc_vxc(ps, pz);
+    const auto [e, vs, vz] = gpu.eval_exc_vxc(ps, pz);
+    CHECK(std::abs(e - e_ref) < 1e-9);
+    CHECK((vs - vs_ref).cwiseAbs().maxCoeff() < 1e-8);
+    CHECK((vz - vz_ref).cwiseAbs().maxCoeff() < 1e-8);
+    const auto grad_ref = cpu.eval_exc_grad(ps, pz);
+    const auto grad = gpu.eval_exc_grad(ps, pz);
+    REQUIRE(grad.size() == grad_ref.size());
+    for (std::size_t i = 0; i < grad.size(); ++i)
+      CHECK(std::abs(grad[i] - grad_ref[i]) < 1e-6);
+  }
+}
 
 TEST_CASE("Skala CUDA gradient-potential accessors select semantic buffers",
           "[skala][cuda][device-potential-accessors]") {

@@ -60,11 +60,15 @@ count. For example, for 35 radial points and 110 angular points:
        mol, SkalaXC_PruningScheme_Unpruned, 128, SkalaXC_RadialQuad_MuraKnowles,
        35, 110, &grid);
 
-After adding or reading shells, ``skalaxc_basisset_set_shell_tolerance(basis,
+To choose the threshold when adding a shell, use
+``skalaxc_basisset_add_shell_with_tolerance`` with the tolerance after the
+normalization flag. After adding or reading shells, ``skalaxc_basisset_set_shell_tolerance(basis,
 0, 1e-12)`` sets the first shell's screening tolerance. Indices are zero-based
 and count shells, not basis functions. Set tolerances before creating the load
 balancer. A nonpositive finite tolerance disables screening for that shell;
-other shells keep their own thresholds.
+other shells keep their own thresholds. Read the updated radius in bohr with
+``skalaxc_basisset_shell_cutoff_radius(basis, 0, &radius)``. Existing load
+balancers retain their snapshot.
 
 Choosing a functional
 ------------------------------------------------------------

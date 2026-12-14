@@ -411,7 +411,8 @@ NB_MODULE(_skalaxc, module) {
           [](Shell* shell, std::int32_t angular_momentum, bool pure,
              const std::vector<double>& exponents,
              const std::vector<double>& coefficients,
-             const Shell::cart_array& center, bool normalize) {
+             const Shell::cart_array& center, bool normalize,
+             double tolerance) {
             if (exponents.empty() || exponents.size() > 32 ||
                 coefficients.size() != exponents.size())
               throw nb::value_error(
@@ -425,16 +426,18 @@ NB_MODULE(_skalaxc, module) {
                 SkalaXC::PrimSize(static_cast<std::int32_t>(exponents.size())),
                 SkalaXC::AngularMomentum(angular_momentum),
                 SkalaXC::SphericalType(pure ? 1 : 0), alpha, coeff, center,
-                normalize);
+                normalize, tolerance);
           },
           "angular_momentum"_a, "pure"_a, "exponents"_a, "coefficients"_a,
-          "center"_a, "normalize"_a = true)
+          "center"_a, "normalize"_a = true,
+          "tolerance"_a = Shell::default_tolerance)
       .def_prop_ro("nprim", &Shell::nprim)
       .def_prop_ro("angular_momentum", &Shell::l)
       .def_prop_ro("pure", [](const Shell& shell) { return shell.pure() != 0; })
       .def_prop_ro("normalized", &Shell::normalized)
       .def("set_tolerance", &Shell::set_tolerance, "tolerance"_a)
       .def_prop_ro("tolerance", &Shell::tolerance)
+      .def_prop_ro("cutoff_radius", &Shell::cutoff_radius)
       .def_prop_ro("size", &Shell::size)
       .def_prop_ro("exponents",
                    [](const Shell& shell) {
@@ -561,6 +564,8 @@ NB_MODULE(_skalaxc, module) {
           [](const SkalaXC::Molecule& molecule, std::int64_t radial_size,
              std::int64_t angular_size, SkalaXC::PruningScheme pruning_scheme,
              std::int64_t batch_size, SkalaXC::RadialQuad radial_quad) {
+            if (batch_size <= 0)
+              throw nb::value_error("batch_size must be positive");
             return SkalaXC::MolGridFactory::create_default_molgrid(
                 molecule, pruning_scheme, SkalaXC::BatchSize(batch_size),
                 radial_quad, SkalaXC::RadialSize(radial_size),

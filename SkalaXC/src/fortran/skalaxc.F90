@@ -341,6 +341,7 @@ module skalaxc
       procedure :: create => bas_create
       procedure :: add_shell => bas_add_shell
       procedure :: set_shell_tolerance => bas_set_shell_tolerance
+      procedure :: shell_cutoff_radius => bas_shell_cutoff_radius
       procedure :: from_arrays => bas_from_arrays
 #ifdef SKALAXC_HAS_HDF5
       procedure :: from_hdf5 => bas_from_hdf5
@@ -560,14 +561,15 @@ module skalaxc
       end function c_basisset_create
 
       function c_basisset_add_shell(basis, l, pure, center_xyz, nprim, &
-                                    exponents, coefficients, normalize) &
-         bind(C, name="skalaxc_basisset_add_shell") result(status)
+                                    exponents, coefficients, normalize, tolerance) &
+         bind(C, name="skalaxc_basisset_add_shell_with_tolerance") result(status)
          import :: c_ptr, c_int, c_int32_t, c_double
          type(c_ptr), value             :: basis
          integer(c_int32_t), value      :: l, pure, nprim, normalize
          real(c_double), intent(in)     :: center_xyz(*)
          real(c_double), intent(in)     :: exponents(*)
          real(c_double), intent(in)     :: coefficients(*)
+         real(c_double), value          :: tolerance
          integer(c_int)                 :: status
       end function c_basisset_add_shell
 
@@ -579,6 +581,15 @@ module skalaxc
          real(c_double), value     :: tolerance
          integer(c_int)            :: status
       end function c_basisset_set_shell_tolerance
+
+      function c_basisset_shell_cutoff_radius(basis, shell_index, radius) &
+         bind(C, name="skalaxc_basisset_shell_cutoff_radius") result(status)
+         import :: c_ptr, c_int, c_int64_t, c_double
+         type(c_ptr), value        :: basis
+         integer(c_int64_t), value :: shell_index
+         real(c_double), intent(out) :: radius
+         integer(c_int)            :: status
+      end function c_basisset_shell_cutoff_radius
 
       function c_basisset_from_arrays(nshells, shell_l, shell_pure, shell_xyz, &
                                       shell_nprim, prim_exp, prim_coeff, out) &
@@ -1149,16 +1160,19 @@ contains
 
    !> @brief Append a contracted Gaussian shell.
    !> @param normalize Optional; nonzero (default) normalizes the shell.
+   !> @param tolerance Optional initial radial screening threshold (default 1e-10).
    function bas_add_shell(this, l, pure, center_xyz, exponents, coefficients, &
-                          normalize) result(status)
+                          normalize, tolerance) result(status)
       class(skalaxc_basisset_t), intent(inout) :: this
       integer(c_int32_t), intent(in)           :: l, pure
       real(c_double), intent(in)               :: center_xyz(:)
       real(c_double), intent(in)               :: exponents(:)
       real(c_double), intent(in)               :: coefficients(:)
       integer(c_int32_t), intent(in), optional :: normalize
+      real(c_double), intent(in), optional     :: tolerance
       integer(c_int)                           :: status
       integer(c_int32_t)                       :: norm
+      real(c_double)                           :: tol
       if (.not. is_contiguous(center_xyz) .or. &
           .not. is_contiguous(exponents) .or. &
           .not. is_contiguous(coefficients) .or. &
@@ -1171,9 +1185,11 @@ contains
       end if
       norm = 1
       if (present(normalize)) norm = normalize
+      tol = 1e-10_c_double
+      if (present(tolerance)) tol = tolerance
       status = c_basisset_add_shell(live_handle(this%handle, this%token), l, pure, center_xyz, &
                                     int(size(exponents), c_int32_t), &
-                                    exponents, coefficients, norm)
+                                    exponents, coefficients, norm, tol)
    end function bas_add_shell
 
    !> @brief Set the screening tolerance of an existing shell (one-based index).
@@ -1189,6 +1205,20 @@ contains
       status = c_basisset_set_shell_tolerance(live_handle(this%handle, this%token), &
                                               shell_index - 1_c_int64_t, tolerance)
    end function bas_set_shell_tolerance
+
+   !> @brief Return a shell's current screening radius in bohr (one-based index).
+   function bas_shell_cutoff_radius(this, shell_index, radius) result(status)
+      class(skalaxc_basisset_t), intent(in) :: this
+      integer(c_int64_t), intent(in)        :: shell_index
+      real(c_double), intent(out)           :: radius
+      integer(c_int)                        :: status
+      if (shell_index < 1_c_int64_t) then
+         status = argument_error("shell index must be at least one")
+         return
+      end if
+      status = c_basisset_shell_cutoff_radius(live_handle(this%handle, this%token), &
+                                              shell_index - 1_c_int64_t, radius)
+   end function bas_shell_cutoff_radius
 
    !> @brief Create a basis set from native arrays.
    function bas_from_arrays(this, shell_l, shell_pure, shell_xyz, shell_nprim, &

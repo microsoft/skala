@@ -115,10 +115,13 @@ Check each returned status before continuing:
    status = grid%create_default(mol, skalaxc_pruningscheme%unpruned, 128_c_int64_t, &
                                 skalaxc_radialquad%mura_knowles, 35_c_int64_t, 110_c_int64_t)
 
-``basis%set_shell_tolerance(1_c_int64_t, 1e-12_c_double)`` updates the
+Pass ``tolerance=1e-12_c_double`` to ``basis%add_shell`` to set the threshold
+at construction. ``basis%set_shell_tolerance(1_c_int64_t, 1e-12_c_double)`` updates the
 first shell after constructing the basis and before creating the load
 balancer. Shell indices are **one-based**. The tolerance must be finite;
 a nonpositive value disables screening for just that shell.
+Read its updated radius in bohr with
+``status = basis%shell_cutoff_radius(1_c_int64_t, radius)``.
 
 Choose the functional explicitly: ``func%create_torchscript('PBE')`` selects
 the bundled model (or pass a trusted checkpoint path), whereas

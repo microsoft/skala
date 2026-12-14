@@ -33,6 +33,9 @@ source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
 pinned revision, and IntegratorXX uses `SKALAXC_INTEGRATORXX_GIT_TAG`.
 The pinned GauXC revision is fetched during configuration; set
 `SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
+Configuration uses Git to patch two private build-tree headers so GauXC
+accepts a shell's initial screening tolerance and cannot search past the
+origin. The GauXC checkout and installed consumer headers are not patched.
 
 The CMake minimum includes CUDA C++20 support. CUDA host compilers must be
 GCC 10+ or Clang 11+ and satisfy the selected CUDA toolkit's upper version bound.

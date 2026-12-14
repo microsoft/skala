@@ -201,6 +201,37 @@ inline constexpr std::int32_t max_angular_momentum = 6;
 /** @brief Largest number of primitives in a shell. */
 inline constexpr std::int32_t max_primitives = 32;
 
+namespace detail {
+struct ScreenedShell;
+/** @brief Immutable backend shell, shared until a tolerance change. */
+using ShellSnapshot = std::shared_ptr<const ScreenedShell>;
+/**
+ * @brief Realize a shell directly at the selected screening tolerance.
+ * @param nprim Number of active primitives.
+ * @param l Angular momentum.
+ * @param pure Spherical-shell indicator.
+ * @param alpha Primitive exponents.
+ * @param coeff Contraction coefficients.
+ * @param normalize Whether to normalize before computing the cutoff.
+ * @param tolerance Finite radial screening threshold.
+ * @return Immutable shell with realized coefficients and screening radius.
+ */
+SKALAXC_EXPORT ShellSnapshot make_screened_shell(
+    int nprim, int l, int pure, const std::array<double, max_primitives>& alpha,
+    const std::array<double, max_primitives>& coeff, bool normalize,
+    double tolerance);
+/**
+ * @brief Recompute screening on a private copy.
+ * @param shell Previously realized shell.
+ * @param tolerance New finite radial threshold.
+ * @return Rescreened shell.
+ */
+SKALAXC_EXPORT ShellSnapshot rescreen_shell(const ScreenedShell& shell,
+                                            double tolerance);
+/** @param shell Realized shell. @return Radial cutoff in bohr. */
+SKALAXC_EXPORT double shell_cutoff_radius(const ScreenedShell& shell) noexcept;
+}  // namespace detail
+
 /** @brief A single atom (nucleus). Coordinates are in bohr. */
 struct Atom {
   AtomicNumber Z;  ///< atomic number
@@ -269,11 +300,15 @@ class Shell {
    * @param coeff Contraction coefficients; only the first @p nprim are used.
    * @param O Shell center in bohr.
    * @param normalize Whether to normalize the realized shell.
+   * @param tolerance Initial radial screening threshold; nonpositive disables
+   * screening.
    * @throws Exception If @p nprim or @p l is out of range. Exponents,
-   *         coefficients and the center are checked when the pipeline is built.
+   *         coefficients are checked when screening is first needed; the
+   *         center is checked when the pipeline is built.
    */
   Shell(PrimSize nprim, AngularMomentum l, SphericalType pure, prim_array alpha,
-        prim_array coeff, cart_array O, bool normalize = true)
+        prim_array coeff, cart_array O, bool normalize = true,
+        double tolerance = default_tolerance)
       : nprim_(nprim.raw()),
         l_(l.raw()),
         pure_(pure.raw()),
@@ -289,6 +324,7 @@ class Shell {
       throw Exception("Shell angular momentum " + std::to_string(l_) +
                       " is outside [0, " +
                       std::to_string(max_angular_momentum) + "]");
+    set_tolerance(tolerance);
   }
 
   /** @return Number of primitives. */
@@ -299,15 +335,26 @@ class Shell {
   std::int32_t pure() const { return pure_; }
   /** @return Whether normalization was requested. */
   bool normalized() const { return normalize_; }
-  /** @return Radial screening tolerance used when the basis is realized. */
-  double tolerance() const { return tolerance_; }
+  /** @return Current radial screening tolerance. */
+  double tolerance() const {
+    return screened_ ? tolerance_ : default_tolerance;
+  }
+  /** @return Current screening radius in bohr, or infinity if disabled. */
+  double cutoff_radius() const {
+    return detail::shell_cutoff_radius(*screening());
+  }
   /**
-   * @brief Set the cutoff tolerance before constructing a load balancer.
+   * @brief Recompute this shell's cutoff without modifying existing load
+   * balancers.
    * @param tolerance Finite radial threshold; nonpositive disables screening.
+   * @throws Exception If the cutoff cannot be computed; the shell is unchanged.
    */
   void set_tolerance(double tolerance) {
     if (!std::isfinite(tolerance))
       throw Exception("Shell tolerance must be finite");
+    if (tolerance == this->tolerance()) return;
+    screened_ = screened_ ? detail::rescreen_shell(*screened_, tolerance)
+                          : realize(tolerance);
     tolerance_ = tolerance;
   }
 
@@ -326,6 +373,18 @@ class Shell {
   std::int32_t size() const { return pure_ ? pure_size() : cart_size(); }
 
  private:
+  friend struct detail::Access;
+  detail::ShellSnapshot screening() const {
+    return screened_ ? screened_ : realize(default_tolerance);
+  }
+  detail::ShellSnapshot realize(double tolerance) const {
+    std::array<double, max_primitives> alpha{}, coeff{};
+    std::copy_n(alpha_.begin(), nprim_, alpha.begin());
+    std::copy_n(coeff_.begin(), nprim_, coeff.begin());
+    return detail::make_screened_shell(nprim_, l_, pure_, alpha, coeff,
+                                       normalize_, tolerance);
+  }
+
   std::int32_t nprim_ = 0;
   std::int32_t l_ = 0;
   std::int32_t pure_ = 1;
@@ -334,6 +393,7 @@ class Shell {
   cart_array O_{};
   bool normalize_ = true;
   double tolerance_ = default_tolerance;
+  detail::ShellSnapshot screened_;
 };
 
 /**

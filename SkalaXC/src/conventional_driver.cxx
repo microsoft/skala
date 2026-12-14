@@ -107,14 +107,21 @@ std::unique_ptr<SkalaDriver> make_conventional_driver(
   auto functional = std::make_shared<GauXC::functional_type>(
       ExchCXX::Backend::builtin, ExchCXX::functional_map.value(name),
       ExchCXX::Spin::Polarized);
+  if (functional->is_epc())
+    throw Exception(
+        "Electron-proton functionals cannot be used with electronic UKS "
+        "densities: " +
+        name);
   // GauXC sorts its own tasks during evaluation. Never share those mutable
   // tasks with a model integrator built from the same weighted balancer.
   auto balancer = std::make_shared<GauXC::LoadBalancer>(lb);
   auto local = GauXC::LocalWorkDriverFactory::make_local_work_driver(
       host ? GauXC::ExecutionSpace::Host : GauXC::ExecutionSpace::Device,
       "Default");
+  // The reduction driver borrows its runtime, so use the integrator's copy
+  // rather than the caller's possibly short-lived load balancer.
   auto reduction = GauXC::ReductionDriverFactory::get_shared_instance(
-      lb.runtime(), "Default");
+      balancer->runtime(), "Default");
   auto make = GauXC::detail::ReplicatedXCHostIntegratorFactory<
       double>::make_integrator_impl;
 #ifdef SKALAXC_HAS_CUDA

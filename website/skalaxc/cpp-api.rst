@@ -45,6 +45,9 @@ output is modified.
 Invalid inputs raise ``SkalaXC::Exception``. Do not evaluate the same
 integrator concurrently; use independent instances or serialize calls.
 ``diagnostics()`` reports rank-local counters and optional timing data.
+For both model and conventional functionals, ``local_atoms`` counts distinct
+parent atoms of this rank's quadrature tasks. Conventional evaluations leave
+``configured_model_batches``, ``model_batches``, and ``domains`` at zero.
 
 Use ``TorchScriptModel{"PBE"}`` (or a trusted ``.fun`` path) in place of
 a plain model string. ``ConventionalFunctional{"PBE"}`` instead evaluates
@@ -65,13 +68,19 @@ Conventional names are the case-sensitive built-in names (for example
 contribution; exact exchange and dispersion corrections are not added for
 hybrid or dispersion-corrected names. GauXC's backend-specific restrictions
 apply, including those on gradients for Laplacian-dependent functionals.
+Electron-proton correlation functionals are not valid for electronic UKS inputs.
 
 To specify the atomic grid directly, replace the final grid preset in
 ``create_default_molgrid`` with ``RadialSize{75}, AngularSize{302}``.
 The angular size is a Lebedev **point count**, not an algebraic order.
-Set ``basis[i].set_tolerance(value)`` before creating the load balancer.
+The optional last argument of ``Shell`` selects the initial tolerance, for
+example ``Shell<double>{nprim, l, pure, alpha, coeff, center, false, 1e-15}``.
+The first cutoff calculation uses this value, not the default.
+``basis[i].set_tolerance(value)`` immediately recomputes the shell's
+``cutoff_radius()`` in bohr; no grid or load balancer is needed to query it.
 The default radial threshold is ``1e-10``; a finite nonpositive value
-disables shell screening. Existing load balancers are unaffected.
+disables shell screening (infinite radius). Build a new load balancer to use
+the updated screening; existing load balancers retain their snapshot.
 
 The complete public declarations are maintained with the implementation:
 

@@ -29,12 +29,12 @@ def test_conventional_functional_uses_explicit_grid_and_shell_tolerance() -> Non
         skalaxc.Functional(skalaxc.ConventionalFunctional(""))
     molecule = skalaxc.Molecule()
     molecule.append(skalaxc.Atom(1, 0.0, 0.0, 0.0))
-    shell = skalaxc.Shell(0, True, [1.0], [1.0], [0.0, 0.0, 0.0])
+    shell = skalaxc.Shell(0, True, [1.0], [1.0], [0.0, 0.0, 0.0], tolerance=0.0)
     basis = skalaxc.BasisSet()
-    shell.set_tolerance(0.0)
+    assert np.isposinf(shell.cutoff_radius)
     basis.append(shell)
     grid = skalaxc.MolGridFactory.create_default(
-        molecule, radial_size=24, angular_size=50
+        molecule, radial_size=24, angular_size=50, batch_size=8
     )
     if skalaxc.MPI_ENABLED:
         from mpi4py import MPI
@@ -43,17 +43,29 @@ def test_conventional_functional_uses_explicit_grid_and_shell_tolerance() -> Non
     else:
         runtime = skalaxc.RuntimeEnvironment()
     host = skalaxc.ExecutionSpace.HOST
-    lb = skalaxc.LoadBalancerFactory(host).get_instance(runtime, molecule, grid, basis)
-    skalaxc.MolecularWeightsFactory(host).get_instance().modify_weights(lb)
-    xc = skalaxc.XCIntegratorFactory(host).get_instance(
-        skalaxc.Functional(skalaxc.ConventionalFunctional("BLYP")), lb
-    )
+    lb_factory = skalaxc.LoadBalancerFactory(host)
+    lb = lb_factory.get_instance(runtime, molecule, grid, basis)
+    shell.set_tolerance(0.02)
+    assert np.isfinite(shell.cutoff_radius)
+    basis[0] = shell
+    screened_lb = lb_factory.get_instance(runtime, molecule, grid, basis)
+    weights = skalaxc.MolecularWeightsFactory(host).get_instance()
+    weights.modify_weights(lb)
+    weights.modify_weights(screened_lb)
+    factory = skalaxc.XCIntegratorFactory(host)
+    functional = skalaxc.Functional(skalaxc.ConventionalFunctional("BLYP"))
+    xc = factory.get_instance(functional, lb)
+    assert factory.get_instance(functional, screened_lb).diagnostics().points < 24 * 50
     energy, _, _ = xc.eval_exc_vxc(np.array([[1.0]]), np.array([[0.2]]))
     assert energy < 0
     assert xc.diagnostics().points == 24 * 50
     assert xc.diagnostics().model_batches == 0
     with pytest.raises(skalaxc.SkalaXCError, match="angular size"):
         skalaxc.MolGridFactory.create_default(molecule, radial_size=24, angular_size=51)
+    with pytest.raises(ValueError, match="batch_size must be positive"):
+        skalaxc.MolGridFactory.create_default(
+            molecule, radial_size=24, angular_size=50, batch_size=0
+        )
     with pytest.raises(skalaxc.SkalaXCError, match="finite"):
         shell.set_tolerance(float("nan"))
 

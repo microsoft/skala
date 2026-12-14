@@ -105,6 +105,10 @@ struct MolecularWeights::Impl {
 
 namespace detail {
 
+struct ScreenedShell {
+  GauXC::Shell<double> native;
+};
+
 struct IntegratorCore::Impl {
   std::unique_ptr<SkalaDriver> driver;
   std::int64_t nbf = 0;
@@ -114,6 +118,10 @@ struct IntegratorCore::Impl {
 /// Grants this implementation TU access to the opaque pipeline-stage internals.
 /// impl() rejects moved-from objects (null pimpl_) instead of dereferencing.
 struct Access {
+  static GauXC::Shell<double> shell(const Shell<double>& s) {
+    return s.screening()->native;
+  }
+
   template <typename Impl>
   static Impl* checked(Impl* p, const char* what) {
     if (p == nullptr)
@@ -182,10 +190,8 @@ void activate_cuda_device(types::DeviceId device_id) {
 // on it); this tolerance only absorbs input round-off. Matching shells are
 // snapped to the atom's exact coordinates because GauXC matches them exactly.
 constexpr double kShellCenterTolerance = 1e-6;
-// GauXC finds each shell's cutoff radius by walking in 0.01-bohr steps until
-// its radial function crosses this tolerance. The bounds below keep that walk
-// finite: it takes ~1/sqrt(alpha) steps, never ends if the radial peak stays
-// below the tolerance, and normalization overflows for extreme coefficients.
+// Bound the cost of GauXC's radial cutoff search for diffuse shells and
+// keep extreme coefficients out of its normalization.
 constexpr double kMinExponent = 1e-8;
 constexpr double kMaxExponent = 1e12;
 constexpr double kMinCoefficient = 1e-30;
@@ -223,36 +229,6 @@ void validate_basis(const BasisSet<double>& basis, const Molecule& mol,
       throw Exception(std::format(
           "Shell {} has angular momentum {} outside the supported range [0,{}]",
           i, s.l(), max_l));
-    double max_coefficient = 0.0;
-    double radial_peak = 0.0;
-    for (std::int32_t p = 0; p < s.nprim(); ++p) {
-      const double alpha = s.alpha_data()[p];
-      const double coefficient = std::abs(s.coeff_data()[p]);
-      if (!(alpha >= kMinExponent && alpha <= kMaxExponent))
-        throw Exception(
-            std::format("Shell {} has an exponent outside [{:.6f}, {:.6f}]", i,
-                        kMinExponent, kMaxExponent));
-      if (!std::isfinite(coefficient))
-        throw Exception(std::format(
-            "Shell {} has a non-finite contraction coefficient", i));
-      max_coefficient = std::max(max_coefficient, coefficient);
-      // Peak of |c| r^l exp(-alpha r^2).
-      const double shape =
-          s.l() == 0
-              ? 1.0
-              : std::pow(s.l() / (2.0 * alpha * std::exp(1.0)), 0.5 * s.l());
-      radial_peak = std::max(radial_peak, coefficient * shape);
-    }
-    if (!(max_coefficient >= kMinCoefficient &&
-          max_coefficient <= kMaxCoefficient))
-      throw Exception(std::format(
-          "Shell {} has contraction coefficients outside [{:.6f}, {:.6f}]", i,
-          kMinCoefficient, kMaxCoefficient));
-    if (!s.normalized() && radial_peak < Shell<double>::default_tolerance)
-      throw Exception(
-          std::format("Shell {} has an unnormalized radial function below the "
-                      "shell tolerance",
-                      i));
     const double* O = s.O_data();
     if (!std::isfinite(O[0]) || !std::isfinite(O[1]) || !std::isfinite(O[2]))
       throw Exception(std::format("Shell {} has a non-finite center", i));
@@ -270,52 +246,15 @@ GauXC::Molecule to_gauxc(const Molecule& mol) {
   return out;
 }
 
-void apply_shell_tolerance(GauXC::Shell<double>& shell, double tolerance) {
-  if (tolerance == Shell<double>::default_tolerance) return;
-  if (tolerance > 0) {
-    // GauXC's inward cutoff search has no lower bound. Check that its
-    // 0.01-bohr samples actually reach the threshold on the realized shell
-    // (after normalization); otherwise it can run forever past the origin.
-    auto coefficients = shell.coeff();
-    double r = 0;
-    for (int i = 0; i < shell.nprim(); ++i) {
-      coefficients[i] = std::abs(coefficients[i]);
-      const auto alpha = shell.alpha_data()[i];
-      r = std::max(
-          r, std::sqrt((-std::log(tolerance) + 0.5 * std::log(alpha)) / alpha));
-    }
-    while (GauXC::util::gau_rad_eval(shell.l(), shell.nprim(),
-                                     shell.alpha_data(), coefficients.data(),
-                                     r) < tolerance) {
-      r -= 0.01;
-      if (r < 0)
-        throw Exception("Shell tolerance exceeds the sampled radial function");
-    }
-  }
-  shell.set_shell_tolerance(tolerance);
-}
-
 // Shell centres must already have passed validate_basis.
 GauXC::BasisSet<double> to_gauxc(const BasisSet<double>& basis,
                                  const Molecule& mol) {
   GauXC::BasisSet<double> out;
   out.reserve(basis.size());
   for (const auto& s : basis) {
-    const std::int32_t nprim = s.nprim();
-    GauXC::Shell<double>::prim_array alpha;
-    alpha.fill(0.0);
-    GauXC::Shell<double>::prim_array coeff;
-    coeff.fill(0.0);
-    for (std::int32_t i = 0; i < nprim; ++i) {
-      alpha[i] = s.alpha_data()[i];
-      coeff[i] = s.coeff_data()[i];
-    }
+    out.push_back(detail::Access::shell(s));
     const Atom& atom = *atom_at(mol, s.O_data());
-    GauXC::Shell<double>::cart_array O{atom.x, atom.y, atom.z};
-    out.emplace_back(GauXC::PrimSize(nprim), GauXC::AngularMomentum(s.l()),
-                     GauXC::SphericalType(s.pure()), alpha, coeff, O,
-                     s.normalized());
-    apply_shell_tolerance(out.back(), s.tolerance());
+    out.back().O() = {atom.x, atom.y, atom.z};
   }
   return out;
 }
@@ -395,6 +334,51 @@ GauXC::XCWeightAlg to_gauxc(XCWeightAlg a) {
 }
 
 }  // namespace
+
+namespace detail {
+
+ShellSnapshot make_screened_shell(
+    int nprim, int l, int pure, const std::array<double, max_primitives>& alpha,
+    const std::array<double, max_primitives>& coeff, bool normalize,
+    double tolerance) {
+  if (nprim < 1 || nprim > max_primitives)
+    throw Exception("Shell primitive count must be in [1,32]");
+  double max_coeff = 0.0;
+  for (int i = 0; i < nprim; ++i) {
+    if (!(alpha[i] >= kMinExponent && alpha[i] <= kMaxExponent))
+      throw Exception("Shell exponent must be in [1e-8, 1e12]");
+    if (!std::isfinite(coeff[i]))
+      throw Exception("Shell has a non-finite contraction coefficient");
+    max_coeff = std::max(max_coeff, std::abs(coeff[i]));
+  }
+  if (!(max_coeff >= kMinCoefficient && max_coeff <= kMaxCoefficient))
+    throw Exception(
+        "Shell maximum absolute contraction coefficient must be in [1e-30, "
+        "1e30]");
+  try {
+    return std::make_shared<ScreenedShell>(GauXC::Shell<double>(
+        GauXC::PrimSize(nprim), GauXC::AngularMomentum(l),
+        GauXC::SphericalType(pure), alpha, coeff, {}, normalize, tolerance));
+  } catch (const std::domain_error& e) {
+    throw Exception(e.what());
+  }
+}
+
+ShellSnapshot rescreen_shell(const ScreenedShell& previous, double tolerance) {
+  auto next = std::make_shared<ScreenedShell>(previous);
+  try {
+    next->native.set_shell_tolerance(tolerance);
+  } catch (const std::domain_error& e) {
+    throw Exception(e.what());
+  }
+  return next;
+}
+
+double shell_cutoff_radius(const ScreenedShell& shell) noexcept {
+  return shell.native.cutoff_radius();
+}
+
+}  // namespace detail
 
 #ifdef SKALAXC_HAS_HDF5
 // ===========================================================================

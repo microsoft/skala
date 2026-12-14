@@ -1,0 +1,43 @@
+diff --git a/gauxc/shell.hpp b/gauxc/shell.hpp
+--- a/gauxc/shell.hpp
++++ b/gauxc/shell.hpp
+@@ -137,7 +137,9 @@ public:
+   Shell( PrimSize nprim, AngularMomentum l, SphericalType pure,
+-    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true ) :
++    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true,
++    double tolerance = detail::default_shell_tolerance ) :
+     alpha_( alpha ), coeff_( coeff ), O_( O ),
+-    nprim_( nprim.get() ), l_( l.get() ), pure_( pure.get() ) {
++    nprim_( nprim.get() ), l_( l.get() ), pure_( pure.get() ),
++    shell_tolerance_( tolerance ) {
+
+     if(nprim_ > static_cast<int32_t>(detail::shell_nprim_max)) {
+       std::ostringstream oss;
+diff --git a/gauxc/util/gau_rad_eval.hpp b/gauxc/util/gau_rad_eval.hpp
+--- a/gauxc/util/gau_rad_eval.hpp
++++ b/gauxc/util/gau_rad_eval.hpp
+@@ -12,6 +12,7 @@
+ #pragma once
+ #include <cmath>
+ #include <cstddef>
++#include <stdexcept>
+ #include <vector>
+
+ namespace GauXC {
+@@ -47,5 +48,7 @@ T gau_rad_cutoff( int32_t l, int32_t nprim, const T* alpha, const T* coeff, T to
+   std::vector<T> abs_coeff( coeff, coeff + nprim );
+   for( auto& x : abs_coeff ) x = std::abs(x);
+   double rad_eval = gau_rad_eval(l, nprim, alpha, abs_coeff.data(), r);
++  if (!std::isfinite(rad_eval))
++    throw std::domain_error("Non-finite radial shell function");
+
+   const double step = 0.01;
+@@ -59,6 +62,8 @@ T gau_rad_cutoff( int32_t l, int32_t nprim, const T* alpha, const T* coeff, T to
+     // Walk to the right
+     while( rad_eval < tol ) {
+       r = r - step;
++      if (r < 0.)
++        throw std::domain_error("Shell tolerance exceeds the sampled radial function");
+       rad_eval = gau_rad_eval(l, nprim, alpha, abs_coeff.data(), r);
+     }
+     // Correct for the extra step

@@ -513,6 +513,15 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     skalaxc_basisset_t basis, int32_t l, int32_t pure, const double* center_xyz,
     int32_t nprim, const double* exponents, const double* coefficients,
     int32_t normalize) {
+  return skalaxc_basisset_add_shell_with_tolerance(
+      basis, l, pure, center_xyz, nprim, exponents, coefficients, normalize,
+      SkalaXC::Shell<double>::default_tolerance);
+}
+
+skalaxc_status_t skalaxc_basisset_add_shell_with_tolerance(
+    skalaxc_basisset_t basis, int32_t l, int32_t pure, const double* center_xyz,
+    int32_t nprim, const double* exponents, const double* coefficients,
+    int32_t normalize, double tolerance) {
   if (!basis || !center_xyz || !exponents || !coefficients) {
     set_error("null argument");
     return SKALAXC_INVALID_ARGUMENT;
@@ -534,9 +543,10 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     }
     const SkalaXC::Shell<double>::cart_array center{
         center_xyz[0], center_xyz[1], center_xyz[2]};
-    basis->basis.emplace_back(
-        SkalaXC::PrimSize(nprim), SkalaXC::AngularMomentum(l),
-        SkalaXC::SphericalType(pure), alpha, coeff, center, normalize != 0);
+    basis->basis.emplace_back(SkalaXC::PrimSize(nprim),
+                              SkalaXC::AngularMomentum(l),
+                              SkalaXC::SphericalType(pure), alpha, coeff,
+                              center, normalize != 0, tolerance);
     return SKALAXC_SUCCESS;
   });
 }
@@ -597,6 +607,25 @@ skalaxc_status_t skalaxc_basisset_set_shell_tolerance(
   return translate_exceptions<true>([&] {
     auto& shell = basis->basis[static_cast<std::size_t>(shell_index)];
     shell.set_tolerance(tolerance);
+    return SKALAXC_SUCCESS;
+  });
+}
+
+skalaxc_status_t skalaxc_basisset_shell_cutoff_radius(skalaxc_basisset_t basis,
+                                                      int64_t shell_index,
+                                                      double* radius) {
+  if (!basis || !radius) {
+    set_error("null argument");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  if (shell_index < 0 ||
+      static_cast<uint64_t>(shell_index) >= basis->basis.size()) {
+    set_error("shell index out of range");
+    return SKALAXC_INVALID_ARGUMENT;
+  }
+  return translate_exceptions([&] {
+    *radius =
+        basis->basis[static_cast<std::size_t>(shell_index)].cutoff_radius();
     return SKALAXC_SUCCESS;
   });
 }

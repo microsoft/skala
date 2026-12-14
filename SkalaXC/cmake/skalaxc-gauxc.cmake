@@ -13,7 +13,7 @@
 # access to GauXC's private headers. An installed GauXC would NOT expose them --
 # that is intentional: SkalaXC only reuses internals, it never ships them.
 #
-# GauXC is never modified. All SkalaXC-specific code lives under skala/SkalaXC.
+# The GauXC source checkout is never modified.
 
 # Optional path to an existing, unmodified GauXC master source tree. When empty
 # (the default) the pinned revision below is fetched.
@@ -199,6 +199,33 @@ endif()
 
 # Keep the requested source path distinct from the acquired checkout.
 set(SKALAXC_GAUXC_RESOLVED_SOURCE_DIR "${_skalaxc_gauxc_source_dir}")
+#
+# Until GauXC accepts the tolerance in its constructor, compile against two
+# patched build-tree headers. Use the same definitions in every translation unit.
+function(_skalaxc_patch_shell_headers)
+  find_package(Git REQUIRED)
+  set(patch "${CMAKE_CURRENT_LIST_DIR}/gauxc-shell-tolerance.patch")
+  set(work "${CMAKE_CURRENT_BINARY_DIR}/gauxc-shell-patch")
+  set(include "${CMAKE_CURRENT_BINARY_DIR}/gauxc-shell-include")
+  set(headers gauxc/shell.hpp gauxc/util/gau_rad_eval.hpp)
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch}")
+  foreach(header IN LISTS headers)
+    configure_file("${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/include/${header}"
+                   "${work}/${header}" COPYONLY)
+  endforeach()
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
+            "${GIT_EXECUTABLE}" apply --no-index --whitespace=nowarn "${patch}"
+    WORKING_DIRECTORY "${work}"
+    COMMAND_ERROR_IS_FATAL ANY)
+  foreach(header IN LISTS headers)
+    get_filename_component(directory "${include}/${header}" DIRECTORY)
+    file(MAKE_DIRECTORY "${directory}")
+    file(COPY_FILE "${work}/${header}" "${include}/${header}" ONLY_IF_DIFFERENT)
+  endforeach()
+  target_include_directories(gauxc BEFORE PUBLIC "$<BUILD_INTERFACE:${include}>")
+endfunction()
+_skalaxc_patch_shell_headers()
 unset(_skalaxc_gauxc_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)

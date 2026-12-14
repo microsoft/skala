@@ -268,6 +268,7 @@ contains
       integer(c_int32_t) :: strided_shell_l(4)
       real(c_double) :: atom_xyz(6), exponents(3), coefficients(3)
       real(c_double) :: primitive_exponents(6), primitive_coefficients(6)
+      real(c_double) :: old_cutoff, new_cutoff
       real(c_double) :: Ps(4), Pz(4), VXCs(4), VXCz(4), exc
       real(c_double) :: strided_matrix_storage(8), strided_gradient_storage(12)
       real(c_double) :: short_matrix(3)
@@ -338,15 +339,20 @@ contains
          end if
          if (status == SKALAXC_SUCCESS) then
             status = basis%add_shell(0_c_int32_t, 0_c_int32_t, atom_xyz(4:6), &
-                                     exponents, coefficients)
+                                     exponents, coefficients, tolerance=1e-8_c_double)
          end if
       end if
       if (status /= SKALAXC_SUCCESS) goto 100
 
       status = basis%set_shell_tolerance(0_c_int64_t, 1e-12_c_double)
       if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
+      status = basis%shell_cutoff_radius(2_c_int64_t, old_cutoff)
+      if (status /= SKALAXC_SUCCESS) goto 100
       status = basis%set_shell_tolerance(2_c_int64_t, 1e-12_c_double)
       if (status /= SKALAXC_SUCCESS) goto 100
+      status = basis%shell_cutoff_radius(2_c_int64_t, new_cutoff)
+      if (status /= SKALAXC_SUCCESS) goto 100
+      if (.not. (new_cutoff > old_cutoff)) goto 100
       status = basis%set_shell_tolerance(3_c_int64_t, 1e-12_c_double)
       if (status /= SKALAXC_INVALID_ARGUMENT) goto 100
 #ifdef SKALAXC_HAS_MPI

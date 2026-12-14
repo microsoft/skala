@@ -54,6 +54,25 @@ skalaxc_status_t skalaxc_basisset_add_shell(
     int32_t normalize) SKALAXC_EXPORT;
 
 /**
+ * @brief Append a shell using the given tolerance from its first cutoff
+ * calculation.
+ * @param basis Basis-set handle.
+ * @param l Shell angular momentum.
+ * @param pure Spherical-shell indicator.
+ * @param center_xyz Shell center in bohr (three coordinates).
+ * @param nprim Number of active primitives.
+ * @param exponents Primitive exponents.
+ * @param coefficients Contraction coefficients.
+ * @param normalize Nonzero to normalize the shell.
+ * @param tolerance Finite radial threshold; nonpositive disables screening.
+ * @return SKALAXC_SUCCESS on success, or an error status.
+ */
+skalaxc_status_t skalaxc_basisset_add_shell_with_tolerance(
+    skalaxc_basisset_t basis, int32_t l, int32_t pure, const double* center_xyz,
+    int32_t nprim, const double* exponents, const double* coefficients,
+    int32_t normalize, double tolerance) SKALAXC_EXPORT;
+
+/**
  * @brief Set the screening tolerance of an existing shell.
  * @param basis Basis-set handle (set tolerances before creating the load
  *              balancer).
@@ -65,6 +84,18 @@ skalaxc_status_t skalaxc_basisset_add_shell(
 skalaxc_status_t skalaxc_basisset_set_shell_tolerance(
     skalaxc_basisset_t basis, int64_t shell_index, double tolerance)
     SKALAXC_EXPORT;
+
+/**
+ * @brief Query a shell's current screening radius before or after a tolerance
+ * update.
+ * @param basis Basis-set handle.
+ * @param shell_index Zero-based shell index.
+ * @param radius Output radius in bohr (infinity if screening is disabled).
+ * @return SKALAXC_SUCCESS on success, or an error status.
+ */
+skalaxc_status_t skalaxc_basisset_shell_cutoff_radius(
+    skalaxc_basisset_t basis, int64_t shell_index,
+    double* radius) SKALAXC_EXPORT;
 
 /**
  * @brief Create a basis set from native arrays.
