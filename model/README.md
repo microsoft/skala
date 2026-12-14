@@ -68,7 +68,14 @@ The gates use **absolute limits** (no relative tolerance):
 | Output | Maximum allowed absolute difference |
 |---|---:|
 | Integrated XC energy and pointwise XC energy density | `1e-5` |
-| Derivative of the energy with respect to each floating input feature | `1e-4` |
+| Grid-coordinate derivative | `1e-7` |
+| Density-gradient and coarse atomic-coordinate derivatives | `5e-7` |
+| Atomic grid-weight derivative | `2e-6` |
+| Other energy derivatives (density, kinetic density, final grid weights) | `1e-4` |
+
+The four smaller gradient channels peak around `4e-6` to `6e-5` for Skala on
+this helium input. Their limits are below those peaks so that returning an
+all-zero or sign-reversed channel on one platform cannot pass against a correct one.
 
 Skala's backward outputs cover density, density gradient, kinetic density, grid coordinates,
 grid weights, atomic grid weights, and coarse atomic coordinates. Integer layout features
@@ -85,13 +92,14 @@ To reproduce the input artifact and run the local CPU export:
 mkdir -p /tmp/skala-contract/model-contract-inputs
 OMP_NUM_THREADS=1 pixi run -e default python model/tests/generate_contract_inputs.py \
     /tmp/skala-contract/model-contract-inputs/helium_features.json
-SKALA_CONTRACT_INPUTS=/tmp/skala-contract/model-contract-inputs/helium_features.json \
+SKALA_CONTRACT_DEVICE=cpu SKALA_CONTRACT_INPUTS=/tmp/skala-contract/model-contract-inputs/helium_features.json \
     OMP_NUM_THREADS=1 pixi run -e default pytest --basetemp=/tmp/skala-contract/model-contract-x86 \
     model/tests/test_platform_contract.py
 ```
 
-For CUDA set `SKALA_CONTRACT_DEVICE=cuda` and use the
-`gpu-cuda12-torch213` environment. Use a fresh pytest temporary directory per
+The export tests are opt-in: without `SKALA_CONTRACT_DEVICE` pytest skips them;
+the comparator boundary tests still run. For CUDA set `SKALA_CONTRACT_DEVICE=cuda`
+and use the `gpu-cuda12-torch214` environment. Use a fresh pytest temporary directory per
 device. Without `SKALA_CONTRACT_INPUTS`, standalone tests generate local inputs;
 use the **same JSON** for cross-platform comparisons. To replay a CI verdict,
 download the four artifacts into `model-contract-{inputs,x86,arm,gpu}` under one parent and run

@@ -63,7 +63,7 @@ jobs:
         include:
           - {platform: x86, runner: ubuntu-latest, device: cpu, environment: default}
           - {platform: arm, runner: macos-15, device: cpu, environment: default}
-          - {platform: gpu, runner: microsoft-skala-small-gpu-pool, device: cuda, environment: gpu-cuda12-torch213}
+          - {platform: gpu, runner: microsoft-skala-small-gpu-pool, device: cuda, environment: gpu-cuda12-torch214}
     runs-on: ${{ matrix.runner }}
     env:
       OMP_NUM_THREADS: 1
@@ -98,7 +98,6 @@ jobs:
   compare-contract:
     name: Check pairwise numerical contract
     needs: export-contract
-    if: ${{ !cancelled() && needs.export-contract.result != 'skipped' }}
     runs-on: ubuntu-latest
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

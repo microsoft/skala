@@ -12,6 +12,13 @@ from numpy.typing import NDArray
 
 FORWARD_ATOL = 1e-5
 BACKWARD_ATOL = 1e-4
+# For these channels the general backward bound exceeds the entire helium signal.
+SMALL_GRADIENT_ATOLS = {
+    "dE_dgrid_coords": 1e-7,
+    "dE_dgrad": 5e-7,
+    "dE_dcoarse_0_atomic_coords": 5e-7,
+    "dE_datomic_grid_weights": 2e-6,
+}
 PLATFORMS = ("x86", "arm", "gpu")
 PRECISIONS = ("native", "fp64")
 LIBXC_CODES = {
@@ -91,7 +98,11 @@ def _report(
     print("|---|---:|" + "---:|" * len(columns))
     passed = True
     for name in next(iter(columns.values()))[0]:
-        limit = BACKWARD_ATOL if name.startswith("dE_d") else FORWARD_ATOL
+        limit = (
+            SMALL_GRADIENT_ATOLS.get(name, BACKWARD_ATOL)
+            if name.startswith("dE_d")
+            else FORWARD_ATOL
+        )
         cells = []
         for a, i, b, j in columns.values():
             maximum = np.max(np.abs(a[name][i] - b[name][j]))

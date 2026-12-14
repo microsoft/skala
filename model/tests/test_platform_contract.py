@@ -16,6 +16,7 @@ from model.tests.compare_platform_outputs import (
     LIBXC_CODES,
     PLATFORMS,
     PRECISIONS,
+    SMALL_GRADIENT_ATOLS,
     compare,
     expected_shapes,
     load_features,
@@ -26,6 +27,11 @@ from model.tests.generate_contract_inputs import write_helium_features
 from skala.features import Feature, FeatureMap
 from skala.functional import TracedFunctional, resolve_functional_artifact
 from skala_model import convert_functional_to_fp64
+
+contract_export = pytest.mark.skipif(
+    "SKALA_CONTRACT_DEVICE" not in os.environ,
+    reason="set SKALA_CONTRACT_DEVICE=cpu or cuda to run the platform exports",
+)
 
 
 @pytest.fixture(scope="session")
@@ -38,12 +44,13 @@ def contract_inputs(tmp_path_factory: pytest.TempPathFactory) -> Path:
     return path
 
 
+@contract_export
 @pytest.mark.parametrize("precision", PRECISIONS)
 def test_published_model_outputs(
     precision: str, tmp_path_factory: pytest.TempPathFactory, contract_inputs: Path
 ) -> None:
     """Export call one and three subsequent calls on one persistent trace instance."""
-    device = torch.device(os.environ.get("SKALA_CONTRACT_DEVICE", "cpu"))
+    device = torch.device(os.environ["SKALA_CONTRACT_DEVICE"])
     artifact = resolve_functional_artifact("skala-1.1-rev1", device=device)
     assert artifact.expected_hash is not None, (
         "Contract requires the pinned published checkpoint"
@@ -95,12 +102,13 @@ def _evaluate(
     return {k: t.detach().cpu() for k, t in tensors.items()}
 
 
+@contract_export
 @pytest.mark.parametrize("name", LIBXC_CODES)
 def test_traditional_reference(
     name: str, contract_inputs: Path, tmp_path_factory: pytest.TempPathFactory
 ) -> None:
     """Evaluate spin-polarized LibXC on the runner device, using Cartesian feature derivatives."""
-    cuda = torch.device(os.environ.get("SKALA_CONTRACT_DEVICE", "cpu")).type == "cuda"
+    cuda = torch.device(os.environ["SKALA_CONTRACT_DEVICE"]).type == "cuda"
     code = LIBXC_CODES[name]
     if cuda:
         import cupy as xp
@@ -151,7 +159,12 @@ def test_traditional_reference(
 
 
 @pytest.mark.parametrize(
-    "key, limit", [("energy_density", FORWARD_ATOL), ("dE_ddensity", BACKWARD_ATOL)]
+    "key, limit",
+    [
+        ("energy_density", FORWARD_ATOL),
+        ("dE_ddensity", BACKWARD_ATOL),
+        *SMALL_GRADIENT_ATOLS.items(),
+    ],
 )
 def test_contract_checks_nonbaseline_pair_and_inclusive_bound(
     tmp_path: Path, contract_inputs: Path, key: str, limit: float
