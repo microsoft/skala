@@ -5,10 +5,9 @@
 
 #include "device/cuda/kernels/spin_channels.cuh"
 #include "test_utils.hpp"
+#include "torch_headers.hpp"
 
 #include <Eigen/Core>
-#include <c10/cuda/CUDAGuard.h>
-#include <c10/cuda/CUDAStream.h>
 #include <cuda_runtime_api.h>
 
 #include <algorithm>

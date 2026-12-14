@@ -79,6 +79,9 @@ set(CMAKE_CUDA_STANDARD 20)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_EXTENSIONS OFF)
 
+include(skalaxc-check-format)
+_skalaxc_check_format(CXX)
+
 if(NOT BLAS_LIBRARIES AND DEFINED ENV{CONDA_PREFIX})
   find_library(_skalaxc_conda_blas
     NAMES blas
@@ -136,16 +139,15 @@ unset(_skalaxc_fortran_mode)
 # OFF, so explicitly requesting CUDA without a compiler is a configure error
 # rather than a silently CPU-only build.
 if(SKALAXC_ENABLE_CUDA)
-  find_package(CUDAToolkit QUIET)
-  if(CUDAToolkit_FOUND)
-    include(skalaxc-check-cuda-compiler)
-    _skalaxc_check_cuda_compiler_compatibility("${CUDAToolkit_VERSION}")
-  endif()
+  find_package(CUDAToolkit REQUIRED)
+  include(skalaxc-check-cuda-compiler)
+  _skalaxc_check_cuda_compiler_compatibility("${CUDAToolkit_VERSION}")
 
   include(CheckLanguage)
   check_language(CUDA)
   if(CMAKE_CUDA_COMPILER)
     enable_language(CUDA)
+    _skalaxc_check_format(CUDA)
   else()
     message(FATAL_ERROR
       "SKALAXC_ENABLE_CUDA=ON but no CUDA compiler was found. "

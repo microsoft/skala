@@ -11,6 +11,7 @@
 #include <array>
 #include <cctype>
 #include <cstdint>
+#include <format>
 #include <memory>
 #include <numeric>
 #include <optional>
@@ -33,8 +34,8 @@ ScreeningMode parse_screening_mode(std::string kernel_name) {
       kernel_name == "REPLICATED" || kernel_name == "REPLICATED-PETITE")
     return ScreeningMode::Petite;
   if (kernel_name == "REPLICATED-FILLIN") return ScreeningMode::FillIn;
-  throw std::invalid_argument("Load Balancer Kernel Not Recognized: " +
-                              kernel_name);
+  throw std::invalid_argument(
+      std::format("Load Balancer Kernel Not Recognized: {}", kernel_name));
 }
 
 /** @brief Materialize complete atomic grids on their assigned MPI ranks. */

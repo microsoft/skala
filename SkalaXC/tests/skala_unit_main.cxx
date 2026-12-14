@@ -5,7 +5,7 @@
 #include <skalaxc/skalaxc_config.hpp>
 
 #ifdef SKALAXC_HAS_CUDA
-#include <c10/cuda/CUDACachingAllocator.h>
+#include "torch_headers.hpp"
 
 namespace {
 

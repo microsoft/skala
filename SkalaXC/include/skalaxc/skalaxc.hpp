@@ -23,9 +23,11 @@
 
 #include <algorithm>
 #include <array>
+#include <concepts>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <string_view>
@@ -782,23 +784,29 @@ class SKALAXC_EXPORT MolecularWeightsFactory {
 
 namespace detail {
 
-/** @brief True if MatrixType advertises row-major storage (e.g. Eigen). */
-template <typename MatrixType, typename = void>
-struct is_row_major_matrix : std::false_type {};
+/** @brief Readable matrix storage requirements for the public adapter. */
 template <typename MatrixType>
-struct is_row_major_matrix<MatrixType,
-                           std::void_t<decltype(MatrixType::IsRowMajor)>>
-    : std::integral_constant<bool, static_cast<bool>(MatrixType::IsRowMajor)> {
-};
+concept ColumnMajorDoubleMatrix = requires(const MatrixType& input) {
+  requires std::same_as<typename MatrixType::value_type, double>;
+  { input.rows() } -> std::convertible_to<std::int64_t>;
+  { input.cols() } -> std::convertible_to<std::int64_t>;
+  { input.data() } -> std::convertible_to<const double*>;
+} && [] {
+  if constexpr (requires { MatrixType::IsRowMajor; })
+    return !static_cast<bool>(MatrixType::IsRowMajor);
+  return true;
+}() && [] {
+  if constexpr (requires { MatrixType::InnerStrideAtCompileTime; })
+    return static_cast<int>(MatrixType::InnerStrideAtCompileTime) == 1;
+  return true;
+}();
 
-/** @brief True if MatrixType advertises a non-unit inner stride. */
-template <typename MatrixType, typename = void>
-struct has_strided_inner_matrix : std::false_type {};
+/** @brief Writable matrix storage requirements for potential outputs. */
 template <typename MatrixType>
-struct has_strided_inner_matrix<
-    MatrixType, std::void_t<decltype(MatrixType::InnerStrideAtCompileTime)>>
-    : std::integral_constant<
-          bool, static_cast<int>(MatrixType::InnerStrideAtCompileTime) != 1> {};
+concept WritableColumnMajorDoubleMatrix =
+    ColumnMajorDoubleMatrix<MatrixType> && requires(MatrixType& output) {
+      { output.data() } -> std::convertible_to<double*>;
+    };
 
 }  // namespace detail
 
@@ -813,6 +821,8 @@ struct has_strided_inner_matrix<
  * exposes @c rows(), @c cols(), and @c data(). Row-major and strided matrix
  * types are unsupported; a matrix whose outer stride differs from @c rows()
  * (for example an @c Eigen::Map with @c OuterStride) is rejected.
+ * Density inputs may be read-only. Potential outputs require writable storage;
+ * the allocating overload also requires a constructible @p MatrixType.
  *
  * @warning An integrator instance is not safe for concurrent calls, moves, or
  * destruction. Serialize access to a shared instance or use one integrator per
@@ -820,7 +830,7 @@ struct has_strided_inner_matrix<
  * process, but under MPI every rank must issue collective evaluations on a
  * communicator in the same order, so do not overlap them on one communicator.
  */
-template <typename MatrixType>
+template <detail::ColumnMajorDoubleMatrix MatrixType>
 class XCIntegrator {
  public:
   using matrix_type = MatrixType;  ///< Caller-provided matrix type.
@@ -828,14 +838,6 @@ class XCIntegrator {
   using exc_vxc_type_uks =
       std::tuple<value_type, matrix_type, matrix_type>;  ///< EXC/VXC result.
   using exc_grad_type = std::vector<value_type>;  ///< Atom-major XC gradient.
-
-  static_assert(std::is_same<value_type, double>::value,
-                "SkalaXC XCIntegrator requires a double matrix type");
-  static_assert(!detail::is_row_major_matrix<MatrixType>::value,
-                "SkalaXC XCIntegrator requires a column-major matrix type");
-  static_assert(!detail::has_strided_inner_matrix<MatrixType>::value,
-                "SkalaXC XCIntegrator requires a matrix type with unit inner "
-                "stride");
 
   XCIntegrator() = default;
 
@@ -868,15 +870,18 @@ class XCIntegrator {
    * Atomic units. Ps = Pa + Pb and Pz = Pa - Pb for the alpha and beta density
    * matrices in the AO basis. Basis functions follow the BasisSet shell order,
    * with GauXC's order inside a shell. A PySCF density in a spherical basis is
-   * used unchanged when l = 1 shells are Cartesian and the others pure; Cartesian
-   * l >= 2 shells are normalized differently from PySCF's.
-   * The energy is in Hartree; the potentials are its derivatives with respect
-   * to Ps and Pz.
+   * used unchanged when l = 1 shells are Cartesian and the others pure;
+   * Cartesian l >= 2 shells are normalized differently from PySCF's. The energy
+   * is in Hartree; the potentials are its derivatives with respect to Ps and
+   * Pz.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @return XC energy, scalar potential matrix, and spin potential matrix.
    */
-  exc_vxc_type_uks eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz) {
+  exc_vxc_type_uks eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz)
+    requires detail::WritableColumnMajorDoubleMatrix<MatrixType> &&
+             std::constructible_from<MatrixType, std::int64_t, std::int64_t>
+  {
     require_core();
     const std::int64_t n = core_->nbf();
     MatrixType VXCs(n, n);
@@ -887,6 +892,7 @@ class XCIntegrator {
 
   /**
    * @brief Evaluate UKS ML XC energy and potential into caller-owned matrices.
+   * @tparam OutputMatrixType Writable column-major double matrix type.
    * @param Ps Scalar density matrix in column-major storage.
    * @param Pz Spin-density matrix in column-major storage.
    * @param VXCs Pre-sized `nbf` by `nbf` scalar potential output.
@@ -896,8 +902,9 @@ class XCIntegrator {
    * invalid. Extents are validated before either output is modified. Under MPI
    * an invalid extent on any rank throws on every rank of the communicator.
    */
+  template <detail::WritableColumnMajorDoubleMatrix OutputMatrixType>
   value_type eval_exc_vxc(const MatrixType& Ps, const MatrixType& Pz,
-                          MatrixType& VXCs, MatrixType& VXCz) {
+                          OutputMatrixType& VXCs, OutputMatrixType& VXCz) {
     require_core();
     // Extents are forwarded rather than checked here: the backend validates
     // them collectively so an invalid shape on one MPI rank fails every rank.
@@ -937,7 +944,7 @@ class XCIntegrator {
    * extent on any rank throws on every rank of the communicator.
    */
   void eval_exc_grad(const MatrixType& Ps, const MatrixType& Pz,
-                     exc_grad_type& gradient) {
+                     std::span<double> gradient) {
     require_core();
     core_->eval_exc_grad(data_of(Ps), extent_of(Ps), data_of(Pz), extent_of(Pz),
                          gradient.data(), gradient.size());
@@ -965,27 +972,22 @@ class XCIntegrator {
 
   template <typename M>
   static auto data_of(M& m) {
-    static_assert(
-        std::is_convertible<decltype(m.data()), const value_type*>::value,
-        "SkalaXC matrices must expose contiguous double data via .data()");
     return m.data();
   }
 
   // Types without outerStride() (plain std-like matrices) are dense.
   template <typename M>
-  static auto outer_stride_of(const M& m, int)
-      -> decltype(static_cast<std::int64_t>(m.outerStride())) {
-    return static_cast<std::int64_t>(m.outerStride());
-  }
-  template <typename M>
-  static std::int64_t outer_stride_of(const M& m, long) {
-    return static_cast<std::int64_t>(m.rows());
+  static std::int64_t outer_stride_of(const M& m) {
+    if constexpr (requires { static_cast<std::int64_t>(m.outerStride()); })
+      return static_cast<std::int64_t>(m.outerStride());
+    else
+      return static_cast<std::int64_t>(m.rows());
   }
 
   template <typename M>
   static detail::MatrixExtent extent_of(const M& m) {
     return {static_cast<std::int64_t>(m.rows()),
-            static_cast<std::int64_t>(m.cols()), outer_stride_of(m, 0)};
+            static_cast<std::int64_t>(m.cols()), outer_stride_of(m)};
   }
 
   std::unique_ptr<detail::IntegratorCore> core_;
@@ -994,7 +996,7 @@ class XCIntegrator {
 /**
  * @brief Factory for XC integrators (mirrors GauXC::XCIntegratorFactory).
  */
-template <typename MatrixType>
+template <detail::ColumnMajorDoubleMatrix MatrixType>
 class XCIntegratorFactory {
  public:
   /**

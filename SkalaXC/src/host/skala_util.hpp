@@ -2,6 +2,7 @@
 #include "eigen_types.hpp"
 #include "index_types.hpp"
 #include "mpi_wrapper.hpp"
+#include "torch_headers.hpp"
 
 /**
  * @file
@@ -15,9 +16,8 @@
 #include <gauxc/gauxc_config.hpp>
 #include <gauxc/runtime_environment.hpp>
 #include <gauxc/xc_integrator/local_work_driver.hpp>
-#include <torch/script.h>
-#include <torch/torch.h>
 
+#include <span>
 #include <string_view>
 
 using IValueList = std::vector<c10::IValue>;  ///< Ordered TorchScript values.
@@ -73,11 +73,6 @@ inline const std::map<std::string, SKALA_FEATURE>& reverse_feat_map() {
       {"atomic_grid_size_bound_shape", ATOMIC_GRID_SIZE_BOUND_SHAPE}};
   return map;
 }
-
-/// @brief Check whether a feature key exists in the known feature map.
-/// @param value Feature key.
-/// @return Whether the key is known.
-bool valueExists(const std::string& value);
 
 /// @brief Run the model forward pass and return EXC tensor output.
 /// @param exc_func Integrated-energy TorchScript method.
@@ -152,7 +147,7 @@ at::Tensor evaluate_model_energy(const SkalaModel& model,
 std::pair<std::vector<types::PermutationIndex>,
           std::vector<types::PermutationIndex>>
     build_atom_reorder_perm(
-        const std::vector<types::GridPointCount>& all_rank_atom_sizes,
+        std::span<const types::GridPointCount> all_rank_atom_sizes,
         const mpi::CollectiveLayout& point_layout, types::AtomCount atom_count,
         types::CommunicatorSize communicator_size);
 
@@ -168,7 +163,7 @@ std::pair<std::vector<types::PermutationIndex>,
 void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
                            CartesianMatrix& grid_coords,
                            AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& perm,
+                           std::span<const types::PermutationIndex> perm,
                            types::GridPointCount total_points);
 
 /**
@@ -179,6 +174,6 @@ void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
  * @param total_points Number of point records.
  */
 void reorder_to_rank_order(AlphaBetaMatrix& density, AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& inv_perm,
+                           std::span<const types::PermutationIndex> inv_perm,
                            types::GridPointCount total_points);
 }  // namespace SkalaXC

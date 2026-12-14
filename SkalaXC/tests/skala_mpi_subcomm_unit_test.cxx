@@ -5,15 +5,35 @@
 #include "mpi_wrapper.hpp"
 #include "skala_util.hpp"
 #include "spin_gradient.hpp"
+#include "torch_headers.hpp"
 
 #include <gauxc/runtime_environment.hpp>
 #include <gauxc/util/mpi.hpp>
-#include <torch/torch.h>
 
 #include <cstdint>
+#include <format>
+#include <limits>
+#include <span>
 #include <stdexcept>
 #include <string>
 #include <vector>
+
+using namespace SkalaXC;
+
+TEST_CASE("MPI counts reject narrowing overflow", "[skala][mpi][mpi-wrapper]") {
+#ifdef GAUXC_HAS_MPI
+  const auto maximum =
+      static_cast<std::size_t>(std::numeric_limits<int>::max());
+  CHECK(mpi::detail::mpi_count(0) == 0);
+  CHECK(mpi::detail::mpi_count(maximum) == std::numeric_limits<int>::max());
+  CHECK_THROWS_AS(mpi::detail::mpi_count(maximum + 1), std::length_error);
+  CHECK_THROWS_AS(
+      mpi::detail::mpi_count(std::numeric_limits<std::size_t>::max()),
+      std::length_error);
+#else
+  SKIP("MPI disabled");
+#endif
+}
 
 TEST_CASE("Collective evaluation errors preserve communicator agreement",
           "[skala][mpi][collective-errors]") {
@@ -29,25 +49,25 @@ TEST_CASE("Collective evaluation errors preserve communicator agreement",
   {
     GauXC::RuntimeEnvironment runtime{GAUXC_MPI_CODE(communicator)};
     int calls = 0;
-    SkalaXC::mpi::collective_try(runtime, [&] { ++calls; });
+    mpi::collective_try(runtime, [&] { ++calls; });
     REQUIRE(calls == 1);
     for (const std::string scenario :
          {"non-root", "all-ranks", "long", "unknown"}) {
-      INFO("scenario=" << scenario);
+      INFO(std::format("scenario={}", scenario));
       const int failing_rank =
           scenario == "all-ranks" ? 0 : runtime.comm_size() - 1;
       std::string message;
       bool caught_standard = false;
       bool caught_unknown = false;
       try {
-        SkalaXC::mpi::collective_try(runtime, [&] {
+        mpi::collective_try(runtime, [&] {
           if (scenario != "all-ranks" && runtime.comm_rank() != failing_rank)
             return;
           if (scenario == "unknown") throw std::uint64_t{42};
           throw std::runtime_error(
               scenario == "long"
                   ? std::string(4096, 'x')
-                  : "failure-" + std::to_string(runtime.comm_rank()));
+                  : std::format("failure-{}", runtime.comm_rank()));
         });
       } catch (const std::exception& error) {
         caught_standard = true;
@@ -59,10 +79,10 @@ TEST_CASE("Collective evaluation errors preserve communicator agreement",
         const auto detail = scenario == "unknown" ? "unknown error"
                             : scenario == "long"
                                 ? std::string(2047, 'x')
-                                : "failure-" + std::to_string(failing_rank);
+                                : std::format("failure-{}", failing_rank);
         REQUIRE(caught_standard);
-        REQUIRE(message == "Runtime rank " + std::to_string(failing_rank) +
-                               " evaluation failed: " + detail);
+        REQUIRE(message == std::format("Runtime rank {} evaluation failed: {}",
+                                       failing_rank, detail));
       } else if (scenario == "unknown") {
         REQUIRE(caught_unknown);
       } else {
@@ -109,11 +129,11 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
       total_count += counts[source_rank];
     }
   }
-  const SkalaXC::mpi::CollectiveLayout layout(std::move(counts));
+  const mpi::CollectiveLayout layout(std::move(counts));
 
   std::vector<double> local(rank + 1, static_cast<double>(rank));
   std::vector<double> gathered(rank == 0 ? total_count : 0);
-  SkalaXC::mpi::gatherv(local, gathered, layout, rt);
+  mpi::gatherv(local, gathered, layout, rt);
   if (rank == 0)
     for (int source_rank = 0; source_rank < size; ++source_rank)
       for (int index = 0; index < layout.counts()[source_rank]; ++index)
@@ -121,19 +141,23 @@ TEST_CASE("Eigen MPI collectives use runtime communicator",
               source_rank);
 
   std::vector<double> scattered(rank + 1);
-  SkalaXC::mpi::scatterv(gathered, layout, scattered, rt);
+  auto scattered_view = std::span(scattered);
+  mpi::scatterv(std::span<const double>(gathered), layout, scattered_view, rt);
   CHECK(scattered == local);
 
-  SkalaXC::RowMajorMatrix reduced =
-      SkalaXC::RowMajorMatrix::Constant(2, 2, rank + 1.0);
-  SkalaXC::mpi::allreduce_sum(reduced, rt);
+  double rank_sum = rank + 1.0;
+  auto rank_sum_view = std::span<double, 1>(&rank_sum, 1);
+  mpi::allreduce_sum(rank_sum_view, rt);
+  CHECK(rank_sum == 0.5 * size * (size + 1));
+
+  RowMajorMatrix reduced = RowMajorMatrix::Constant(2, 2, rank + 1.0);
+  mpi::allreduce_sum(reduced, rt);
   const double expected_sum = 0.5 * size * (size + 1);
-  CHECK(
-      reduced.isApprox(SkalaXC::RowMajorMatrix::Constant(2, 2, expected_sum)));
+  CHECK(reduced.isApprox(RowMajorMatrix::Constant(2, 2, expected_sum)));
 
   std::string payload;
   if (rank == 0) payload = std::string("model\0archive", 13);
-  SkalaXC::mpi::broadcast_string(payload, rt);
+  mpi::broadcast_string(payload, rt);
   CHECK(payload == std::string("model\0archive", 13));
 
   MPI_Comm_free(&subcomm);
@@ -161,17 +185,16 @@ TEST_CASE("MPI gradient wrapper transports semantic point records",
   const int local_points = rank;
   const int source_offset = rank * (rank - 1) / 2;
 
-  SkalaXC::SpinGradient local(local_points);
+  SpinGradient local(local_points);
   for (int point = 0; point < local_points; ++point)
-    for (int spin = 0; spin < SkalaXC::spin_dimension; ++spin)
-      for (int direction = 0; direction < SkalaXC::direction_dimension;
-           ++direction)
-        local(static_cast<SkalaXC::Direction>(direction), point,
-              static_cast<SkalaXC::SpinChannel>(spin)) =
+    for (int spin = 0; spin < spin_dimension; ++spin)
+      for (int direction = 0; direction < direction_dimension; ++direction)
+        local(static_cast<Direction>(direction), point,
+              static_cast<SpinChannel>(spin)) =
             1000.0 * direction + 100.0 * spin + source_offset + point;
 
   std::vector<int> counts;
-  std::vector<SkalaXC::types::PermutationIndex> reverse_permutation;
+  std::vector<types::PermutationIndex> reverse_permutation;
   int global_points = 0;
   if (rank == 0) {
     counts.resize(size);
@@ -182,20 +205,19 @@ TEST_CASE("MPI gradient wrapper transports semantic point records",
     reverse_permutation.resize(global_points);
     for (int source = 0; source < global_points; ++source)
       reverse_permutation[source] =
-          SkalaXC::types::PermutationIndex{global_points - source - 1};
+          types::PermutationIndex{global_points - source - 1};
   }
-  const SkalaXC::mpi::CollectiveLayout point_layout(std::move(counts));
+  const mpi::CollectiveLayout point_layout(std::move(counts));
 
-  at::Tensor gathered = SkalaXC::mpi::gather_torch_gradient(
-      local, point_layout, reverse_permutation, rt);
+  at::Tensor gathered =
+      mpi::gather_torch_gradient(local, point_layout, reverse_permutation, rt);
   if (rank == 0) {
-    REQUIRE(gathered.sizes() ==
-            at::IntArrayRef({SkalaXC::spin_dimension,
-                             SkalaXC::direction_dimension, global_points}));
+    REQUIRE(
+        gathered.sizes() ==
+        at::IntArrayRef({spin_dimension, direction_dimension, global_points}));
     for (int source = 0; source < global_points; ++source)
-      for (int spin = 0; spin < SkalaXC::spin_dimension; ++spin)
-        for (int direction = 0; direction < SkalaXC::direction_dimension;
-             ++direction)
+      for (int spin = 0; spin < spin_dimension; ++spin)
+        for (int direction = 0; direction < direction_dimension; ++direction)
           CHECK(gathered.index({spin, direction, global_points - source - 1})
                     .item<double>() ==
                 1000.0 * direction + 100.0 * spin + source);
@@ -203,16 +225,15 @@ TEST_CASE("MPI gradient wrapper transports semantic point records",
 
   at::Tensor root_gradient;
   if (rank == 0) root_gradient = gathered.detach() + 5.0;
-  SkalaXC::SpinGradient restored = SkalaXC::mpi::scatter_torch_gradient(
+  SpinGradient restored = mpi::scatter_torch_gradient(
       root_gradient, local_points, point_layout, reverse_permutation, rt);
   for (int point = 0; point < local_points; ++point)
-    for (int spin = 0; spin < SkalaXC::spin_dimension; ++spin)
-      for (int direction = 0; direction < SkalaXC::direction_dimension;
-           ++direction)
-        CHECK(restored(static_cast<SkalaXC::Direction>(direction), point,
-                       static_cast<SkalaXC::SpinChannel>(spin)) ==
-              local(static_cast<SkalaXC::Direction>(direction), point,
-                    static_cast<SkalaXC::SpinChannel>(spin)) +
+    for (int spin = 0; spin < spin_dimension; ++spin)
+      for (int direction = 0; direction < direction_dimension; ++direction)
+        CHECK(restored(static_cast<Direction>(direction), point,
+                       static_cast<SpinChannel>(spin)) ==
+              local(static_cast<Direction>(direction), point,
+                    static_cast<SpinChannel>(spin)) +
                   5.0);
 
   MPI_Comm_free(&subcomm);
@@ -243,32 +264,30 @@ TEST_CASE("Model grid layout caches subcommunicator ordering metadata",
   tasks[1].iParent = 0;
   tasks[1].points.resize(1);
 
-  const SkalaXC::ModelGridLayout layout(tasks, SkalaXC::types::AtomCount{2},
-                                        rt);
+  const ModelGridLayout layout(tasks, types::AtomCount{2}, rt);
   const auto& blocks = layout.task_blocks();
   REQUIRE(blocks.size() == 2);
-  CHECK(blocks[0].task_index == SkalaXC::types::TaskIndex{1});
-  CHECK(blocks[0].point_offset == SkalaXC::types::GridPointOffset{0});
-  CHECK(blocks[0].point_count == SkalaXC::types::GridPointCount{1});
-  CHECK(blocks[1].task_index == SkalaXC::types::TaskIndex{0});
-  CHECK(blocks[1].point_offset == SkalaXC::types::GridPointOffset{1});
-  CHECK(blocks[1].point_count == SkalaXC::types::GridPointCount{rank + 1});
-  CHECK(layout.local_point_count() == SkalaXC::types::GridPointCount{rank + 2});
+  CHECK(blocks[0].task_index == types::TaskIndex{1});
+  CHECK(blocks[0].point_offset == types::GridPointOffset{0});
+  CHECK(blocks[0].point_count == types::GridPointCount{1});
+  CHECK(blocks[1].task_index == types::TaskIndex{0});
+  CHECK(blocks[1].point_offset == types::GridPointOffset{1});
+  CHECK(blocks[1].point_count == types::GridPointCount{rank + 1});
+  CHECK(layout.local_point_count() == types::GridPointCount{rank + 2});
 
   if (rank == 0) {
     const int expected_points = size * (size + 3) / 2;
     CHECK(layout.global_point_count() ==
-          SkalaXC::types::GridPointCount{expected_points});
+          types::GridPointCount{expected_points});
     CHECK(layout.point_layout().extent() == expected_points);
     REQUIRE(layout.point_layout().counts().size() ==
             static_cast<std::size_t>(size));
     for (int source_rank = 0; source_rank < size; ++source_rank)
       CHECK(layout.point_layout().counts()[source_rank] == source_rank + 2);
-    const std::vector<SkalaXC::types::GridPointCount>
-        expected_atom_point_counts{
-            SkalaXC::types::GridPointCount{size},
-            SkalaXC::types::GridPointCount{size * (size + 1) / 2}};
-    CHECK(layout.global_atom_point_counts() == expected_atom_point_counts);
+    const std::vector<types::GridPointCount> expected_atom_point_counts{
+        types::GridPointCount{size},
+        types::GridPointCount{size * (size + 1) / 2}};
+    CHECK((layout.global_atom_point_counts() == expected_atom_point_counts));
     if (size == 1) {
       CHECK(layout.rank_to_atom_points().empty());
       CHECK(layout.atom_to_rank_points().empty());
@@ -280,7 +299,7 @@ TEST_CASE("Model grid layout caches subcommunicator ordering metadata",
       for (int rank_point = 0; rank_point < expected_points; ++rank_point)
         CHECK(layout.atom_to_rank_points()[static_cast<std::size_t>(
                   layout.rank_to_atom_points()[rank_point].raw())] ==
-              SkalaXC::types::PermutationIndex{rank_point});
+              types::PermutationIndex{rank_point});
     }
   } else {
     CHECK(layout.global_atom_point_counts().empty());

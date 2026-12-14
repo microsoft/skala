@@ -15,13 +15,13 @@ namespace {
 template <typename Matrix>
 void permute_rows(
     Matrix& values,
-    const std::vector<types::PermutationIndex>& destination_for_source) {
+    std::span<const types::PermutationIndex> destination_for_source) {
   if (values.size() == 0) return;
   Matrix permuted(values.rows(), values.cols());
   for (Eigen::Index source = 0; source < values.rows(); ++source) {
     const auto destination = destination_for_source[source].raw();
     if (destination < 0 || destination >= values.rows())
-      SKALAXC_EXCEPTION("Invalid point-record permutation");
+      throw_error("Invalid point-record permutation");
     permuted.row(destination) = values.row(source);
   }
   values = std::move(permuted);
@@ -29,13 +29,13 @@ void permute_rows(
 
 void permute_values(
     Vector& values,
-    const std::vector<types::PermutationIndex>& destination_for_source) {
+    std::span<const types::PermutationIndex> destination_for_source) {
   if (values.size() == 0) return;
   Vector permuted(values.size());
   for (Eigen::Index source = 0; source < values.size(); ++source) {
     const auto destination = destination_for_source[source].raw();
     if (destination < 0 || destination >= values.size())
-      SKALAXC_EXCEPTION("Invalid point permutation");
+      throw_error("Invalid point permutation");
     permuted(destination) = values(source);
   }
   values = std::move(permuted);
@@ -43,22 +43,13 @@ void permute_values(
 
 }  // namespace
 
-bool valueExists(const std::string& value) {
-  for (const auto& pair : feat_map()) {
-    if (pair.second == value) {
-      return true;
-    }
-  }
-  return false;
-}
-
 at::Tensor get_exc(const torch::jit::Method& exc_func, FeatureDict features) {
   IValueList args;
   IValueMap kwargs;
   kwargs["mol"] = features;
   auto output = exc_func(args, kwargs);
   if (!output.isTensor())
-    SKALAXC_EXCEPTION("Integrated model energy must be a tensor");
+    throw_error("Integrated model energy must be a tensor");
   return output.toTensor();
 }
 
@@ -68,25 +59,23 @@ void validate_model_tensor(const at::Tensor& tensor,
                            c10::ScalarType expected_type,
                            at::IntArrayRef expected_sizes,
                            bool require_contiguous, bool require_gradient) {
-  const std::string label(description);
-  if (!tensor.defined()) SKALAXC_EXCEPTION("Undefined " + label);
+  if (!tensor.defined()) throw_error("Undefined {}", description);
   if (tensor.device() != expected_device)
-    SKALAXC_EXCEPTION(label + " is on the wrong device");
+    throw_error("{} is on the wrong device", description);
   if (tensor.scalar_type() != expected_type)
-    SKALAXC_EXCEPTION(label + " has the wrong dtype");
+    throw_error("{} has the wrong dtype", description);
   if (!tensor.sizes().equals(expected_sizes))
-    SKALAXC_EXCEPTION(label + " has invalid dimensions");
+    throw_error("{} has invalid dimensions", description);
   if (require_contiguous && !tensor.is_contiguous())
-    SKALAXC_EXCEPTION(label + " must be contiguous");
+    throw_error("{} must be contiguous", description);
   if (require_gradient && !tensor.requires_grad())
-    SKALAXC_EXCEPTION(label + " is not connected to autograd");
+    throw_error("{} is not connected to autograd", description);
 }
 
 at::Tensor validated_model_gradient(const at::Tensor& feature,
                                     std::string_view description) {
   if (!feature.defined())
-    SKALAXC_EXCEPTION("Undefined model feature for " +
-                      std::string(description));
+    throw_error("Undefined model feature for {}", description);
   const auto& gradient = feature.grad();
   validate_model_tensor(gradient, description, feature.device(),
                         feature.scalar_type(), feature.sizes());
@@ -94,14 +83,14 @@ at::Tensor validated_model_gradient(const at::Tensor& feature,
 }
 
 at::Tensor model_tensor_finite_check(const at::Tensor& tensor) {
-  if (!tensor.defined()) SKALAXC_EXCEPTION("Cannot check undefined tensor");
+  if (!tensor.defined()) throw_error("Cannot check undefined tensor");
   return tensor.isfinite().all();
 }
 
 void validate_model_tensor_finite(const at::Tensor& tensor,
                                   std::string_view description) {
   if (!model_tensor_finite_check(tensor).item<bool>())
-    SKALAXC_EXCEPTION("Non-finite " + std::string(description));
+    throw_error("Non-finite {}", description);
 }
 
 at::Tensor evaluate_model_energy(const SkalaModel& model,
@@ -116,7 +105,7 @@ at::Tensor evaluate_model_energy(const SkalaModel& model,
 std::pair<std::vector<types::PermutationIndex>,
           std::vector<types::PermutationIndex>>
     build_atom_reorder_perm(
-        const std::vector<types::GridPointCount>& all_rank_atom_sizes,
+        std::span<const types::GridPointCount> all_rank_atom_sizes,
         const mpi::CollectiveLayout& point_layout, types::AtomCount atom_count,
         types::CommunicatorSize communicator_size) {
   const auto& displacements = point_layout.displacements();
@@ -125,7 +114,7 @@ std::pair<std::vector<types::PermutationIndex>,
   const auto communicator_size_value =
       static_cast<std::size_t>(communicator_size.raw());
   if (all_rank_atom_sizes.size() != atom_count_value * communicator_size_value)
-    SKALAXC_EXCEPTION("Invalid per-rank atom point counts");
+    throw_error("Invalid per-rank atom point counts");
 
   std::vector<types::PermutationIndex> perm(
       static_cast<std::size_t>(total_points.raw()));
@@ -184,14 +173,14 @@ std::pair<std::vector<types::PermutationIndex>,
 void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
                            CartesianMatrix& grid_coords,
                            AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& perm,
+                           std::span<const types::PermutationIndex> perm,
                            types::GridPointCount total_points) {
   const auto point_count = total_points.raw();
   if (grid_weights.size() != point_count || density.rows() != point_count ||
       grid_coords.rows() != point_count ||
       (kinetic.size() != 0 && kinetic.rows() != point_count) ||
       perm.size() != static_cast<std::size_t>(point_count))
-    SKALAXC_EXCEPTION("Invalid atom-order permutation dimensions");
+    throw_error("Invalid atom-order permutation dimensions");
   permute_values(grid_weights, perm);
   permute_rows(density, perm);
   permute_rows(grid_coords, perm);
@@ -199,13 +188,13 @@ void reorder_to_atom_order(Vector& grid_weights, AlphaBetaMatrix& density,
 }
 
 void reorder_to_rank_order(AlphaBetaMatrix& density, AlphaBetaMatrix& kinetic,
-                           const std::vector<types::PermutationIndex>& inv_perm,
+                           std::span<const types::PermutationIndex> inv_perm,
                            types::GridPointCount total_points) {
   const auto point_count = total_points.raw();
   if (density.rows() != point_count ||
       (kinetic.size() != 0 && kinetic.rows() != point_count) ||
       inv_perm.size() != static_cast<std::size_t>(point_count))
-    SKALAXC_EXCEPTION("Invalid rank-order permutation dimensions");
+    throw_error("Invalid rank-order permutation dimensions");
   permute_rows(density, inv_perm);
   permute_rows(kinetic, inv_perm);
 }

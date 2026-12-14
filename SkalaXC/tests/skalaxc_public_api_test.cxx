@@ -34,6 +34,31 @@ namespace {
 using Matrix =
     Eigen::Matrix<double, Eigen::Dynamic, Eigen::Dynamic, Eigen::ColMajor>;
 using Integrator = SkalaXC::XCIntegrator<Matrix>;
+using ReadOnlyMatrix = Eigen::Map<const Matrix>;
+
+template <typename M>
+concept AcceptedMatrix = requires { typename SkalaXC::XCIntegrator<M>; };
+
+template <typename Input, typename Output>
+concept AcceptedPotentialOutput =
+    requires(SkalaXC::XCIntegrator<Input>& integrator, const Input& density,
+             Output& potential) {
+      integrator.eval_exc_vxc(density, density, potential, potential);
+    };
+
+static_assert(AcceptedMatrix<Matrix>);
+static_assert(AcceptedMatrix<Eigen::Map<Matrix>>);
+static_assert(!AcceptedMatrix<Eigen::MatrixXf>);
+static_assert(!AcceptedMatrix<Eigen::Matrix<double, Eigen::Dynamic,
+                                            Eigen::Dynamic, Eigen::RowMajor>>);
+static_assert(AcceptedMatrix<ReadOnlyMatrix>);
+static_assert(AcceptedPotentialOutput<ReadOnlyMatrix, Matrix>);
+static_assert(AcceptedPotentialOutput<ReadOnlyMatrix, Eigen::Map<Matrix>>);
+static_assert(!AcceptedPotentialOutput<ReadOnlyMatrix, ReadOnlyMatrix>);
+static_assert(!AcceptedPotentialOutput<Matrix, const Matrix>);
+static_assert(!AcceptedMatrix<
+              Eigen::Map<Matrix, Eigen::Unaligned, Eigen::InnerStride<2>>>);
+static_assert(!AcceptedMatrix<std::vector<double>>);
 
 static_assert(!std::is_copy_constructible_v<Integrator>);
 static_assert(!std::is_copy_assignable_v<Integrator>);
@@ -276,6 +301,17 @@ bool gradient_api_works(const std::string& fixture) {
       static_cast<std::size_t>(3 * natoms), -1.0);
   built.integrator.eval_exc_grad(density.scalar, density.spin,
                                  caller_owned_gradient);
+  // Sentinel values guard against writes outside the output span.
+  std::vector<double> padded_gradient(gradient.size() + 2, 23.0);
+  const auto gradient_view =
+      std::span<double>(padded_gradient).subspan(1, gradient.size());
+  built.integrator.eval_exc_grad(density.scalar, density.spin, gradient_view);
+  if (padded_gradient.front() != 23.0 || padded_gradient.back() != 23.0 ||
+      !std::equal(gradient.begin(), gradient.end(), gradient_view.begin(),
+                  [](double left, double right) {
+                    return std::abs(left - right) <= 1e-12;
+                  }))
+    return false;
   const auto aggressive_gradient =
       aggressive.integrator.eval_exc_grad(density.scalar, density.spin);
   if (gradient.size() != static_cast<std::size_t>(3 * natoms)) return false;
@@ -309,7 +345,7 @@ bool gradient_api_works(const std::string& fixture) {
 
   const auto diagnostics = built.integrator.diagnostics();
   const bool diagnostics_valid =
-      diagnostics.exc_gradient_calls == 2 &&
+      diagnostics.exc_gradient_calls == 3 &&
       diagnostics.timing(SkalaXC::TimingMetric::TotalEXCGradient).status ==
           SkalaXC::TimingStatus::Complete &&
       diagnostics.timing(SkalaXC::TimingMetric::GradientAssembly).status ==
@@ -457,11 +493,9 @@ std::vector<NamedCheck> check_input_validation(const std::string& fixture) {
       {"empty basis rejected", basis_throws(SkalaXC::BasisSet<double>{})},
       // Shell's constructor rejects these before any pipeline is built.
       {"negative angular momentum rejected",
-       throws_skala_exception(
-           [&] { (void)with_shell(-1, exponent, center); })},
+       throws_skala_exception([&] { (void)with_shell(-1, exponent, center); })},
       {"excessive angular momentum rejected",
-       throws_skala_exception(
-           [&] { (void)with_shell(9, exponent, center); })},
+       throws_skala_exception([&] { (void)with_shell(9, exponent, center); })},
       // GauXC's cutoff search never terminates for these shells.
       {"tiny exponent rejected",
        basis_throws(with_shell(shell.l(), 1e-14, center))},
@@ -492,6 +526,49 @@ SkalaXC::XCIntegrator<M> make_host_integrator(
       .modify_weights(lb);
   return SkalaXC::XCIntegratorFactory<M>(SkalaXC::ExecutionSpace::Host)
       .get_instance(SkalaXC::functional_type("PBE"), lb);
+}
+
+bool read_only_matrix_api_works(const std::string& fixture) {
+#ifdef SKALAXC_HAS_MPI
+  SkalaXC::RuntimeEnvironment rt(MPI_COMM_WORLD);
+#else
+  SkalaXC::RuntimeEnvironment rt;
+#endif
+  const auto system = SkalaXC::test::load_molecular_system(fixture);
+  auto reference = make_host_integrator<Matrix>(rt, system, system.basis);
+  auto integrator =
+      make_host_integrator<ReadOnlyMatrix>(rt, system, system.basis);
+  const auto density =
+      SkalaXC::test::load_uks_density(fixture, "/DENSITY_SCALAR", "/DENSITY_Z");
+  const Eigen::Index n = system.basis.nbf();
+  const ReadOnlyMatrix Ps(density.scalar.data(), n, n);
+  const ReadOnlyMatrix Pz(density.spin.data(), n, n);
+  const auto [expected_energy, expected_scalar, expected_spin] =
+      reference.eval_exc_vxc(density.scalar, density.spin);
+  Matrix scalar(n, n);
+  Matrix spin(n, n);
+  Eigen::Map<Matrix> scalar_view(scalar.data(), n, n);
+  Eigen::Map<Matrix> spin_view(spin.data(), n, n);
+  const double energy = integrator.eval_exc_vxc(Ps, Pz, scalar_view, spin_view);
+  if (!std::isfinite(energy) || std::abs(energy - expected_energy) > 1e-12 ||
+      !scalar.isApprox(expected_scalar, 1e-12) ||
+      !spin.isApprox(expected_spin, 1e-12))
+    return false;
+
+  const auto expected_gradient =
+      reference.eval_exc_grad(density.scalar, density.spin);
+  const auto gradient = integrator.eval_exc_grad(Ps, Pz);
+  std::vector<double> caller_owned_gradient(expected_gradient.size());
+  integrator.eval_exc_grad(Ps, Pz, caller_owned_gradient);
+  const auto matches = [&](const std::vector<double>& actual) {
+    return actual.size() == expected_gradient.size() &&
+           std::equal(actual.begin(), actual.end(), expected_gradient.begin(),
+                      [](double value, double expected) {
+                        return std::isfinite(value) &&
+                               std::abs(value - expected) <= 1e-12;
+                      });
+  };
+  return matches(gradient) && matches(caller_owned_gradient);
 }
 
 // A shell centre within round-off of its atom must be snapped to the atom.
@@ -746,6 +823,8 @@ int main() {
     check_contract(check.name, check.passed);
   check_contract("strided matrix rejected",
                  strided_matrix_rejected(ref_dir + fixtures[1].file));
+  check_contract("read-only density matrix views accepted",
+                 read_only_matrix_api_works(ref_dir + fixtures[1].file));
   check_contract(
       "near-atom shell center is snapped to the atom",
       near_atom_shell_center_matches_exact(ref_dir + fixtures[1].file));

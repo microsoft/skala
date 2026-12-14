@@ -79,6 +79,11 @@ add_test(NAME skalaxc_config.hdf5_feature
     -DPACKAGE_CONFIG=${PROJECT_BINARY_DIR}/SkalaXCConfig.cmake
     -P ${CMAKE_CURRENT_SOURCE_DIR}/check_hdf5_feature.cmake)
 
+add_test(NAME skalaxc_config.cuda_compiler
+  COMMAND ${CMAKE_COMMAND}
+    -DCHECK_MODULE=${PROJECT_SOURCE_DIR}/cmake/skalaxc-check-cuda-compiler.cmake
+    -P ${CMAKE_CURRENT_SOURCE_DIR}/check_cuda_compiler.cmake)
+
 # --- C++ unit tests (Catch2) -------------------------------------------------
 # This target is for focused white-box regression/unit coverage (e.g. MPI
 # subgroup and reorder-helper tests). It coexists with existing executable

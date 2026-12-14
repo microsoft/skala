@@ -6,8 +6,8 @@
 
 #include "host/skala_util.hpp"
 #include "model_grid_layout.hpp"
+#include "torch_headers.hpp"
 
-#include <c10/core/Device.h>
 #include <gauxc/molecule.hpp>
 #include <gauxc/runtime_environment.hpp>
 #include <gauxc/xc_task.hpp>

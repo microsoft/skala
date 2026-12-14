@@ -222,7 +222,7 @@ void zmat_skala_vxc(size_t ntasks, int32_t max_nbf, int32_t max_npts,
             <<<blocks, threads, 0, stream>>>(ntasks, tasks_device);
         break;
       default:
-        SKALAXC_EXCEPTION("Skala VXC requires scalar or z-spin density");
+        throw_error("Skala VXC requires scalar or z-spin density");
     }
   } else if (scheme == GGA) {
     switch (sel) {
@@ -235,7 +235,7 @@ void zmat_skala_vxc(size_t ntasks, int32_t max_nbf, int32_t max_npts,
             <<<blocks, threads, 0, stream>>>(ntasks, tasks_device);
         break;
       default:
-        SKALAXC_EXCEPTION("Skala VXC requires scalar or z-spin density");
+        throw_error("Skala VXC requires scalar or z-spin density");
     }
   } else if (scheme == MGGA_TAU) {
     switch (sel) {
@@ -248,10 +248,10 @@ void zmat_skala_vxc(size_t ntasks, int32_t max_nbf, int32_t max_npts,
             <<<blocks, threads, 0, stream>>>(ntasks, tasks_device);
         break;
       default:
-        SKALAXC_EXCEPTION("Skala VXC requires scalar or z-spin density");
+        throw_error("Skala VXC requires scalar or z-spin density");
     }
   } else {
-    SKALAXC_EXCEPTION("SKALA NYI for this scheme");
+    throw_error("SKALA NYI for this scheme");
   }
   cuda::check_launch("Failed to launch Skala VXC assembly");
 }

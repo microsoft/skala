@@ -1,20 +1,29 @@
 # SPDX-License-Identifier: MIT
 
-# Match the toolkit upper bounds used by torch.utils.cpp_extension:
-# https://github.com/pytorch/pytorch/blob/v2.13.0/torch/utils/cpp_extension.py
+# Match the toolkit upper bounds shared by PyTorch 2.14 and 2.15:
+# https://github.com/pytorch/pytorch/blob/v2.14.0/torch/utils/cpp_extension.py
+# https://github.com/pytorch/pytorch/blob/v2.15.0/torch/utils/cpp_extension.py
 # PyTorch derives these bounds from the CUDA toolkit's crt/host_config.h and
 # https://gist.github.com/ax3l/9489132. Upper bounds are exclusive. CUDA 13
 # uses the conservative CUDA 13.0 Clang bound; newer toolkit headers may accept
 # a newer Clang release. The lower bound also requires SkalaXC's C++20 support.
+# std::format support is checked separately
+# for both C++ and CUDA compilation.
 function(_skalaxc_check_cuda_compiler_compatibility cuda_version)
+  if(cuda_version VERSION_LESS "12.4")
+    message(FATAL_ERROR
+      "SkalaXC requires CUDA Toolkit 12.4 or newer, but found ${cuda_version}. "
+      "Older toolkits do not support GCC 13, which provides the required "
+      "C++20 std::format support with libstdc++. Upgrade CUDA or configure "
+      "with -DSKALAXC_ENABLE_CUDA=OFF.")
+  endif()
+
   unset(_skalaxc_min_compiler)
   unset(_skalaxc_max_compiler)
 
   if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
     set(_skalaxc_min_compiler "10")
-    if(cuda_version VERSION_GREATER_EQUAL "12.0" AND cuda_version VERSION_LESS "12.3")
-      set(_skalaxc_max_compiler "13")
-    elseif(cuda_version VERSION_GREATER_EQUAL "12.3" AND cuda_version VERSION_LESS "12.8")
+    if(cuda_version VERSION_LESS "12.8")
       set(_skalaxc_max_compiler "14")
     elseif(cuda_version VERSION_GREATER_EQUAL "12.8" AND cuda_version VERSION_LESS "13.0")
       set(_skalaxc_max_compiler "15")
@@ -23,11 +32,7 @@ function(_skalaxc_check_cuda_compiler_compatibility cuda_version)
     endif()
   elseif(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
     set(_skalaxc_min_compiler "11")
-    if(cuda_version VERSION_GREATER_EQUAL "12.0" AND cuda_version VERSION_LESS "12.2")
-      set(_skalaxc_max_compiler "15")
-    elseif(cuda_version VERSION_GREATER_EQUAL "12.2" AND cuda_version VERSION_LESS "12.4")
-      set(_skalaxc_max_compiler "16")
-    elseif(cuda_version VERSION_GREATER_EQUAL "12.4" AND cuda_version VERSION_LESS "12.5")
+    if(cuda_version VERSION_LESS "12.5")
       set(_skalaxc_max_compiler "17")
     elseif(cuda_version VERSION_GREATER_EQUAL "12.5" AND cuda_version VERSION_LESS "12.7")
       set(_skalaxc_max_compiler "18")

@@ -4,6 +4,7 @@
 
 #include <skalaxc/skalaxc.hpp>
 
+#include <concepts>
 #include <cstdio>
 #include <ostream>
 #include <sstream>
@@ -59,6 +60,7 @@ class DebugLogger {
    * @param write_message Message-writing callable.
    */
   template <typename Writer>
+    requires std::invocable<Writer, std::ostream&>
   void log(std::string_view phase, Writer&& write_message) const noexcept {
     if (!enabled_) return;
     try {
