@@ -59,11 +59,12 @@ There are four forward and backward evaluations per case on the same instance,
 with no evaluation warm-up. Each `outputs_<case>.npz` has call number on the first
 axis (index 0 is the first call). For **each case separately**, CI gates:
 
-- Call 1 versus every later call on each runner (worst absolute difference).
+- Every pair of calls on each runner. The summary separates call 1 versus calls
+  2–4 from the per-element spread (maximum minus minimum) among calls 2–4.
 - All three platform pairs for call 1, and separately the worst difference over
   matching calls 2–4.
 
-The gates use **absolute limits** (no relative tolerance):
+The gates use **absolute limits** (no relative tolerance). For native Skala:
 
 | Output | Maximum allowed absolute difference |
 |---|---:|
@@ -76,6 +77,13 @@ The gates use **absolute limits** (no relative tolerance):
 The four smaller gradient channels peak around `4e-6` to `6e-5` for Skala on
 this helium input. Their limits are below those peaks so that returning an
 all-zero or sign-reversed channel on one platform cannot pass against a correct one.
+
+For **upcast FP64 Skala**, the bound is `1e-12` for every output; for **each
+double-precision LibXC control**, it is `1e-13`. For calibration, the [three-platform
+helium run](https://github.com/microsoft/skala/actions/runs/49284713815) reported
+maximum differences below `2e-13` and `8e-15`, respectively. The Skala exporter
+also checks that the quadrature-weighted energy density reproduces the integrated
+energy using the forward bound for that precision.
 
 Skala's backward outputs cover density, density gradient, kinetic density, grid coordinates,
 grid weights, atomic grid weights, and coarse atomic coordinates. Integer layout features

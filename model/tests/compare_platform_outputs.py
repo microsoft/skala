@@ -12,6 +12,8 @@ from numpy.typing import NDArray
 
 FORWARD_ATOL = 1e-5
 BACKWARD_ATOL = 1e-4
+FP64_ATOL = 1e-12
+LIBXC_ATOL = 1e-13
 # For these channels the general backward bound exceeds the entire helium signal.
 SMALL_GRADIENT_ATOLS = {
     "dE_dgrid_coords": 1e-7,
@@ -28,6 +30,19 @@ LIBXC_CODES = {
 }
 EVALUATIONS = 4
 Outputs = dict[str, NDArray[np.float64]]
+
+
+def absolute_limit(case: str, output: str) -> float:
+    """Return the inclusive absolute bound for one like-for-like comparison."""
+    if case == "fp64":
+        return FP64_ATOL
+    if case in LIBXC_CODES:
+        return LIBXC_ATOL
+    if case != "native":
+        raise ValueError(f"Unknown contract case: {case}")
+    if output.startswith("dE_d"):
+        return SMALL_GRADIENT_ATOLS.get(output, BACKWARD_ATOL)
+    return FORWARD_ATOL
 
 
 def load_features(path: Path) -> dict[str, NDArray[np.float64] | NDArray[np.int64]]:
@@ -87,31 +102,33 @@ def reference_shapes(
     return {key: shapes[key] for key in keys}
 
 
+def _max_gaps(
+    a: Outputs, i: int | slice, b: Outputs, j: int | slice
+) -> dict[str, float]:
+    return {
+        name: float(np.max(np.abs(values[i] - b[name][j])))
+        for name, values in a.items()
+    }
+
+
 def _report(
-    title: str,
-    columns: dict[str, tuple[Outputs, int | slice, Outputs, int | slice]],
-    *,
-    gate: bool = True,
+    title: str, columns: dict[str, dict[str, float]], *, case: str | None
 ) -> bool:
     print(f"\n### {title}: maximum absolute differences\n")
     print("| Output | Limit | " + " | ".join(columns) + " |")
     print("|---|---:|" + "---:|" * len(columns))
     passed = True
-    for name in next(iter(columns.values()))[0]:
-        limit = (
-            SMALL_GRADIENT_ATOLS.get(name, BACKWARD_ATOL)
-            if name.startswith("dE_d")
-            else FORWARD_ATOL
-        )
+    for name in next(iter(columns.values())):
+        limit = absolute_limit(case, name) if case is not None else None
         cells = []
-        for a, i, b, j in columns.values():
-            maximum = np.max(np.abs(a[name][i] - b[name][j]))
-            if gate and maximum > limit:
+        for gaps in columns.values():
+            maximum = gaps[name]
+            if limit is not None and maximum > limit:
                 passed = False
                 cells.append(f"**FAIL {maximum:.9g}**")
             else:
                 cells.append(f"{maximum:.9g}")
-        bound = f"{limit:g}" if gate else "n/a"
+        bound = f"{limit:g}" if limit is not None else "n/a"
         print(f"| `{name}` | {bound} | " + " | ".join(cells) + " |")
     return passed
 
@@ -139,24 +156,36 @@ def compare(root: Path) -> bool:
         title = f"LibXC {case}" if case in LIBXC_CODES else f"Skala {case}"
         passed &= _report(
             f"{title}: call 1 vs each of calls 2–4",
-            {p: (v, 0, v, rest) for p, v in runs.items()},
+            {p: _max_gaps(v, 0, v, rest) for p, v in runs.items()},
+            case=case,
+        )
+        passed &= _report(
+            f"{title}: spread across calls 2–4",
+            {
+                p: {k: float(np.ptp(v[rest], axis=0).max()) for k, v in outputs.items()}
+                for p, outputs in runs.items()
+            },
+            case=case,
         )
         for label, selection in phases:
             passed &= _report(
                 f"{title}: platform pairs, {label}",
                 {
-                    f"{a} vs {b}": (runs[a], selection, runs[b], selection)
+                    f"{a} vs {b}": _max_gaps(runs[a], selection, runs[b], selection)
                     for a, b in combinations(PLATFORMS, 2)
                 },
+                case=case,
             )
     for label, selection in phases:
         _report(
             f"Skala native vs upcast FP64 arithmetic, {label} (informational)",
             {
-                p: (results["native"][p], selection, results["fp64"][p], selection)
+                p: _max_gaps(
+                    results["native"][p], selection, results["fp64"][p], selection
+                )
                 for p in PLATFORMS
             },
-            gate=False,
+            case=None,
         )
     return passed
 

@@ -13,10 +13,13 @@ from model.tests.compare_platform_outputs import (
     BACKWARD_ATOL,
     EVALUATIONS,
     FORWARD_ATOL,
+    FP64_ATOL,
+    LIBXC_ATOL,
     LIBXC_CODES,
     PLATFORMS,
     PRECISIONS,
     SMALL_GRADIENT_ATOLS,
+    absolute_limit,
     compare,
     expected_shapes,
     load_features,
@@ -69,7 +72,7 @@ def test_published_model_outputs(
     inputs = {
         k: v.requires_grad_() for k, v in features.items() if v.is_floating_point()
     }
-    runs = [_evaluate(model, features, inputs) for _ in range(EVALUATIONS)]
+    runs = [_evaluate(model, features, inputs, precision) for _ in range(EVALUATIONS)]
     path = tmp_path_factory.getbasetemp() / f"outputs_{precision}.npz"
     np.savez_compressed(
         path,
@@ -83,6 +86,7 @@ def _evaluate(
     model: TracedFunctional | torch.jit.ScriptModule,
     features: FeatureMap,
     inputs: FeatureMap,
+    precision: str,
 ) -> dict[str, torch.Tensor]:
     energy = model.get_exc(features)
     gradients = torch.autograd.grad(energy, tuple(inputs.values()))
@@ -92,7 +96,7 @@ def _evaluate(
             torch.dot(density, features[Feature.GRID_WEIGHTS]),
             energy,
             rtol=0,
-            atol=FORWARD_ATOL,
+            atol=absolute_limit(precision, "energy"),
         )
     tensors = {
         "energy": energy,
@@ -159,15 +163,17 @@ def test_traditional_reference(
 
 
 @pytest.mark.parametrize(
-    "key, limit",
+    "case, key, limit",
     [
-        ("energy_density", FORWARD_ATOL),
-        ("dE_ddensity", BACKWARD_ATOL),
-        *SMALL_GRADIENT_ATOLS.items(),
+        ("native", "energy_density", FORWARD_ATOL),
+        ("native", "dE_ddensity", BACKWARD_ATOL),
+        *(("native", k, limit) for k, limit in SMALL_GRADIENT_ATOLS.items()),
+        ("fp64", "dE_ddensity", FP64_ATOL),
+        *((name, "energy_density", LIBXC_ATOL) for name in LIBXC_CODES),
     ],
 )
 def test_contract_checks_nonbaseline_pair_and_inclusive_bound(
-    tmp_path: Path, contract_inputs: Path, key: str, limit: float
+    tmp_path: Path, contract_inputs: Path, case: str, key: str, limit: float
 ) -> None:
     reference = tmp_path / "model-contract-inputs"
     reference.mkdir()
@@ -179,31 +185,37 @@ def test_contract_checks_nonbaseline_pair_and_inclusive_bound(
     ):
         directory = tmp_path / f"model-contract-{platform}"
         directory.mkdir()
-        arrays["energy"].fill(0)
-        arrays[key].fill(0)
-        for name in LIBXC_CODES:
+        for name in (*PRECISIONS, *LIBXC_CODES):
+            arrays["energy"].fill(
+                float(name == "fp64")
+            )  # Precisions are independent contracts.
+            arrays[key][-1].flat[0] = deviation if case == name else 0
+            keys = reference_shapes(shapes, name) if name in LIBXC_CODES else shapes
             np.savez(
                 directory / f"outputs_{name}.npz",
                 allow_pickle=False,
-                **{k: arrays[k] for k in reference_shapes(shapes, name)},
+                **{k: arrays[k] for k in keys},
             )
-        np.savez(directory / "outputs_native.npz", allow_pickle=False, **arrays)
-        arrays["energy"].fill(1)  # Precisions are independent contracts.
-        arrays[key][-1].flat[0] = deviation
-        np.savez(directory / "outputs_fp64.npz", allow_pickle=False, **arrays)
     assert compare(tmp_path)
-    arrays[key][-1].flat[0] = -limit
+    keys = reference_shapes(shapes, case) if case in LIBXC_CODES else shapes
+    output = {k: arrays[k] for k in keys}
+    output["energy"].fill(float(case == "fp64"))
+    output[key][-1].flat[0] = -limit
     np.savez(
-        tmp_path / "model-contract-gpu/outputs_fp64.npz", allow_pickle=False, **arrays
+        tmp_path / f"model-contract-gpu/outputs_{case}.npz",
+        allow_pickle=False,
+        **output,
     )
     assert not compare(tmp_path)  # Only ARM vs GPU is outside the bound.
 
-    # All platforms drift identically, so only the call-1-versus-later gate can catch it.
-    arrays[key][-1].flat[0] = 2 * limit
+    # Each later call is within the limit of call 1; only calls 2 and 3 disagree.
+    output[key][-1].flat[0] = 0
+    output[key][1].flat[0] = 0.8 * limit
+    output[key][2].flat[0] = -0.8 * limit
     for platform in PLATFORMS:
         np.savez(
-            tmp_path / f"model-contract-{platform}/outputs_fp64.npz",
+            tmp_path / f"model-contract-{platform}/outputs_{case}.npz",
             allow_pickle=False,
-            **arrays,
+            **output,
         )
     assert not compare(tmp_path)
