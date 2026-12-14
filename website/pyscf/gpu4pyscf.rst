@@ -26,17 +26,18 @@ The repository provides three locked GPU environments. They combine conda-forge
 PyTorch and CUDA libraries with PyPI PySCF and the latest tested GPU4PySCF
 release, 1.9.0:
 
-* ``gpu-cuda12-torch212``
-* ``gpu-cuda12-torch213``
-* ``gpu-cuda13-torch213``
+* ``gpu-cuda12-torch214``
+* ``gpu-cuda13-torch214``
+* ``gpu-cuda13-torch215``
 
 Install and verify one from the repository root, for example:
 
 .. code-block:: bash
 
-   pixi install --locked -e gpu-cuda12-torch213
-   pixi run -e gpu-cuda12-torch213 python tools/verify_gpu.py
+   pixi install --locked -e gpu-cuda12-torch214
+   pixi run -e gpu-cuda12-torch214 python tools/verify_gpu.py
 
+Torch 2.15 GPU builds require CUDA 13; CUDA 12 environments use Torch 2.14.
 CUDA 12 and CUDA 13 are supported. Check your driver's maximum supported CUDA
 version with ``nvidia-smi`` before selecting an environment.
 

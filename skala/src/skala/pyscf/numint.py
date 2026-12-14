@@ -207,11 +207,20 @@ class SkalaNumInt(NumInt, Generic[ArrayF64]):
         def is_hybrid_xc(xc: str) -> bool:
             return False
 
+        # PySCF >= 2.15 derives is_hybrid_xc from these coefficients.
+        @staticmethod
+        def rsh_coeff(xc: str | None) -> tuple[float, float, float]:
+            return 0, 0, 0
+
+        @staticmethod
+        def hybrid_coeff(xc: str | None, spin: int = 0) -> float:
+            return 0
+
         @staticmethod
         def is_nlc(xc: str) -> bool:
             return False
 
-    libxc = _SkalaLibXC("skala.pyscf.libxc")  # pyrefly: ignore[bad-override-mutable-attribute]
+    libxc = _SkalaLibXC("skala.pyscf.libxc")  # pyrefly: ignore[bad-override]
 
     # Overrides PySCF's base with a wider array type for mo_coeff/mo_occ.
     def gen_response(

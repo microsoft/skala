@@ -14,7 +14,7 @@ import torch
 from skala.functional import load_functional
 from skala.functional.base import ExcFunctionalBase
 
-from pyscf import dft, gto, scf
+from pyscf import gto, scf
 
 try:
     import skalaxc
@@ -27,6 +27,7 @@ from skalaxc_test_utils import (  # noqa: E402
     SKALA_1_1_REV1_CUDA_SHA256,
     ParityTolerances,
     make_skalaxc_integrator,
+    match_skalaxc_grid,
     uks_density_channels,
 )
 
@@ -56,10 +57,10 @@ class FunctionalCase:
 
 
 GPU_TOLERANCES = {
-    "lda": ParityTolerances(1e-7, 1.5e-8, 2e-9, 7.5e-6),
-    "pbe": ParityTolerances(1e-7, 1.5e-8, 3e-9, 7.5e-6),
-    "tpss": ParityTolerances(1e-7, 4e-8, 1.5e-8, 7.5e-6),
-    "skala-1.1": ParityTolerances(7.5e-5, 2.5e-4, 2.5e-4, 1e-4),
+    "lda": ParityTolerances(5e-12, 1e-12, 1e-13, 2e-8),
+    "pbe": ParityTolerances(5e-9, 1e-10, 1e-11, 2e-8),
+    "tpss": ParityTolerances(1e-8, 2e-10, 2e-11, 2e-8),
+    "skala-1.1": ParityTolerances(2e-8, 1e-8, 1e-8, 5e-8),
 }
 FUNCTIONAL_NAMES = ("lda", "pbe", "tpss", "skala-1.1")
 # The current TPSS TorchScript trace can exceed sm_120 launch resources during
@@ -122,9 +123,7 @@ def hartree_gradient(
 @pytest.fixture(scope="module")
 def gpu4pyscf_grid(molecule: gto.Mole) -> SkalaGrids:
     grid = SkalaGrids(molecule)
-    grid.level = 5
-    grid.prune = None
-    grid.radi_method = dft.radi.mura_knowles
+    match_skalaxc_grid(grid)
     grid.build()
     return grid
 

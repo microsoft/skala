@@ -301,6 +301,18 @@ static int run_invalid_enum_contracts(const char* path, int* total) {
     failures += check_invalid_enum("atomic grid size", status, output == NULL,
                                    "invalid atomic grid size", total);
   }
+  skalaxc_grid_settings_default(&grid);
+  {
+    skalaxc_molgrid_t output = NULL;
+    grid.atomic_grid = SkalaXC_AtomicGridSizeDefault_PySCF9;
+    status = skalaxc_molgrid_create_default(mol, &grid, &output);
+    const int passed = status == SKALAXC_SUCCESS && output != NULL;
+    printf("[%s] C atomic grid size: PySCF9 accepted\n",
+           passed ? "PASS" : "FAIL");
+    ++*total;
+    if (!passed) ++failures;
+    skalaxc_molgrid_destroy(output);
+  }
   {
     skalaxc_load_balancer_t output = (skalaxc_load_balancer_t)&sentinel;
     status = skalaxc_load_balancer_create((int32_t)99, rt,

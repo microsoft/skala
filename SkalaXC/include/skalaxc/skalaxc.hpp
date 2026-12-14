@@ -368,13 +368,28 @@ enum class RadialQuad {
   TreutlerAhlrichs
 };
 
-/** @brief Atomic grid size preset (mirrors GauXC::AtomicGridSizeDefault). */
+/**
+ * @brief Atomic grid size preset (mirrors GauXC::AtomicGridSizeDefault).
+ *
+ * PySCF0 through PySCF9 reproduce the per-element radial and angular sizes of
+ * PySCF's ``Grids.level`` 0-9.
+ */
 enum class AtomicGridSizeDefault {
   FineGrid,
   UltraFineGrid,
   SuperFineGrid,
   GM3,
-  GM5
+  GM5,
+  PySCF0,  ///< PySCF grid level 0
+  PySCF1,  ///< PySCF grid level 1
+  PySCF2,  ///< PySCF grid level 2
+  PySCF3,  ///< PySCF grid level 3
+  PySCF4,  ///< PySCF grid level 4
+  PySCF5,  ///< PySCF grid level 5
+  PySCF6,  ///< PySCF grid level 6
+  PySCF7,  ///< PySCF grid level 7
+  PySCF8,  ///< PySCF grid level 8
+  PySCF9   ///< PySCF grid level 9
 };
 
 /** @brief Pruning scheme for atomic quadratures (mirrors GauXC). */

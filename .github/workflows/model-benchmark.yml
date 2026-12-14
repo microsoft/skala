@@ -61,7 +61,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: gpu-cuda12-torch213
+        environment: gpu-cuda12-torch214
         pixi-bin-path: ${{ runner.temp }}/bin/pixi
         post-cleanup: true
 

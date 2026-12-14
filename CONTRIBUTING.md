@@ -47,10 +47,12 @@ and native integration dependencies. Use `dev-gpu` for the equivalent CUDA 12 to
 Both environments provide unconstrained `pip` and `py-spy` installations so those tools
 do not impose version requirements on the rest of the environment.
 
-Named compatibility environments cover Python 3.11 through 3.13, PySCF 2.14,
-PyTorch 2.12 and 2.13, GPU4PySCF 1.9.0, and CUDA 12 and 13. Keep `pixi.lock`
+Named compatibility environments cover Python 3.11 through 3.13, PySCF 2.15,
+PyTorch 2.14 and 2.15, GPU4PySCF 1.9.0, and CUDA 12 and 13. Keep `pixi.lock`
 synchronized with changes to `pixi.toml` or any component `pyproject.toml`.
 
+Torch 2.15 GPU builds require CUDA 13. CUDA 12 environments, including `dev-gpu`,
+use Torch 2.14.
 
 ## Model development
 
@@ -81,7 +83,7 @@ OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 pixi run -e default \
 On a CUDA-capable runner, execute both CPU and GPU cases by omitting the CPU filter:
 
 ```bash
-OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 pixi run -e gpu-cuda12-torch213 \
+OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 pixi run -e gpu-cuda12-torch214 \
 	pytest -v -m model_benchmark -k cuda model/tests/test_traced_model_comparison.py
 ```
 
@@ -90,7 +92,7 @@ local and published runtime medians, and isolated peak allocations for forward a
 
 ```bash
 pixi run -e default python model/tests/test_traced_model_comparison.py --device cpu
-pixi run -e gpu-cuda12-torch213 python model/tests/test_traced_model_comparison.py --device cuda
+pixi run -e gpu-cuda12-torch214 python model/tests/test_traced_model_comparison.py --device cuda
 ```
 
 Despite that feel free to open issues and PRs proposing model improvements, we are very

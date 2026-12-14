@@ -29,6 +29,7 @@ target_include_directories(skalaxc_cuda PRIVATE
   ${PROJECT_SOURCE_DIR}/src
 )
 target_link_libraries(skalaxc_cuda PRIVATE gauxc)
+target_compile_features(skalaxc_cuda PRIVATE cuda_std_20)
 
 set_target_properties(skalaxc_cuda PROPERTIES
   POSITION_INDEPENDENT_CODE ON

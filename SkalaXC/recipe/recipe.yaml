@@ -2,8 +2,8 @@ schema_version: 1
 
 context:
   version: "0.1.0"
-  torch_min: "2.13"
-  torch_max: "2.14"
+  torch_min: ${{ "2.14" if cuda == "cuda12" else "2.15" }}
+  torch_max: ${{ "2.15" if cuda == "cuda12" else "2.16" }}
   cuda12_gcc: "14"
   cuda13_gcc: "15"
 
@@ -59,7 +59,7 @@ outputs:
             - gxx_linux-64 ${{ cuda13_gcc }}.*
             - gfortran_linux-64 ${{ cuda13_gcc }}.*
             - cuda-compiler >=13,<14
-        - cmake >=3.21,<4
+        - cmake >=3.25.2,<4
         - git
         - ninja
         - pkg-config
@@ -168,7 +168,7 @@ outputs:
           then: gxx_linux-64 ${{ cuda12_gcc }}.*
         - if: cuda == "cuda13"
           then: gxx_linux-64 ${{ cuda13_gcc }}.*
-        - cmake >=3.21,<4
+        - cmake >=3.25.2,<4
         - ninja
       host:
         - ${{ pin_subpackage('libskalaxc', exact=True) }}

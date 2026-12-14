@@ -29,6 +29,7 @@ from skalaxc_test_utils import (  # noqa: E402
     SKALA_1_1_REV1_SHA256,
     ParityTolerances,
     make_skalaxc_integrator,
+    match_skalaxc_grid,
     pyscf_to_skalaxc,
     uks_density_channels,
 )
@@ -43,10 +44,10 @@ class FunctionalCase:
 
 
 CPU_TOLERANCES = {
-    "lda": ParityTolerances(1e-7, 1.5e-8, 2e-9, 7.5e-6),
-    "pbe": ParityTolerances(1e-7, 1.5e-8, 3e-9, 7.5e-6),
-    "tpss": ParityTolerances(1e-7, 4e-8, 1.5e-8, 7.5e-6),
-    "skala-1.1": ParityTolerances(7.5e-5, 2.5e-4, 2.5e-4, 1e-4),
+    "lda": ParityTolerances(1e-12, 1e-12, 1e-13, 2e-8),
+    "pbe": ParityTolerances(2e-12, 1e-12, 1e-13, 2e-8),
+    "tpss": ParityTolerances(1e-12, 3e-12, 1e-12, 2e-8),
+    "skala-1.1": ParityTolerances(3e-9, 1e-8, 1e-8, 5e-8),
 }
 
 
@@ -96,9 +97,7 @@ def hartree_gradient(
 @pytest.fixture(scope="module")
 def pyscf_grid(molecule: gto.Mole) -> SkalaGrids:
     grid = SkalaGrids(molecule)
-    grid.level = 5
-    grid.prune = None
-    grid.radi_method = dft.radi.mura_knowles
+    match_skalaxc_grid(grid)
     grid.build()
     return grid
 
