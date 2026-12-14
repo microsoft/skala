@@ -34,6 +34,9 @@ OMP_NUM_THREADS=4 pixi run -e dev pytest -v model/tests/test_model.py \
 pixi run -e dev pre-commit run --all-files
 ```
 
+Pre-commit checks YAML syntax and fixes trailing whitespace and missing final newlines
+in YAML files, including GitHub Actions workflows.
+
 Set `OMP_NUM_THREADS=4` when running tests locally to match CI.
 
 Build the documentation (main site plus GauXC guide) into `website/_build/html` with
