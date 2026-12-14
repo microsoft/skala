@@ -4,7 +4,6 @@
 
 import argparse
 import gc
-import io
 import multiprocessing as mp
 import os
 import statistics
@@ -26,7 +25,7 @@ from skala.functional import (
     TracedFunctional,
     resolve_functional_artifact,
 )
-from skala_model import SkalaFunctional
+from skala_model.retrace import _restore_rev1, _trace_energy_methods
 
 # Trace the first irregular layout and check the graph against every other
 # shape. The layouts range from small two-atom chunks to larger twelve-atom
@@ -328,18 +327,6 @@ def _trace_current_model(
     published: TracedFunctional, device: torch.device
 ) -> torch.jit.ScriptModule:
     """Load published weights into the current implementation and trace it."""
-    prefix = "_traced_model."
-    state_dict = {}
-    for key, value in published.state_dict().items():
-        if not key.startswith(prefix):
-            raise AssertionError(f"Unexpected published state-dict key: {key}")
-        state_dict[key.removeprefix(prefix)] = value
-
-    model = SkalaFunctional(lmax=3, num_non_local_layers=3, num_mid_layers=4)
-    model.load_state_dict(state_dict, strict=True)
-    model.to(device=device)
-    model.eval()
-
     example = _make_features(
         case_index=0, device=device, atomic_grid_sizes=CHUNK_LAYOUT_PATTERN[0]
     )
@@ -351,32 +338,9 @@ def _trace_current_model(
         )
         for case_index, layout in enumerate(CHUNK_LAYOUT_PATTERN[1:])
     ]
-    with torch.no_grad():
-        trace_module = cast(
-            Callable[..., torch.jit.ScriptModule], torch.jit.trace_module
-        )
-        traced = trace_module(
-            model,
-            {
-                "get_exc": (example,),
-                "get_exc_density": (example,),
-            },
-            check_inputs=[
-                {
-                    "get_exc": (check_example,),
-                    "get_exc_density": (check_example,),
-                }
-                for check_example in check_examples
-            ],
-            strict=True,
-        )
-
-    archive = io.BytesIO()
-    save_module = cast(Callable[..., None], torch.jit.save)
-    load_module = cast(Callable[..., torch.jit.ScriptModule], torch.jit.load)
-    save_module(traced, archive)
-    archive.seek(0)
-    return load_module(archive, map_location=device)
+    return _trace_energy_methods(
+        _restore_rev1(published).to(device), example, check_examples
+    )
 
 
 def _build_traced_model_case(

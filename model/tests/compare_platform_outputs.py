@@ -10,15 +10,22 @@ from pathlib import Path
 import numpy as np
 from numpy.typing import NDArray
 
-FEATURES = Path(__file__).with_name("data") / "helium_features.json"
 FORWARD_ATOL = 1e-5
 BACKWARD_ATOL = 1e-4
 PLATFORMS = ("x86", "arm", "gpu")
+PRECISIONS = ("native", "fp64")
+LIBXC_CODES = {
+    "lda_pw92": "LDA_X,LDA_C_PW",
+    "pbe": "GGA_X_PBE,GGA_C_PBE",
+    "tpss": "MGGA_X_TPSS,MGGA_C_TPSS",
+}
+EVALUATIONS = 4
+Outputs = dict[str, NDArray[np.float64]]
 
 
-def load_features() -> dict[str, NDArray[np.float64] | NDArray[np.int64]]:
+def load_features(path: Path) -> dict[str, NDArray[np.float64] | NDArray[np.int64]]:
     """Reconstruct the frozen input tensors, including the empty atomic layout tensor."""
-    with FEATURES.open(encoding="utf-8") as fixture:
+    with path.open(encoding="utf-8") as fixture:
         return {
             name: np.asarray(tensor["values"], dtype=tensor["dtype"]).reshape(
                 tensor["shape"]
@@ -27,9 +34,9 @@ def load_features() -> dict[str, NDArray[np.float64] | NDArray[np.int64]]:
         }
 
 
-def expected_shapes() -> dict[str, tuple[int, ...]]:
+def expected_shapes(path: Path) -> dict[str, tuple[int, ...]]:
     """Return the scalar, grid, and floating-input gradient shapes for the fixture."""
-    features = load_features()
+    features = load_features(path)
     return {
         "energy": (),
         "energy_density": features["grid_weights"].shape,
@@ -41,9 +48,8 @@ def expected_shapes() -> dict[str, tuple[int, ...]]:
     }
 
 
-def load_outputs(path: Path) -> dict[str, NDArray[np.float64]]:
+def load_outputs(path: Path, shapes: dict[str, tuple[int, ...]]) -> Outputs:
     """Read one artifact, rejecting missing, invalid or non-finite results."""
-    shapes = expected_shapes()
     with np.load(path, allow_pickle=False) as archive:
         if set(archive.files) != set(shapes):
             raise ValueError(
@@ -53,38 +59,94 @@ def load_outputs(path: Path) -> dict[str, NDArray[np.float64]]:
     for name, array in outputs.items():
         if (
             array.dtype != np.float64
-            or array.shape != shapes[name]
+            or array.shape != (EVALUATIONS, *shapes[name])
             or not np.isfinite(array).all()
         ):
             raise ValueError(
-                f"{path}: {name} must be finite float64 with shape {shapes[name]}, "
+                f"{path}: {name} must be finite float64 with shape {(EVALUATIONS, *shapes[name])}, "
                 f"got {array.dtype} {array.shape}"
             )
     return outputs
 
 
-def compare(root: Path) -> bool:
-    """Report maximum absolute differences for every pair; return whether all pass."""
-    results = {
-        platform: load_outputs(root / f"model-contract-{platform}" / "outputs.npz")
-        for platform in PLATFORMS
-    }
-    pairs = list(combinations(PLATFORMS, 2))
-    print("### Published Skala 1.1 rev1: maximum absolute differences\n")
-    print("| Output | Limit | " + " | ".join(f"{a} vs {b}" for a, b in pairs) + " |")
-    print("|---|---:|---:|---:|---:|")
+def reference_shapes(
+    shapes: dict[str, tuple[int, ...]], name: str
+) -> dict[str, tuple[int, ...]]:
+    keys = ["energy", "energy_density", "dE_ddensity", "dE_dgrid_weights"]
+    if name in ("pbe", "tpss"):
+        keys.append("dE_dgrad")
+    if name == "tpss":
+        keys.append("dE_dkin")
+    return {key: shapes[key] for key in keys}
+
+
+def _report(
+    title: str,
+    columns: dict[str, tuple[Outputs, int | slice, Outputs, int | slice]],
+    *,
+    gate: bool = True,
+) -> bool:
+    print(f"\n### {title}: maximum absolute differences\n")
+    print("| Output | Limit | " + " | ".join(columns) + " |")
+    print("|---|---:|" + "---:|" * len(columns))
     passed = True
-    for name in results["x86"]:
+    for name in next(iter(columns.values()))[0]:
         limit = BACKWARD_ATOL if name.startswith("dE_d") else FORWARD_ATOL
         cells = []
-        for a, b in pairs:
-            maximum = np.max(np.abs(results[a][name] - results[b][name]))
-            if maximum > limit:
+        for a, i, b, j in columns.values():
+            maximum = np.max(np.abs(a[name][i] - b[name][j]))
+            if gate and maximum > limit:
                 passed = False
                 cells.append(f"**FAIL {maximum:.9g}**")
             else:
                 cells.append(f"{maximum:.9g}")
-        print(f"| `{name}` | {limit:g} | " + " | ".join(cells) + " |")
+        bound = f"{limit:g}" if gate else "n/a"
+        print(f"| `{name}` | {bound} | " + " | ".join(cells) + " |")
+    return passed
+
+
+def compare(root: Path) -> bool:
+    """Gate repeatability and platform agreement only within each functional and precision."""
+    shapes = expected_shapes(root / "model-contract-inputs" / "helium_features.json")
+    results = {
+        case: {
+            p: load_outputs(
+                root / f"model-contract-{p}" / f"outputs_{case}.npz",
+                reference_shapes(shapes, case) if case in LIBXC_CODES else shapes,
+            )
+            for p in PLATFORMS
+        }
+        for case in (*PRECISIONS, *LIBXC_CODES)
+    }
+    rest = slice(1, None)
+    phases = (("call 1", 0), ("calls 2–4", rest))
+    passed = True
+    print(
+        "Skala weights were trained in FP32. Native uses the published FP32 learned path; FP64 denotes upcast arithmetic only."
+    )
+    for case, runs in results.items():
+        title = f"LibXC {case}" if case in LIBXC_CODES else f"Skala {case}"
+        passed &= _report(
+            f"{title}: call 1 vs each of calls 2–4",
+            {p: (v, 0, v, rest) for p, v in runs.items()},
+        )
+        for label, selection in phases:
+            passed &= _report(
+                f"{title}: platform pairs, {label}",
+                {
+                    f"{a} vs {b}": (runs[a], selection, runs[b], selection)
+                    for a, b in combinations(PLATFORMS, 2)
+                },
+            )
+    for label, selection in phases:
+        _report(
+            f"Skala native vs upcast FP64 arithmetic, {label} (informational)",
+            {
+                p: (results["native"][p], selection, results["fp64"][p], selection)
+                for p in PLATFORMS
+            },
+            gate=False,
+        )
     return passed
 
 

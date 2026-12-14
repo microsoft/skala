@@ -8,36 +8,91 @@ Before proposing model changes, read the
 relates to the published checkpoints and describes the additional compatibility and performance
 testing expected for model contributions.
 
+## Evaluating the FP32-trained weights in double precision
+
+**Skala 1.1 rev1 was trained in FP32.** The FP64 variant upcasts those same
+learned weights for **arithmetic only**. It is not a separately trained model,
+and upcasting cannot recover precision lost during training. Calling `.double()`
+on the published TorchScript module alone does not replace casts embedded in its graph.
+
+Use [`convert_functional_to_fp64`](src/skala_model/retrace.py) to restore the verified state
+into the current eager Skala 1.1 architecture, promote it, then trace both energy
+methods. Pass only the loaded functional. Its weights determine the device;
+the helper supplies a small synthetic grid because the published archives do not
+store example inputs.
+
+```python
+import torch
+from skala.functional import resolve_functional_artifact
+from skala_model import convert_functional_to_fp64
+
+device = torch.device("cpu")  # or "cuda" to retrace on a GPU
+published = resolve_functional_artifact("skala-1.1-rev1", device=device).load(device)
+model = convert_functional_to_fp64(published)
+```
+
+Call `model.get_exc(features)` or `model.get_exc_density(features)` with your own
+features on the same device: use FP64 for floating tensors and keep integer
+layout features integral. The result of retracing is a fresh, unwarmed TorchScript
+module; `torch.jit.save` saves it as a plain TorchScript archive, not a
+published Skala `.fun` checkpoint.
+
 ## Cross-platform numerical contract
 
-Model CI runs the **published Skala 1.1 rev1 trace** on Linux x86-64, macOS ARM64,
-and CUDA using the same [frozen inputs](tests/data/helium_features.json): a spin-polarized
-helium density on a 7,936-point grid. Each JSON entry names a model input and gives
-its dtype, shape, and values. This checks the published CPU and CUDA checkpoints,
-not the eager source model, SCF convergence, or AO potential assembly.
+The x86 job [generates the inputs](tests/generate_contract_inputs.py) once per
+workflow run: a fixed helium density matrix in def2-SVP, split 70:30 between spins,
+on a level-3 grid with 7,936 points. It uploads `model-contract-inputs/helium_features.json`
+with each tensor's name, dtype, shape and values. Linux x86, macOS ARM, CUDA, and
+the comparison job all download that same artifact. No SCF or AO potential
+assembly is compared.
 
-Each runner uploads `outputs.npz`. A separate job compares all three pairs element by
-element with **absolute limits** (no relative tolerance):
+Each runner evaluates the published device-specific trace (`native`) and a local
+retrace with FP64 arithmetic (`fp64`), using the FP32-trained weights in both.
+It also runs **three independent double-precision LibXC controls**: LDA exchange
+with PW92 correlation, PBE, and TPSS. The CPU runners use PySCF's LibXC; the GPU
+runner uses GPU4PySCF's CUDA LibXC and rejects a CPU fallback. On the fixed grid
+we convert LibXC's per-electron energy to energy per volume and weight its
+Cartesian feature derivatives to obtain derivatives of the integrated energy.
+Only applicable derivatives are exported for each control.
+
+There are four forward and backward evaluations per case on the same instance,
+with no evaluation warm-up. Each `outputs_<case>.npz` has call number on the first
+axis (index 0 is the first call). For **each case separately**, CI gates:
+
+- Call 1 versus every later call on each runner (worst absolute difference).
+- All three platform pairs for call 1, and separately the worst difference over
+  matching calls 2–4.
+
+The gates use **absolute limits** (no relative tolerance):
 
 | Output | Maximum allowed absolute difference |
 |---|---:|
 | Integrated XC energy and pointwise XC energy density | `1e-5` |
 | Derivative of the energy with respect to each floating input feature | `1e-4` |
 
-The backward outputs cover density, density gradient, kinetic density, grid coordinates,
+Skala's backward outputs cover density, density gradient, kinetic density, grid coordinates,
 grid weights, atomic grid weights, and coarse atomic coordinates. Integer layout features
 are not differentiated. Missing outputs, wrong shapes/dtypes, and non-finite values fail
-the check. The job summary reports the observed maximum for each output and platform
-pair. These are initial regression limits for this fixture, not accuracy guarantees.
+the check. The summary also reports Skala native versus upcast FP64 arithmetic
+**on each runner**, separately for the first and later calls. This difference
+is informational, not a CI gate. There are **no comparisons between Skala and
+LibXC** or between different LibXC functionals. These are initial reproducibility
+limits for this input, not accuracy guarantees.
 
-For a local CPU export, use a fresh pytest temporary directory:
+To reproduce the input artifact and run the local CPU export:
 
 ```bash
-pixi run -e default pytest --basetemp=/tmp/model-contract-x86 \
-    model/tests/test_platform_contract.py::test_published_model_outputs
+mkdir -p /tmp/skala-contract/model-contract-inputs
+OMP_NUM_THREADS=1 pixi run -e default python model/tests/generate_contract_inputs.py \
+    /tmp/skala-contract/model-contract-inputs/helium_features.json
+SKALA_CONTRACT_INPUTS=/tmp/skala-contract/model-contract-inputs/helium_features.json \
+    OMP_NUM_THREADS=1 pixi run -e default pytest --basetemp=/tmp/skala-contract/model-contract-x86 \
+    model/tests/test_platform_contract.py
 ```
 
 For CUDA set `SKALA_CONTRACT_DEVICE=cuda` and use the
-`gpu-cuda12-torch213` environment. To replay the CI verdict, download all three artifacts
-into separate `model-contract-{x86,arm,gpu}` directories under one parent and run
+`gpu-cuda12-torch213` environment. Use a fresh pytest temporary directory per
+device. Without `SKALA_CONTRACT_INPUTS`, standalone tests generate local inputs;
+use the **same JSON** for cross-platform comparisons. To replay a CI verdict,
+download the four artifacts into `model-contract-{inputs,x86,arm,gpu}` under one parent and run
 `pixi run -e default python model/tests/compare_platform_outputs.py <parent>`.

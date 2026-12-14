@@ -38,10 +38,24 @@ jobs:
     - name: Run model unit tests
       run: pytest -v model/tests/test_model.py model/tests/test_utils.py
 
+    - name: Generate the shared helium inputs on x86
+      env:
+        OMP_NUM_THREADS: 1
+        MKL_NUM_THREADS: 1
+        OPENBLAS_NUM_THREADS: 1
+      run: python model/tests/generate_contract_inputs.py "$RUNNER_TEMP/helium_features.json"
+    - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: model-contract-inputs
+        path: ${{ runner.temp }}/helium_features.json
+        if-no-files-found: error
     - name: Test numerical contract boundaries
+      env:
+        SKALA_CONTRACT_INPUTS: ${{ runner.temp }}/helium_features.json
       run: pytest -v model/tests/test_platform_contract.py -k inclusive_bound
 
   export-contract:
+    needs: test
     name: Model contract (${{ matrix.platform }})
     strategy:
       fail-fast: false
@@ -64,14 +78,21 @@ jobs:
         environment: ${{ matrix.environment }}
         pixi-bin-path: ${{ matrix.device == 'cuda' && format('{0}/bin/pixi', runner.temp) || '' }}
         post-cleanup: ${{ matrix.device == 'cuda' }}
-    - name: Evaluate published model
+    - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+      with:
+        name: model-contract-inputs
+        path: ${{ runner.temp }}/contract-inputs
+    - name: Evaluate Skala (FP32-trained weights) and LibXC controls
+      env:
+        SKALA_CONTRACT_INPUTS: ${{ runner.temp }}/contract-inputs/helium_features.json
       run: >-
         pytest -v --basetemp="$RUNNER_TEMP/model-contract"
         model/tests/test_platform_contract.py::test_published_model_outputs
+        model/tests/test_platform_contract.py::test_traditional_reference
     - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
       with:
         name: model-contract-${{ matrix.platform }}
-        path: ${{ runner.temp }}/model-contract/outputs.npz
+        path: ${{ runner.temp }}/model-contract/outputs_*.npz
         if-no-files-found: error
 
   compare-contract:
@@ -88,7 +109,7 @@ jobs:
       with:
         pattern: model-contract-*
         path: ${{ runner.temp }}/model-contract
-    - name: Compare forward values and input gradients
+    - name: Compare first and repeated evaluations at both precisions
       shell: bash
       run: |
         set -o pipefail
