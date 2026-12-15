@@ -6,7 +6,7 @@ requires the HDF5 Fortran component to read its own density input:
 
 .. code-block:: bash
 
-   pixi run -e native-serial SkalaXC/build/examples/skalaxc_eval_fortran \
+   pixi run -e native-cpu SkalaXC/build/examples/skalaxc_eval_fortran \
      SkalaXC/tests/ref_data/skala_he_def2qzvp_tpss_uks.hdf5 TPSS
 
 The program creates the runtime, molecule, basis, grid, load balancer,

@@ -40,7 +40,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pixi
         with:
-          environment: skalaxc-python-cuda12
+          environment: skalaxc-parity-cuda12
           pixi-bin-path: ${{ runner.temp }}/bin/pixi
           post-cleanup: true
       - name: Verify GPU4PySCF and CUDA

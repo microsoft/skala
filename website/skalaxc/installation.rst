@@ -5,19 +5,19 @@ Build from the repository root with the locked native toolchain:
 
 .. code-block:: bash
 
-   pixi install --locked -e native-serial
-   pixi run -e native-serial cmake -S SkalaXC -B SkalaXC/build -G Ninja \
+   pixi install --locked -e native-cpu
+   pixi run -e native-cpu cmake -S SkalaXC -B SkalaXC/build -G Ninja \
      -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
      -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install"
-   pixi run -e native-serial cmake --build SkalaXC/build --parallel 4
-   OMP_NUM_THREADS=4 pixi run -e native-serial \
+   pixi run -e native-cpu cmake --build SkalaXC/build --parallel 4
+   OMP_NUM_THREADS=4 pixi run -e native-cpu \
      ctest --test-dir SkalaXC/build --output-on-failure
-   pixi run -e native-serial cmake --install SkalaXC/build
+   pixi run -e native-cpu cmake --install SkalaXC/build
 
 ``SKALAXC_BUILD_FORTRAN`` is ``AUTO`` by default: the Fortran API is built when
 a Fortran compiler is found and skipped otherwise. ``-DSKALAXC_BUILD_FORTRAN=ON``
 makes a missing compiler an error and ``OFF`` never builds it. C/C++-only builds
-can use ``gauxc-openmp``, which has no Fortran compiler.
+can use ``native-no-fortran``, which has no Fortran compiler.
 
 Building the library requires C++20 with ``std::format`` support and CMake 3.25.2
 or newer, including support for CUDA C++20. CUDA host compilers must be GCC 10+

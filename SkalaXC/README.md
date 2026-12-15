@@ -15,14 +15,14 @@ remain available unchanged.
 Use the existing locked native toolchain from the repository root:
 
 ```bash
-pixi install --locked -e native-serial
-pixi run -e native-serial cmake -S SkalaXC -B SkalaXC/build -G Ninja \
+pixi install --locked -e native-cpu
+pixi run -e native-cpu cmake -S SkalaXC -B SkalaXC/build -G Ninja \
   -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
   -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install"
-pixi run -e native-serial cmake --build SkalaXC/build --parallel 4
-OMP_NUM_THREADS=4 pixi run -e native-serial \
+pixi run -e native-cpu cmake --build SkalaXC/build --parallel 4
+OMP_NUM_THREADS=4 pixi run -e native-cpu \
   ctest --test-dir SkalaXC/build --output-on-failure
-pixi run -e native-serial cmake --install SkalaXC/build
+pixi run -e native-cpu cmake --install SkalaXC/build
 ```
 
 Alternatively provide CMake 3.25.2+, a C++20 compiler with `std::format` support,
@@ -46,7 +46,7 @@ Building the library also requires libstdc++ 13+ or libc++ 19+ to pass its
 
 `SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
 Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler
-an error and `OFF` never builds it. For C/C++ only, use the `gauxc-openmp`
+an error and `OFF` never builds it. For C/C++ only, use the `native-no-fortran`
 environment (or pass `-DSKALAXC_BUILD_FORTRAN=OFF`).
 
 ## API and tutorial
@@ -70,7 +70,7 @@ The C binding uses `<skalaxc/skalaxc.h>`, opaque handles, status codes, and
 caller-owned output buffers. C-only consumers request the `C` CMake component
 and link the same public target, without a C++ compiler or private headers.
 
-Python binds the public C++ API directly with nanobind. Both `native-serial`
+Python binds the public C++ API directly with nanobind. Both `native-cpu`
 and `native-mpi` include binding build, typing, and parity-test dependencies.
 The multi-output conda recipe in `recipe/` packages the native library,
 Fortran module, and Python binding; it is rendered by the `skalaxc-package`

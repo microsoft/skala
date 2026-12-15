@@ -16,13 +16,26 @@ preview = ["pixi-build"]
 [workspace.conda-pypi-map]
 conda-forge = { mapping-mode = "overlay", mapping = { dftd3-python = "dftd3", pytorch = "torch", pytorch-gpu = "torch" } }
 
+[dependencies]
+ca-certificates = ">=2026.10.19"
+certifi = ">=2026.10.19"
+
+# Python runtime and components
+
 [feature.python-runtime.dependencies]
 ase = "*"
+dftd3-python = ">=1.5,<2"
+huggingface_hub = "*"
 numpy = "<2.6"
 typing-extensions = ">=4.16.0,<5"
 
 [feature.python-runtime.pypi-dependencies]
+pyscf = "==2.15.*"
 skala = { path = "skala", editable = true }
+
+# PySCF 2.15.1 has no macOS ARM wheel.
+[feature.python-runtime.target.osx-arm64.pypi-dependencies]
+pyscf = "==2.15.0"
 
 [feature.model-definition.dependencies]
 e3nn = ">=0.5,<0.7"
@@ -34,11 +47,13 @@ skala-model = { path = "model", editable = true }
 [feature.gauxc-python.dependencies]
 h5py = "*"
 
-[feature.component-sources.activation.env]
+[feature.gauxc-python.activation.env]
 PYTHONPATH = "$PIXI_PROJECT_ROOT/gauxc/src"
 
 [feature.model-assets.dependencies]
 huggingface_hub = "*"
+
+# Python and PyTorch compatibility
 
 [feature.python-311.dependencies]
 python = "3.11.*"
@@ -48,20 +63,6 @@ python = "3.12.*"
 
 [feature.python-313.dependencies]
 python = "3.13.*"
-
-[feature.pyscf-215.pypi-dependencies]
-pyscf = "==2.15.*"
-
-# PySCF 2.15.1 has no macOS ARM wheel.
-[feature.pyscf-215.target.osx-arm64.pypi-dependencies]
-pyscf = "==2.15.0"
-
-[feature.dispersion.dependencies]
-dftd3-python = ">=1.5,<2"
-
-[feature.tls-security.dependencies]
-ca-certificates = ">=2026.10.19"
-certifi = ">=2026.10.19"
 
 [feature.torch-215-cpu]
 platforms = ["linux-64", "linux-aarch64", "osx-arm64"]
@@ -86,6 +87,8 @@ platforms = ["linux-64-cuda12", "linux-64-cuda13"]
 
 [feature.torch-214-gpu.dependencies]
 pytorch-gpu = "2.14.*"
+
+# CUDA and GPU4PySCF
 
 [feature.cuda-12]
 platforms = ["linux-64-cuda12"]
@@ -116,6 +119,8 @@ libcusolver-dev = "*"
 [feature.cuda-13.pypi-dependencies]
 gpu4pyscf-cuda13x = "==1.9.3"
 
+# Testing and development
+
 [feature.test.dependencies]
 packaging = "*"
 pytest = "*"
@@ -123,6 +128,9 @@ pytest-benchmark = "*"
 pytest-cov = "*"
 pytest-randomly = "*"
 pytest-timeout = "*"
+
+[feature.profiling.target.linux-64.dependencies]
+memray = "*"
 
 [feature.lint.dependencies]
 pre-commit = "*"
@@ -133,9 +141,6 @@ pandas-stubs = "*"
 pyarrow-stubs = ">=20,<21"
 scipy-stubs = "*"
 types-PyYAML = "*"
-
-[feature.profiling.target.linux-64.dependencies]
-memray = "*"
 
 [feature.dev-tools]
 platforms = ["linux-64", "linux-64-cuda12"]
@@ -154,6 +159,8 @@ scipy = "*"
 
 [feature.benchmark.pypi-dependencies]
 skala-benchmark = { path = "benchmark", editable = true }
+
+# Documentation and release
 
 [feature.docs.dependencies]
 ipywidgets = "*"
@@ -181,6 +188,8 @@ pytest = "*"
 pytest-timeout = "*"
 python-build = "*"
 
+# Native toolchains and GauXC
+
 [feature.native-toolchain]
 platforms = ["linux-64", "linux-64-cuda12"]
 
@@ -188,6 +197,9 @@ platforms = ["linux-64", "linux-64-cuda12"]
 c-compiler = "*"
 cmake = ">=3.20,<4"
 cxx-compiler = "*"
+gau2grid = ">=2.0.6"
+integratorxx = ">=1.0"
+libblas = "*"
 ninja = "*"
 nlohmann_json = ">=3.9"
 
@@ -212,15 +224,9 @@ platforms = ["linux-64"]
 
 [feature.mpi.dependencies]
 hdf5 = { version = "*", build = "mpi_openmpi_*" }
+mpi = { version = "*", build = "openmpi" }
+mpi4py = ">=4"
 openmpi = "*"
-
-[feature.gauxc-core]
-platforms = ["linux-64", "linux-64-cuda12"]
-
-[feature.gauxc-core.dependencies]
-gau2grid = ">=2.0.6"
-integratorxx = ">=1.0"
-libblas = "*"
 
 [feature.gauxc-cpu]
 platforms = ["linux-64"]
@@ -240,6 +246,8 @@ libcublas-dev = ">=12,<13"
 libcusparse-dev = ">=12,<13"
 libmagma-devel = ">=2.10,<2.11"
 
+# SkalaXC
+
 [feature.skalaxc-python.dependencies]
 h5py = ">=3.10"
 mypy = ">=1.11"
@@ -248,10 +256,6 @@ pip = "*"
 scikit-build-core = ">=0.11"
 libblas = { version = "*", build = "*openblas" }
 liblapack = { version = "*", build = "*openblas" }
-
-[feature.skalaxc-python-mpi.dependencies]
-mpi4py = ">=4"
-mpi = { version = "*", build = "openmpi" }
 
 [feature.skalaxc-cuda12-toolchain.dependencies]
 # CUDA 12.8/12.9 supports GCC 14, not the latest conda-forge C++ compiler.
@@ -263,41 +267,154 @@ cuda-compiler = ">=12.8,<13"
 rattler-build = "0.74.*"
 
 [environments]
-# Build SkalaXC's CUDA library and Python binding for parity tests against GPU4PySCF.
-skalaxc-python-cuda12 = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-12", "gpu4pyscf-cuda12", "test", "native-toolchain", "gauxc-core", "gauxc-cuda12", "hdf5-serial", "skalaxc-python", "skalaxc-cuda12-toolchain"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
-# Render the SkalaXC conda package recipe with rattler-build.
-skalaxc-package = { features = ["skalaxc-package"], no-default-feature = true, platforms = ["linux-64"] }
+
+# Development and linting
+
 # Cross-platform CPU baseline for runtime tests, component tests, and benchmarks.
-default = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
+default = [
+  "python-312", "torch-215-cpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "test", "lint", "profiling", "benchmark",
+]
+
 # Run pre-commit and type-check GPU4PySCF and CuPy integrations without a GPU.
-lint = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "gpu4pyscf-cuda12", "test", "lint", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64"] }
+lint = { features = [
+  "python-312", "torch-215-cpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "gpu4pyscf-cuda12",
+  "test", "lint", "profiling", "benchmark",
+], platforms = ["linux-64"] }
+
 # Local CPU development, including native builds, profiling, docs, and packaging.
-dev = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64"] }
+dev = [
+  "python-312", "torch-215-cpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "test", "lint", "profiling", "benchmark", "docs", "release", "dev-tools",
+  "native-toolchain", "fortran", "gauxc-cpu", "hdf5-serial",
+]
+
 # Local GPU development with GPU4PySCF and the native CUDA 12 toolchain.
-dev-gpu = { features = ["python-runtime", "tls-security", "model-definition", "gauxc-python", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-12", "gpu4pyscf-cuda12", "test", "lint", "profiling", "benchmark", "docs", "release", "native-toolchain", "fortran", "gauxc-core", "gauxc-cuda12", "hdf5-serial", "dev-tools"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
+dev-gpu = [
+  "python-312", "torch-214-gpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "cuda-12", "gpu4pyscf-cuda12",
+  "test", "lint", "profiling", "benchmark", "docs", "release", "dev-tools",
+  "native-toolchain", "fortran", "gauxc-cuda12", "hdf5-serial",
+]
+
+# CPU compatibility
+
 # Test the CPU runtime on the oldest supported Python version.
-test-py311-pyscf215-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-311", "pyscf-215", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
+test-py311-torch215 = { features = [
+  "python-311", "torch-215-cpu",
+  "python-runtime",
+  "test",
+], platforms = ["linux-64"] }
+
 # Check CPU runtime compatibility with the older supported PyTorch release.
-test-py312-pyscf215-torch214 = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-cpu", "test", "profiling", "benchmark"], no-default-feature = true, platforms = ["linux-64", "linux-aarch64", "osx-arm64"] }
+test-py312-torch214 = [
+  "python-312", "torch-214-cpu",
+  "python-runtime", "gauxc-python",
+  "test", "profiling", "benchmark",
+]
+
 # Test the CPU runtime on the newest supported Python version.
-test-py313-pyscf215-torch215 = { features = ["python-runtime", "tls-security", "model-assets", "python-313", "pyscf-215", "dispersion", "torch-215-cpu", "test"], no-default-feature = true, platforms = ["linux-64"] }
+test-py313-torch215 = { features = [
+  "python-313", "torch-215-cpu",
+  "python-runtime",
+  "test",
+], platforms = ["linux-64"] }
+
+# GPU compatibility
+
 # Run CUDA 12 GPU4PySCF tests, cross-platform model checks, and GPU benchmarks.
-gpu-cuda12-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-12", "gpu4pyscf-cuda12", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
+gpu-cuda12-torch214 = [
+  "python-312", "torch-214-gpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "cuda-12", "gpu4pyscf-cuda12",
+  "test", "benchmark",
+]
+
 # Test GPU4PySCF on CUDA 13 with the same PyTorch release as the CUDA 12 job.
-gpu-cuda13-torch214 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-214-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
+gpu-cuda13-torch214 = [
+  "python-312", "torch-214-gpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "cuda-13",
+  "test", "benchmark",
+]
+
 # Test GPU4PySCF with PyTorch 2.15, whose GPU builds require CUDA 13.
-gpu-cuda13-torch215 = { features = ["python-runtime", "tls-security", "model-definition", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-gpu", "cuda-13", "test", "benchmark"], no-default-feature = true, platforms = ["linux-64-cuda13"] }
+gpu-cuda13-torch215 = [
+  "python-312", "torch-215-gpu",
+  "python-runtime", "model-definition", "gauxc-python",
+  "cuda-13",
+  "test", "benchmark",
+]
+
+# Documentation, assets, and packaging
+
 # Build the Sphinx sites, execute tutorial notebooks, and check links.
-docs = { features = ["python-runtime", "tls-security", "component-sources", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "benchmark", "docs"], no-default-feature = true, platforms = ["linux-64"] }
+docs = { features = [
+  "python-312", "torch-215-cpu",
+  "python-runtime", "gauxc-python",
+  "benchmark", "docs",
+], platforms = ["linux-64"] }
+
 # Download model checkpoints for native examples without installing PyTorch.
-assets = { features = ["python-312", "tls-security", "model-assets"], no-default-feature = true, platforms = ["linux-64"] }
+model-assets = { features = [
+  "python-312",
+  "model-assets",
+], platforms = ["linux-64"] }
+
 # Build and validate Python distributions for PyPI.
-release = { features = ["python-312", "tls-security", "release"], no-default-feature = true, platforms = ["linux-64"] }
+release = { features = [
+  "python-312",
+  "release",
+], platforms = ["linux-64"] }
+
+# Render the SkalaXC conda package recipe with rattler-build.
+skalaxc-package = { features = [
+  "skalaxc-package",
+], no-default-feature = true, platforms = ["linux-64"] }
+
+# Native builds and integration tests
+
 # Build LibTorch, FTorch, and GauXC examples and test SkalaXC with serial HDF5.
-native-serial = { features = ["python-runtime", "tls-security", "model-definition", "model-assets", "python-312", "pyscf-215", "dispersion", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "hdf5-serial", "skalaxc-python"], no-default-feature = true, platforms = ["linux-64"] }
+native-cpu = [
+  "python-312", "torch-215-cpu",
+  "python-runtime", "model-definition",
+  "test",
+  "native-toolchain", "fortran", "gauxc-cpu", "hdf5-serial",
+  "skalaxc-python",
+]
+
 # Build and test GauXC examples and SkalaXC bindings with OpenMPI and parallel HDF5.
-native-mpi = { features = ["python-runtime", "tls-security", "model-assets", "python-312", "pyscf-215", "torch-215-cpu", "test", "native-toolchain", "fortran", "gauxc-core", "gauxc-cpu", "mpi", "skalaxc-python", "skalaxc-python-mpi"], no-default-feature = true, platforms = ["linux-64"] }
+native-mpi = [
+  "python-312", "torch-215-cpu",
+  "python-runtime",
+  "test",
+  "native-toolchain", "fortran", "gauxc-cpu", "mpi",
+  "skalaxc-python",
+]
+
 # Build OpenMP C/C++ examples and check that SkalaXC builds without a Fortran compiler.
-gauxc-openmp = { features = ["python-312", "tls-security", "torch-215-cpu", "native-toolchain", "gauxc-core", "gauxc-cpu", "hdf5-serial"], no-default-feature = true, platforms = ["linux-64"] }
+native-no-fortran = [
+  "python-312", "torch-215-cpu",
+  "native-toolchain", "gauxc-cpu", "hdf5-serial",
+]
+
 # Build CUDA-enabled GauXC with GPU LibTorch, without the SkalaXC Python binding.
-gauxc-cuda12 = { features = ["python-312", "tls-security", "torch-214-gpu", "native-toolchain", "gauxc-core", "gauxc-cuda12", "hdf5-serial"], no-default-feature = true, platforms = ["linux-64-cuda12"] }
+native-cuda12 = [
+  "python-312", "torch-214-gpu",
+  "native-toolchain", "gauxc-cuda12", "hdf5-serial",
+]
+
+# Build SkalaXC's CUDA library and Python binding for parity tests against GPU4PySCF.
+skalaxc-parity-cuda12 = [
+  "python-312", "torch-214-gpu",
+  "python-runtime",
+  "cuda-12", "gpu4pyscf-cuda12",
+  "test",
+  "native-toolchain", "gauxc-cuda12", "hdf5-serial",
+  "skalaxc-python", "skalaxc-cuda12-toolchain",
+]

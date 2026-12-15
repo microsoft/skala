@@ -26,16 +26,16 @@ four native environments:
    * - Environment
      - Backend
      - Bindings
-   * - ``gauxc-openmp``
+   * - ``native-no-fortran``
      - OpenMP
      - C/C++
-   * - ``native-serial``
+   * - ``native-cpu``
      - OpenMP
      - C/C++/Fortran
    * - ``native-mpi``
      - OpenMPI with MPI HDF5
      - C/C++/Fortran
-   * - ``gauxc-cuda12``
+   * - ``native-cuda12``
      - CUDA 12 with GPU LibTorch
      - C/C++
 
@@ -49,14 +49,14 @@ Install the environment for the backend you need, for example:
 
    git clone https://github.com/microsoft/skala
    cd skala
-   pixi install --locked -e gauxc-openmp
+   pixi install --locked -e native-no-fortran
 
 Verify that the toolchain is visible:
 
 .. code-block:: bash
 
-   pixi run -e gauxc-openmp cmake --version
-   pixi run -e gauxc-openmp python -c "import torch; print(torch.__version__)"
+   pixi run -e native-no-fortran cmake --version
+   pixi run -e native-no-fortran python -c "import torch; print(torch.__version__)"
 
 
 Obtain GauXC with Skala
@@ -114,7 +114,7 @@ building the C or Fortran examples.
 
          .. code-block:: bash
 
-             pixi run -e gauxc-openmp bash -c \
+             pixi run -e native-no-fortran bash -c \
                 'cmake -B ../build_gauxc -S ../gauxc -G Ninja \
                    -DGAUXC_ENABLE_OPENMP=ON \
                    -DGAUXC_ENABLE_MPI=OFF \
@@ -125,8 +125,8 @@ building the C or Fortran examples.
                    -DGAUXC_ENABLE_TESTS=OFF \
                    -DBUILD_SHARED_LIBS=ON \
                    -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"'
-             pixi run -e gauxc-openmp cmake --build ../build_gauxc
-             pixi run -e gauxc-openmp cmake --install ../build_gauxc
+             pixi run -e native-no-fortran cmake --build ../build_gauxc
+             pixi run -e native-no-fortran cmake --install ../build_gauxc
 
    .. tab-item:: MPI
 
@@ -150,7 +150,7 @@ building the C or Fortran examples.
 
       .. code-block:: bash
 
-         pixi run -e gauxc-cuda12 bash -c \
+         pixi run -e native-cuda12 bash -c \
            'cmake -B ../build_gauxc -S ../gauxc -G Ninja \
              -DGAUXC_ENABLE_OPENMP=ON \
              -DGAUXC_ENABLE_MPI=OFF \
@@ -162,8 +162,8 @@ building the C or Fortran examples.
              -DGAUXC_ENABLE_TESTS=OFF \
              -DBUILD_SHARED_LIBS=ON \
              -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"'
-         pixi run -e gauxc-cuda12 cmake --build ../build_gauxc
-         pixi run -e gauxc-cuda12 cmake --install ../build_gauxc
+         pixi run -e native-cuda12 cmake --build ../build_gauxc
+         pixi run -e native-cuda12 cmake --install ../build_gauxc
 
       This defaults to compute capability 6.0, GauXC's minimum for FP64
       atomics. Set ``CMAKE_CUDA_ARCHITECTURES`` before the configure command for
@@ -189,7 +189,7 @@ downstream projects can discover its CMake config files.
 
 .. code-block:: bash
 
-   pixi run -e gauxc-openmp cmake --install ../build_gauxc
+   pixi run -e native-no-fortran cmake --install ../build_gauxc
 
 This installs headers, libraries, and CMake config.
 
@@ -209,8 +209,8 @@ example to obtain the ``Skala`` command line driver:
 
 .. code-block:: bash
 
-   pixi run -e gauxc-openmp cmake -B ../build_example -S ../skala/examples/cpp/gauxc_integration -G Ninja
-   pixi run -e gauxc-openmp cmake --build ../build_example
+   pixi run -e native-no-fortran cmake -B ../build_example -S ../skala/examples/cpp/gauxc_integration -G Ninja
+   pixi run -e native-no-fortran cmake --build ../build_example
 
 Then run the bundled regression test to confirm that Skala-enabled functionals
 are working correctly. The Skala implementation can run different traditional functionals, like PBE and TPSS,
@@ -218,7 +218,7 @@ which can be compared against other libraries.
 
 .. code-block:: bash
 
-   pixi run -e gauxc-openmp ../build_example/Skala \
+   pixi run -e native-no-fortran ../build_example/Skala \
      ../gauxc/tests/ref_data/onedft_he_def2qzvp_tpss_uks.hdf5 --model TPSS
 
 Expected output includes the total TPSS energy computed using a checkpoint compatible for the Skala implementation
@@ -239,7 +239,7 @@ Torch not found
   or export ``Torch_DIR`` before running CMake.
 
 CUDA mismatch
-   use ``gauxc-cuda12`` as a unit. Its lock selects matching CUDA 12 compiler,
+   use ``native-cuda12`` as a unit. Its lock selects matching CUDA 12 compiler,
    ExchCXX, and PyTorch builds.
 
 Linker errors for BLAS/MPI

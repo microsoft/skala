@@ -474,4 +474,4 @@ libtorch not found
 
     .. code-block:: shell
 
-       pixi run -e gauxc-openmp cmake --build ../build_example
+       pixi run -e native-no-fortran cmake --build ../build_example

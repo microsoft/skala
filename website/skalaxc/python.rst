@@ -6,7 +6,7 @@ fixture:
 
 .. code-block:: bash
 
-   OMP_NUM_THREADS=4 pixi run -e native-serial \
+   OMP_NUM_THREADS=4 pixi run -e native-cpu \
      python SkalaXC/python/examples/evaluate.py \
      SkalaXC/tests/ref_data/skala_he_def2qzvp_pbe_uks.hdf5 PBE
 

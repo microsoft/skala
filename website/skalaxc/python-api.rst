@@ -19,17 +19,17 @@ then select that exact installation for the Python build:
 
 .. code-block:: bash
 
-   pixi install --locked -e native-serial
-   pixi run -e native-serial cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
+   pixi install --locked -e native-cpu
+   pixi run -e native-cpu cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
      -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_BUILD_TESTS=ON \
      -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-python" \
-     $(pixi run -e native-serial python SkalaXC/python/tools/torch_config.py --format cmake)
-   pixi run -e native-serial cmake --build SkalaXC/build-python --parallel 4
-   pixi run -e native-serial cmake --install SkalaXC/build-python
+     $(pixi run -e native-cpu python SkalaXC/python/tools/torch_config.py --format cmake)
+   pixi run -e native-cpu cmake --build SkalaXC/build-python --parallel 4
+   pixi run -e native-cpu cmake --install SkalaXC/build-python
    SkalaXC_DIR="$PWD/SkalaXC/install-python/lib/cmake/SkalaXC" \
-     pixi run -e native-serial python -m pip install SkalaXC/python \
+     pixi run -e native-cpu python -m pip install SkalaXC/python \
        --no-build-isolation --no-deps
-   OMP_NUM_THREADS=4 pixi run -e native-serial \
+   OMP_NUM_THREADS=4 pixi run -e native-cpu \
      python -m pytest -v SkalaXC/python/tests
 
 The package requires Python 3.11--3.13 and Torch 2.14 or 2.15.

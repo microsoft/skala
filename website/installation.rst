@@ -68,11 +68,11 @@ The locked compatibility environments are:
      - Python
      - PySCF
      - PyTorch / CUDA
-   * - ``test-py311-pyscf215-torch215``
+   * - ``test-py311-torch215``
      - 3.11
      - 2.15
      - 2.15 CPU
-   * - ``test-py312-pyscf215-torch214``
+   * - ``test-py312-torch214``
      - 3.12
      - 2.15
      - 2.14 CPU
@@ -80,7 +80,7 @@ The locked compatibility environments are:
      - 3.12
      - 2.15
      - 2.15 CPU
-   * - ``test-py313-pyscf215-torch215``
+   * - ``test-py313-torch215``
      - 3.13
      - 2.15
      - 2.15 CPU

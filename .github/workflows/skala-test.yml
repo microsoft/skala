@@ -35,13 +35,13 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-latest
-            environment: test-py311-pyscf215-torch215
+            environment: test-py311-torch215
           - runner: ubuntu-latest
-            environment: test-py312-pyscf215-torch214
+            environment: test-py312-torch214
           - runner: ubuntu-latest
             environment: default
           - runner: ubuntu-latest
-            environment: test-py313-pyscf215-torch215
+            environment: test-py313-torch215
           - runner: ubuntu-24.04-arm
             environment: default
           - runner: macos-15
