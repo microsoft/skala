@@ -8,6 +8,18 @@ Overview
 The model is trained on a large dataset of highly accurate total atomization energies, thermochemical properties, like ionization potentials and proton affinities, conformer energies, reaction paths, and non-covalent interactions.
 
 
+.. admonition:: Numerical precision across platforms
+   :class: important
+
+   Skala 1.1 rev1 uses FP32 arithmetic in its neural network. The same density can
+   give nearly identical XC energies on different platforms while the XC potentials
+   differ more. In one fixed-density helium test on x86 and ARM CPUs, the energy
+   difference was about :math:`5 \times 10^{-12}` hartree, but the largest difference
+   in a potential matrix element was about :math:`5 \times 10^{-7}` hartree.
+   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md>`__
+   for reproducibility checks and how to evaluate the same FP32-trained weights in FP64.
+
+
 .. admonition:: Learn more
    :class: important
 
@@ -26,7 +38,6 @@ The Skala model
    A checkpoint takes density features on an integration grid (density, density gradient, kinetic energy density, grid coordinates and weights, and atomic coordinates) and returns the exchange-correlation energy density on that grid.
    Because the checkpoints are TorchScript files, they can be evaluated from Python as well as from compiled languages through LibTorch.
    To understand the architecture behind the checkpoints better we also provide the `model source on GitHub <https://github.com/microsoft/skala/tree/main/model>`__, while this is not the actual trained model, it should help further the understanding of what happens in the traced models.
-   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md>`__ for details.
 
 The ``skala`` Python package
    The published package on `PyPI <https://pypi.org/project/skala/>`__ loads the released checkpoints and adds Skala to `PySCF <https://pyscf.org>`__ as an add-on.
