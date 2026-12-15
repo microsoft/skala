@@ -9,8 +9,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Supersede outdated branch builds; main and tags get a unique group and always complete.
-  group: ${{ github.workflow }}-${{ github.ref_type == 'branch' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
+  # Supersede outdated branch builds. Re-runs, main, and tags get a unique group and always
+  # complete.
+  group: ${{ github.workflow }}-${{ github.run_attempt == 1 && github.ref_type == 'branch' && github.ref != 'refs/heads/main' && github.ref || github.run_id }}
   cancel-in-progress: true
 
 jobs:

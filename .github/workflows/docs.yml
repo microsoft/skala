@@ -33,8 +33,10 @@ permissions:
 
 concurrency:
   group: docs-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
-  # Supersede outdated PR runs; pushes and manual runs are never cancelled.
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Supersede outdated PR runs; re-runs queue instead of cancelling newer runs. Pushes stay
+  # serialized so an older build cannot deploy after a newer one; as before, a newer push still
+  # replaces an older run that is still pending.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.run_attempt == 1 }}
 
 jobs:
   build:

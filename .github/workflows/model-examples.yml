@@ -19,8 +19,9 @@ permissions:
   contents: read
 
 concurrency:
-  # Supersede outdated PR runs; other events get a unique group and always complete.
-  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  # Supersede outdated PR runs. Re-runs and other events get a unique group so they never
+  # cancel, or get cancelled by, another run.
+  group: ${{ github.workflow }}-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 jobs:
