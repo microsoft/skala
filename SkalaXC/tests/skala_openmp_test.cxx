@@ -65,7 +65,7 @@ HostEvaluation evaluate(const SkalaXC::test::MolecularSystem& system,
   SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
       SkalaXC::ExecutionSpace::Host);
   auto integrator = integrator_factory.get_instance(
-      SkalaXC::functional_type("TPSS"), load_balancer);
+      SkalaXC::TorchScriptModel{"TPSS"}, load_balancer);
 
   auto exc_vxc = integrator.eval_exc_vxc(density.scalar, density.spin);
   auto gradient = integrator.eval_exc_grad(density.scalar, density.spin);

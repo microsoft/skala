@@ -411,7 +411,8 @@ NB_MODULE(_skalaxc, module) {
           [](Shell* shell, std::int32_t angular_momentum, bool pure,
              const std::vector<double>& exponents,
              const std::vector<double>& coefficients,
-             const Shell::cart_array& center, bool normalize) {
+             const Shell::cart_array& center, bool normalize,
+             double tolerance) {
             if (exponents.empty() || exponents.size() > 32 ||
                 coefficients.size() != exponents.size())
               throw nb::value_error(
@@ -425,14 +426,18 @@ NB_MODULE(_skalaxc, module) {
                 SkalaXC::PrimSize(static_cast<std::int32_t>(exponents.size())),
                 SkalaXC::AngularMomentum(angular_momentum),
                 SkalaXC::SphericalType(pure ? 1 : 0), alpha, coeff, center,
-                normalize);
+                normalize, tolerance);
           },
           "angular_momentum"_a, "pure"_a, "exponents"_a, "coefficients"_a,
-          "center"_a, "normalize"_a = true)
+          "center"_a, "normalize"_a = true,
+          "tolerance"_a = Shell::default_tolerance)
       .def_prop_ro("nprim", &Shell::nprim)
       .def_prop_ro("angular_momentum", &Shell::l)
       .def_prop_ro("pure", [](const Shell& shell) { return shell.pure() != 0; })
       .def_prop_ro("normalized", &Shell::normalized)
+      .def("set_tolerance", &Shell::set_tolerance, "tolerance"_a)
+      .def_prop_ro("tolerance", &Shell::tolerance)
+      .def_prop_ro("cutoff_radius", &Shell::cutoff_radius)
       .def_prop_ro("size", &Shell::size)
       .def_prop_ro("exponents",
                    [](const Shell& shell) {
@@ -482,10 +487,18 @@ NB_MODULE(_skalaxc, module) {
       .def_prop_ro("nbf_cart", &SkalaXC::BasisSet<double>::nbf_cart)
       .def_prop_ro("max_angular_momentum", &SkalaXC::BasisSet<double>::max_l);
 
+  nb::class_<SkalaXC::TorchScriptModel>(module, "TorchScriptModel")
+      .def(nb::init<std::string>(), "name"_a)
+      .def_ro("name", &SkalaXC::TorchScriptModel::name);
+  nb::class_<SkalaXC::ConventionalFunctional>(module, "ConventionalFunctional")
+      .def(nb::init<std::string>(), "name"_a)
+      .def_ro("name", &SkalaXC::ConventionalFunctional::name);
   nb::class_<SkalaXC::functional_type>(module, "Functional")
-      .def(nb::init<std::string>(), "model"_a)
-      .def_prop_ro("model", &SkalaXC::functional_type::model)
-      .def_prop_ro("empty", &SkalaXC::functional_type::empty);
+      .def(nb::init<SkalaXC::TorchScriptModel>(), "model"_a)
+      .def(nb::init<SkalaXC::ConventionalFunctional>(), "functional"_a)
+      .def_prop_ro("name", &SkalaXC::functional_type::name)
+      .def_prop_ro("is_conventional",
+                   &SkalaXC::functional_type::is_conventional);
 
   auto runtime =
       nb::class_<PythonRuntimeEnvironment>(module, "RuntimeEnvironment");
@@ -545,7 +558,23 @@ NB_MODULE(_skalaxc, module) {
           "molecule"_a, "pruning_scheme"_a = SkalaXC::PruningScheme::Unpruned,
           "batch_size"_a = 512,
           "radial_quad"_a = SkalaXC::RadialQuad::MuraKnowles,
-          "grid_size"_a = SkalaXC::AtomicGridSizeDefault::UltraFineGrid);
+          "grid_size"_a = SkalaXC::AtomicGridSizeDefault::UltraFineGrid)
+      .def_static(
+          "create_default",
+          [](const SkalaXC::Molecule& molecule, std::int64_t radial_size,
+             std::int64_t angular_size, SkalaXC::PruningScheme pruning_scheme,
+             std::int64_t batch_size, SkalaXC::RadialQuad radial_quad) {
+            if (batch_size <= 0)
+              throw nb::value_error("batch_size must be positive");
+            return SkalaXC::MolGridFactory::create_default_molgrid(
+                molecule, pruning_scheme, SkalaXC::BatchSize(batch_size),
+                radial_quad, SkalaXC::RadialSize(radial_size),
+                SkalaXC::AngularSize(angular_size));
+          },
+          "molecule"_a, "radial_size"_a, "angular_size"_a,
+          "pruning_scheme"_a = SkalaXC::PruningScheme::Unpruned,
+          "batch_size"_a = 512,
+          "radial_quad"_a = SkalaXC::RadialQuad::MuraKnowles);
 
   nb::class_<PythonLoadBalancer>(module, "LoadBalancer")
       .def_prop_ro("nbf",
@@ -586,7 +615,7 @@ NB_MODULE(_skalaxc, module) {
 
   nb::class_<PythonIntegrator>(
       module, "XCIntegrator",
-      "ML XC integrator. Instances are not safe for concurrent calls; "
+      "XC integrator. Instances are not safe for concurrent calls; "
       "serialize shared access or use one integrator per thread.")
       .def(
           "eval_exc_vxc",

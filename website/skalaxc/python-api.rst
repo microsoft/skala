@@ -51,6 +51,18 @@ it, modify it, then assign it back to the molecule. Keep one integrator per
 thread or serialize access: evaluation releases the GIL but a single
 integrator must not be evaluated concurrently.
 
+``Functional(TorchScriptModel("PBE"))`` loads the PBE TorchScript model;
+``Functional(ConventionalFunctional("PBE"))`` requests the native GauXC
+functional with no model load. Energy, potential and gradient conventions
+are identical to the :doc:`C++ API <cpp-api>`.
+``MolGridFactory.create_default(molecule, radial_size=75, angular_size=302)``
+selects explicit quadrature sizes instead of a preset. Pass ``tolerance=...``
+to ``Shell`` to select its initial cutoff threshold. To change it later, call
+``shell.set_tolerance(value)`` before appending the shell to the basis, or
+assign the modified shell back into the basis before constructing the load balancer.
+The read-only ``shell.cutoff_radius`` property reports the updated radius in
+bohr immediately, or infinity if screening is disabled.
+
 MPI builds require ``mpi4py`` and an explicit live intracommunicator, for
 example ``RuntimeEnvironment(MPI.COMM_SELF)``. All evaluations are collective
 over that communicator; do not explicitly free it while dependent objects

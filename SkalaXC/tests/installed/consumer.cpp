@@ -75,7 +75,7 @@ int main(int argc, char** argv) {
       SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
           SkalaXC::ExecutionSpace::Host);
       auto integrator = integrator_factory.get_instance(
-          SkalaXC::functional_type("LDA"), load_balancer);
+          SkalaXC::TorchScriptModel{"LDA"}, load_balancer);
       Matrix scalar_density(2, 2);
       Matrix spin_density(2, 2);
       for (std::size_t index = 0; index < 4; ++index) {

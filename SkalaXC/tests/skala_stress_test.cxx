@@ -54,7 +54,7 @@ TEST_CASE("Repeated host evaluations remain stable and bounded",
   SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
       SkalaXC::ExecutionSpace::Host);
   auto integrator = integrator_factory.get_instance(
-      SkalaXC::functional_type("LDA"), load_balancer);
+      SkalaXC::TorchScriptModel{"LDA"}, load_balancer);
 
   Matrix scalar_density = Matrix::Constant(2, 2, 0.5);
   Matrix spin_density = Matrix::Zero(2, 2);

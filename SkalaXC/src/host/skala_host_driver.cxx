@@ -405,16 +405,14 @@ double SkalaHostDriver::eval_exc_vxc_uks(ConstColMajorMatrixMap scalar_density,
                                          ColMajorMatrixMap spin_potential) {
   const auto& basis = lb_.basis();
   const Eigen::Index basis_size = basis.nbf();
-  const auto valid_ao_matrix = [basis_size](const auto& matrix) {
-    return matrix.rows() == basis_size && matrix.cols() == basis_size &&
-           matrix.innerStride() == 1 && matrix.outerStride() == basis_size;
-  };
   auto rt = lb_.runtime();
   // Validate inside collective_try so a bad view on one rank fails every rank
   // together instead of leaving the others waiting in a collective.
   mpi::collective_try(rt, [&] {
-    if (!valid_ao_matrix(scalar_density) || !valid_ao_matrix(spin_density) ||
-        !valid_ao_matrix(scalar_potential) || !valid_ao_matrix(spin_potential))
+    if (!valid_ao_matrix(scalar_density, basis_size) ||
+        !valid_ao_matrix(spin_density, basis_size) ||
+        !valid_ao_matrix(scalar_potential, basis_size) ||
+        !valid_ao_matrix(spin_potential, basis_size))
       throw_error(
           "UKS density and potential matrices must be dense nbf x nbf "
           "column-major views");

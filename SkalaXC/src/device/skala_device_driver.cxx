@@ -17,6 +17,7 @@
 #include "skala_model.hpp"
 #include "torch_headers.hpp"
 
+#include "device/activate_cuda_device.hpp"
 #include "device/local_device_work_driver.hpp"
 #include "runtime_environment/device/device_backend.hpp"
 #include "runtime_environment/device_specific/cuda_util.hpp"
@@ -37,15 +38,7 @@ namespace SkalaXC {
 
 namespace {
 
-/**
- * @brief Select a CUDA device for the calling host thread.
- * @param device_id CUDA device ordinal to activate.
- */
-void activate_cuda_device(types::DeviceId device_id) {
-  const auto status = cudaSetDevice(device_id.raw());
-  if (status != cudaSuccess)
-    throw_error("Failed to select CUDA device: {}", status);
-}
+using detail::activate_cuda_device;
 
 /** @brief Wrap GauXC's master stream as a non-owning LibTorch stream. */
 c10::cuda::CUDAStream torch_stream_for_runtime(
@@ -68,19 +61,6 @@ GauXC::integrator_xc_approx model_approximation(const SkalaModel& model) {
   if (model.is_mgga()) return GauXC::MGGA_TAU;
   if (model.is_gga()) return GauXC::GGA;
   return GauXC::LDA;
-}
-
-/**
- * @brief Check that an Eigen view is a dense column-major AO matrix.
- * @tparam Matrix Eigen matrix or map type.
- * @param matrix Matrix view to validate.
- * @param basis_size Required row and column count.
- * @return `true` when dimensions and strides satisfy the device contract.
- */
-template <typename Matrix>
-bool valid_ao_matrix(const Matrix& matrix, Eigen::Index basis_size) {
-  return matrix.rows() == basis_size && matrix.cols() == basis_size &&
-         matrix.innerStride() == 1 && matrix.outerStride() == basis_size;
 }
 
 /** @brief Deferred device validity check and its diagnostic label. */

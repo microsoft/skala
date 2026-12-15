@@ -381,7 +381,8 @@ cleanup:
 }
 
 static int evaluate_native_system(skalaxc_molecule_t mol,
-                                  skalaxc_basisset_t basis, const char* name) {
+                                  skalaxc_basisset_t basis, const char* name,
+                                  const char* conventional) {
   skalaxc_runtime_environment_t rt = NULL;
   skalaxc_molgrid_t mg = NULL;
   skalaxc_load_balancer_t lb = NULL;
@@ -399,13 +400,17 @@ static int evaluate_native_system(skalaxc_molecule_t mol,
   int index;
   skalaxc_status_t status;
 
+  status = skalaxc_basisset_set_shell_tolerance(basis, 1, 1e-12);
+  if (status != SKALAXC_SUCCESS) goto cleanup;
   status = skalaxc_runtime_environment_create(
 #ifdef SKALAXC_HAS_MPI
       MPI_COMM_WORLD,
 #endif
       &rt);
   if (status != SKALAXC_SUCCESS) goto cleanup;
-  status = skalaxc_molgrid_create_default(mol, NULL, &mg);
+  status = skalaxc_molgrid_create_default_with_sizes(
+      mol, SkalaXC_PruningScheme_Unpruned, 128, SkalaXC_RadialQuad_MuraKnowles,
+      35, 110, &mg);
   if (status != SKALAXC_SUCCESS) goto cleanup;
   status = skalaxc_load_balancer_create(SkalaXC_ExecutionSpace_Host, rt, mol,
                                         mg, basis, &lb);
@@ -415,7 +420,9 @@ static int evaluate_native_system(skalaxc_molecule_t mol,
   if (status != SKALAXC_SUCCESS) goto cleanup;
   status = skalaxc_molecular_weights_modify_weights(mw, lb);
   if (status != SKALAXC_SUCCESS) goto cleanup;
-  status = skalaxc_functional_create("LDA", &func);
+  status = conventional
+               ? skalaxc_functional_create_conventional(conventional, &func)
+               : skalaxc_functional_create_torchscript("LDA", &func);
   if (status != SKALAXC_SUCCESS) goto cleanup;
   skalaxc_timing_settings_default(&timing_settings);
   {
@@ -433,12 +440,17 @@ static int evaluate_native_system(skalaxc_molecule_t mol,
   status = skalaxc_xc_integrator_eval_exc_vxc_uks(xc, Ps, Pz, VXCs, VXCz, &exc);
   if (status != SKALAXC_SUCCESS || skalaxc_molecule_natoms(mol) != 2 ||
       skalaxc_basisset_nbf(basis) != 2 || skalaxc_xc_integrator_nbf(xc) != 2 ||
-      skalaxc_xc_integrator_natoms(xc) != 2 || !isfinite(exc) ||
+      skalaxc_xc_integrator_natoms(xc) != 2 || !isfinite(exc) || exc >= 0.0 ||
       fabs(VXCs[1] - VXCs[2]) >= 1e-10 || fabs(VXCz[1] - VXCz[2]) >= 1e-10)
     goto cleanup;
   for (index = 0; index < 4; ++index)
     if (!isfinite(VXCs[index]) || !isfinite(VXCz[index])) goto cleanup;
 
+  /* Only the TorchScript path has a model workload and forward timings. */
+  if (conventional) {
+    rc = 0;
+    goto cleanup;
+  }
   skalaxc_diagnostics_snapshot_init(&diagnostics);
   status = skalaxc_xc_integrator_get_diagnostics(xc, &diagnostics);
   if (status != SKALAXC_SUCCESS ||
@@ -447,6 +459,7 @@ static int evaluate_native_system(skalaxc_molecule_t mol,
       diagnostics.communicator_size < 1 || diagnostics.device_id != -1 ||
       diagnostics.openmp_threads < 1 || diagnostics.exc_vxc_calls != 1 ||
       diagnostics.tasks == 0 || diagnostics.points == 0 ||
+      diagnostics.points > 2 * 35 * 110 ||
       diagnostics.model_batches != 2 || diagnostics.domains != 2 ||
       diagnostics.local_atoms != 2 ||
       diagnostics.configured_model_batches != 2 ||
@@ -484,10 +497,13 @@ cleanup:
   return rc;
 }
 
-static int run_native_construction_case(int use_arrays) {
+static int run_native_construction_case(int use_arrays,
+                                        const char* conventional) {
   static const double exponents[3] = {3.42525091, 0.62391373, 0.16885540};
   static const double coefficients[3] = {0.15432897, 0.53532814, 0.44463454};
   static const double atom_xyz[6] = {-0.7, 0.0, 0.0, 0.7, 0.0, 0.0};
+  const char* name =
+      conventional ? conventional : (use_arrays ? "arrays" : "incremental");
   skalaxc_molecule_t mol = NULL;
   skalaxc_basisset_t basis = NULL;
   skalaxc_status_t status;
@@ -529,11 +545,10 @@ static int run_native_construction_case(int use_arrays) {
   }
 
   if (status == SKALAXC_SUCCESS)
-    return evaluate_native_system(mol, basis,
-                                  use_arrays ? "arrays" : "incremental");
+    return evaluate_native_system(mol, basis, name, conventional);
 
-  printf("[FAIL] C native construction: %s : %s\n",
-         use_arrays ? "arrays" : "incremental", skalaxc_last_error_message());
+  printf("[FAIL] C native construction: %s : %s\n", name,
+         skalaxc_last_error_message());
   skalaxc_basisset_destroy(basis);
   skalaxc_molecule_destroy(mol);
   return 1;
@@ -890,6 +905,49 @@ static int run_malformed_input_contracts(int* total) {
     ++*total;
   }
 
+  failures += check_malformed(
+      "shell tolerance on a nonexistent shell",
+      skalaxc_basisset_set_shell_tolerance(basis, 1, 1e-12), 1,
+      "shell index", total);
+  {
+    const skalaxc_status_t status =
+        skalaxc_basisset_set_shell_tolerance(basis, 0, NAN);
+    const int passed = status != SKALAXC_SUCCESS;
+    printf("[%s] C malformed input: non-finite shell tolerance\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+  }
+
+  {
+    const double alpha = 1e6, coeff = 1.;
+    double radius = 0.;
+    const int passed =
+        skalaxc_basisset_add_shell_with_tolerance(basis, 0, 1, center, 1,
+                                                  &alpha, &coeff, 0,
+                                                  1e-8) == SKALAXC_SUCCESS &&
+        skalaxc_basisset_shell_cutoff_radius(basis, 1, &radius) ==
+            SKALAXC_SUCCESS &&
+        fabs(radius - sqrt(-log(1e-8) / alpha)) < 1e-14 &&
+        skalaxc_basisset_add_shell_with_tolerance(
+            basis, 0, 1, center, 1, &alpha, &coeff, 0, 0.) == SKALAXC_SUCCESS &&
+        skalaxc_basisset_shell_cutoff_radius(basis, 2, &radius) ==
+            SKALAXC_SUCCESS &&
+        isinf(radius) && radius > 0.;
+    printf("[%s] C initial shell tolerance and cutoff radius\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+    failures +=
+        check_malformed("cutoff radius for a nonexistent shell",
+                        skalaxc_basisset_shell_cutoff_radius(basis, 3, &radius),
+                        1, "shell index", total);
+    failures +=
+        check_malformed("null cutoff radius output",
+                        skalaxc_basisset_shell_cutoff_radius(basis, 0, NULL), 1,
+                        "null argument", total);
+  }
+
   skalaxc_grid_settings_default(&grid);
   grid.batch_size = 0;
   {
@@ -901,6 +959,18 @@ static int run_malformed_input_contracts(int* total) {
     if (!passed) ++failures;
     ++*total;
     skalaxc_molgrid_destroy(grid_output);
+  }
+
+  {
+    skalaxc_molgrid_t output = (skalaxc_molgrid_t)&sentinel;
+    const skalaxc_status_t status = skalaxc_molgrid_create_default_with_sizes(
+        mol, grid.pruning, 128, grid.radial_quad, 0, 110, &output);
+    const int passed = status != SKALAXC_SUCCESS && output == NULL;
+    printf("[%s] C malformed input: zero radial size\n",
+           passed ? "PASS" : "FAIL");
+    if (!passed) ++failures;
+    ++*total;
+    if (status == SKALAXC_SUCCESS) skalaxc_molgrid_destroy(output);
   }
 
 cleanup:
@@ -1171,9 +1241,11 @@ int main(void) {
   failures += run_invalid_enum_contracts(path, &total);
   failures += run_integrator_input_contracts(path, &total);
   failures += run_malformed_input_contracts(&total);
-  failures += run_native_construction_case(0);
+  failures += run_native_construction_case(0, NULL);
   ++total;
-  failures += run_native_construction_case(1);
+  failures += run_native_construction_case(1, NULL);
+  ++total;
+  failures += run_native_construction_case(1, "BLYP");
   ++total;
 
   skalaxc_device_runtime_settings_default(&device_settings);

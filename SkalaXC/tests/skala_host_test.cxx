@@ -295,7 +295,6 @@ TEST_CASE("Host domain batching modes are numerically equivalent",
   const auto dimensions = density_data.getDimensions();
   const Eigen::Index nbf = static_cast<Eigen::Index>(dimensions[0]);
   std::vector<double> scalar_density_data(dimensions[0] * dimensions[1]);
-  std::vector<double> spin_density_data(scalar_density_data.size(), 0.0);
   density_data.read(scalar_density_data.data());
 
   auto grid = GauXC::MolGridFactory::create_default_molgrid(
@@ -309,8 +308,10 @@ TEST_CASE("Host domain batching modes are numerically equivalent",
 
   const Eigen::Map<const ColMajorMatrix> scalar_density(
       scalar_density_data.data(), nbf, nbf);
-  const Eigen::Map<const ColMajorMatrix> spin_density(spin_density_data.data(),
-                                                      nbf, nbf);
+  const double spin_fraction = GENERATE(0.0, 0.2);
+  CAPTURE(spin_fraction);
+  const ColMajorMatrix spin = spin_fraction * scalar_density;
+  const ConstColMajorMatrixMap spin_density(spin.data(), nbf, nbf);
   ColMajorMatrix conservative_scalar(nbf, nbf), conservative_spin(nbf, nbf);
   ColMajorMatrix aggressive_scalar(nbf, nbf), aggressive_spin(nbf, nbf);
   const double conservative_exc = conservative.eval_exc_vxc_uks(
@@ -333,7 +334,14 @@ TEST_CASE("Host domain batching modes are numerically equivalent",
 
   CHECK(aggressive_exc == Catch::Approx(conservative_exc).epsilon(1e-12));
   CHECK(aggressive_scalar.isApprox(conservative_scalar, 1e-11));
-  CHECK(aggressive_spin.isApprox(conservative_spin, 1e-11));
+  if (spin_fraction == 0.0) {
+    // PBE is spin symmetric: at zero spin density the spin potential vanishes.
+    CHECK(conservative_spin.norm() < 1e-13);
+    CHECK(aggressive_spin.norm() < 1e-13);
+  } else {
+    REQUIRE(conservative_spin.norm() > 1e-6);
+    CHECK(aggressive_spin.isApprox(conservative_spin, 1e-11));
+  }
   CHECK(aggressive_gradient.isApprox(conservative_gradient, 1e-10));
   const auto conservative_diagnostics = conservative.diagnostics();
   const auto aggressive_diagnostics = aggressive.diagnostics();

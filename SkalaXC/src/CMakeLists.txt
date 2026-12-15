@@ -41,6 +41,7 @@ configure_file(
 # --- core object library ----------------------------------------------------
 add_library(skalaxc_core STATIC
   atomic_domain_assignment.cxx
+  conventional_driver.cxx
   debug_log.cxx
   diagnostics.cxx
   model_grid_layout.cxx

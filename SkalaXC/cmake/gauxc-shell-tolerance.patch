@@ -1,0 +1,26 @@
+diff --git a/gauxc/shell.hpp b/gauxc/shell.hpp
+--- a/gauxc/shell.hpp
++++ b/gauxc/shell.hpp
+@@ -24,3 +24,4 @@
+ #include <gauxc/gauxc_config.hpp>
+ #include <gauxc/util/contiguous_container_data.hpp>
++#include <gauxc/util/skalaxc_shell_cutoff.hpp>
+ #include <gauxc/util/gau_rad_eval.hpp>
+@@ -128,4 +129,4 @@
+ #else
+-    cutoff_radius_ = util::gau_rad_cutoff( l_, nprim_, alpha_.data(),
++    cutoff_radius_ = util::bounded_shell_cutoff( l_, nprim_, alpha_.data(),
+       coeff_.data(), shell_tolerance_ );
+ #endif
+@@ -137,7 +138,9 @@ public:
+   Shell( PrimSize nprim, AngularMomentum l, SphericalType pure,
+-    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true ) :
++    prim_array alpha, prim_array coeff, cart_array O, bool _normalize = true,
++    double tolerance = detail::default_shell_tolerance ) :
+     alpha_( alpha ), coeff_( coeff ), O_( O ),
+-    nprim_( nprim.get() ), l_( l.get() ), pure_( pure.get() ) {
++    nprim_( nprim.get() ), l_( l.get() ), pure_( pure.get() ),
++    shell_tolerance_( tolerance ) {
+
+     if(nprim_ > static_cast<int32_t>(detail::shell_nprim_max)) {
+       std::ostringstream oss;

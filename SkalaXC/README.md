@@ -2,7 +2,8 @@
 
 SkalaXC is a standalone C++20 exchange-correlation integration library. It
 embeds GauXC's lower-level grid, collocation, and assembly machinery behind
-an ABI-isolated public API and owns a TorchScript model per integrator.
+an ABI-isolated public API. An integrator either owns a TorchScript model or
+forwards a named conventional functional to GauXC.
 GauXC, LibTorch, Eigen, and other implementation types do not cross that API.
 
 This is an additional integration path. The existing [GauXC guide](../gauxc/docs/index.rst),
@@ -32,6 +33,11 @@ source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
 pinned revision, and IntegratorXX uses `SKALAXC_INTEGRATORXX_GIT_TAG`.
 The pinned GauXC revision is fetched during configuration; set
 `SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
+Configuration uses Git to patch the private build-tree shell header so GauXC
+accepts an initial screening tolerance and finds the outer cutoff without
+a fixed radial step. Use the pinned revision if an alternative checkout's
+shell header is incompatible. The GauXC checkout and installed consumer
+headers are not patched.
 
 The CMake minimum includes CUDA C++20 support. CUDA host compilers must be
 GCC 10+ or Clang 11+ and satisfy the selected CUDA toolkit's upper version bound.
@@ -72,7 +78,10 @@ Fortran module, and Python binding; it is rendered by the `skalaxc-package`
 environment. Source installs of the Python package require an installed
 native library selected through `SkalaXC_DIR`.
 
-Models are selected with `LDA`, `PBE`, `TPSS`, or an explicit `.fun` path.
+In C++, use `TorchScriptModel{"LDA"}`, `TorchScriptModel{"PBE"}`,
+`TorchScriptModel{"TPSS"}`, or wrap an explicit `.fun` path.
+Use `ConventionalFunctional{"PBE"}` (for example) to integrate directly
+through GauXC without a `.fun` file.
 Named models resolve from the installed model directory, with
 `SKALAXC_MODEL_PATH` as an explicit runtime override. The `LDA`, `PBE` and
 `TPSS` aliases never resolve from the current working directory. Models are

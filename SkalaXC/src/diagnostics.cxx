@@ -65,10 +65,10 @@ void DiagnosticsRegistry::set_parallel_setup(ParallelSetup setup) noexcept {
 void DiagnosticsRegistry::set_local_workload(LocalWorkload workload) noexcept {
   snapshot_.tasks = workload.tasks.raw();
   snapshot_.points = static_cast<std::uint64_t>(workload.points.raw());
+  snapshot_.local_atoms = workload.local_atoms.raw();
 }
 
 void DiagnosticsRegistry::set_model_workload(ModelWorkload workload) noexcept {
-  snapshot_.local_atoms = workload.local_atoms.raw();
   snapshot_.configured_model_batches = workload.configured_batches.raw();
   snapshot_.task_points_min =
       static_cast<std::uint64_t>(workload.task_points.minimum.raw());
