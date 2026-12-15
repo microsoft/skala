@@ -36,9 +36,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - environment: skalaxc-python-host
+          - environment: native-serial
             mpi: 'OFF'
-          - environment: skalaxc-python-mpi
+          - environment: native-mpi
             mpi: 'ON'
     env:
       OMP_NUM_THREADS: '4'
@@ -162,13 +162,13 @@ jobs:
             expect_fortran: 'OFF'
             expect_hdf5: 'ON'
           - name: no-hdf5
-            environment: gauxc-openmp-fortran
+            environment: native-serial
             options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_HDF5=OFF
             consumer_options: ''
             expect_fortran: 'ON'
             expect_hdf5: 'OFF'
           - name: no-openmp
-            environment: gauxc-openmp-fortran
+            environment: native-serial
             options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_OPENMP=OFF
             consumer_options: ''
             expect_fortran: 'ON'

@@ -76,7 +76,7 @@ The locked compatibility environments are:
      - 3.12
      - 2.15
      - 2.14 CPU
-   * - ``test-py312-pyscf215-torch215``
+   * - ``default``
      - 3.12
      - 2.15
      - 2.15 CPU

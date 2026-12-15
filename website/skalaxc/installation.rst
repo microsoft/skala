@@ -5,14 +5,14 @@ Build from the repository root with the locked native toolchain:
 
 .. code-block:: bash
 
-   pixi install --locked -e gauxc-openmp-fortran
-   pixi run -e gauxc-openmp-fortran cmake -S SkalaXC -B SkalaXC/build -G Ninja \
+   pixi install --locked -e native-serial
+   pixi run -e native-serial cmake -S SkalaXC -B SkalaXC/build -G Ninja \
      -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
      -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install"
-   pixi run -e gauxc-openmp-fortran cmake --build SkalaXC/build --parallel 4
-   OMP_NUM_THREADS=4 pixi run -e gauxc-openmp-fortran \
+   pixi run -e native-serial cmake --build SkalaXC/build --parallel 4
+   OMP_NUM_THREADS=4 pixi run -e native-serial \
      ctest --test-dir SkalaXC/build --output-on-failure
-   pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
+   pixi run -e native-serial cmake --install SkalaXC/build
 
 ``SKALAXC_BUILD_FORTRAN`` is ``AUTO`` by default: the Fortran API is built when
 a Fortran compiler is found and skipped otherwise. ``-DSKALAXC_BUILD_FORTRAN=ON``
@@ -32,7 +32,7 @@ The pinned GauXC revision is fetched automatically; set
 
 ``SKALAXC_ENABLE_HDF5=OFF`` removes HDF5 input support.
 ``SKALAXC_ENABLE_OPENMP`` defaults to ``ON``.
-For MPI, use ``gauxc-mpi-fortran`` and configure ``SKALAXC_ENABLE_MPI=ON``; all
+For MPI, use ``native-mpi`` and configure ``SKALAXC_ENABLE_MPI=ON``; all
 evaluations are collective on the communicator supplied to the runtime.
 
 Models and array layout

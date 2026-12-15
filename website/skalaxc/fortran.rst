@@ -6,7 +6,7 @@ requires the HDF5 Fortran component to read its own density input:
 
 .. code-block:: bash
 
-   pixi run -e gauxc-openmp-fortran SkalaXC/build/examples/skalaxc_eval_fortran \
+   pixi run -e native-serial SkalaXC/build/examples/skalaxc_eval_fortran \
      SkalaXC/tests/ref_data/skala_he_def2qzvp_tpss_uks.hdf5 TPSS
 
 The program creates the runtime, molecule, basis, grid, load balancer,
@@ -21,7 +21,7 @@ arrays supplied by your SCF program. The example checks the dataset size and eve
 those checks when reading external data, together with all API status checks
 and the scoped lifetime.
 
-For MPI, use ``gauxc-mpi-fortran``, configure ``SKALAXC_ENABLE_MPI=ON``, and
+For MPI, use ``native-mpi``, configure ``SKALAXC_ENABLE_MPI=ON``, and
 launch the example with your MPI launcher. All ranks in the runtime
 communicator must participate. See :doc:`fortran-api` for move-only ownership
 and gradient buffer requirements.

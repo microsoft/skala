@@ -14,13 +14,13 @@ The example demonstrates how to load a Skala model, prepare input features, comp
 Setting up development environment
 ----------------------------------
 
-The repository's locked ``cpp-integration`` `Pixi <https://pixi.sh>`__ environment provides everything needed for this example:
+The repository's locked ``native-serial`` `Pixi <https://pixi.sh>`__ environment provides everything needed for this example:
 LibTorch, nlohmann_json, CMake, Ninja, and the C and C++ toolchains, the ``hf`` CLI to download the model checkpoint, and the ``skala`` runtime with PySCF to generate the input features.
 From the repository root, activate the environment:
 
 .. code-block:: bash
 
-   pixi shell --locked -e cpp-integration
+   pixi shell --locked -e native-serial
 
 All following commands are executed in this shell from the repository root.
 Configure and build the example with:

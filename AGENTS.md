@@ -28,7 +28,7 @@ Skala is a neural network-based exchange-correlation (XC) functional for density
 3. **Pre-commit hooks** (required before committing):
    ```bash
   pixi run -e dev pre-commit install
-  pixi run -e dev pre-commit run --all-files
+  pixi run -e lint pre-commit run --all-files
    ```
 
 ## Code style & linting
@@ -96,7 +96,7 @@ When editing code:
 | Task | Command |
 |------|---------|
 | Format code | `pixi run -e dev pre-commit run ruff-format --all-files` |
-| Lint code | `pixi run -e dev pre-commit run --all-files` |
+| Lint code (Linux x86_64, includes GPU types) | `pixi run -e lint pre-commit run --all-files` |
 | Run runtime tests | `OMP_NUM_THREADS=4 pixi run -e dev pytest -v --doctest-modules --cov=skala --cov-report=xml --cov-report=term-missing --cov-report=html --durations=50 --durations-min=1.0 skala/src/skala/ skala/tests/` |
 | Run component tests | `OMP_NUM_THREADS=4 pixi run -e dev pytest -v model/tests/test_model.py model/tests/test_utils.py gauxc/tests/ benchmark/tests/` |
 | Build docs | `pixi run docs` |

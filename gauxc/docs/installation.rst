@@ -17,8 +17,8 @@ As part of this tutorial we will be
 Prerequisites
 -------------
 
-Install `Pixi 0.75 <https://pixi.sh>`__ and clone Skala. The repository provides
-five native environments:
+Install `Pixi 0.82.1 <https://pixi.sh>`__ and clone Skala. The repository provides
+four native environments:
 
 .. list-table::
    :header-rows: 1
@@ -29,13 +29,10 @@ five native environments:
    * - ``gauxc-openmp``
      - OpenMP
      - C/C++
-   * - ``gauxc-openmp-fortran``
+   * - ``native-serial``
      - OpenMP
      - C/C++/Fortran
-   * - ``gauxc-mpi``
-     - OpenMPI with MPI HDF5
-     - C/C++
-   * - ``gauxc-mpi-fortran``
+   * - ``native-mpi``
      - OpenMPI with MPI HDF5
      - C/C++/Fortran
    * - ``gauxc-cuda12``
@@ -135,7 +132,7 @@ building the C or Fortran examples.
 
          .. code-block:: bash
 
-             pixi run -e gauxc-mpi bash -c \
+             pixi run -e native-mpi bash -c \
                 'cmake -B ../build_gauxc -S ../gauxc -G Ninja \
                    -DGAUXC_ENABLE_OPENMP=OFF \
                    -DGAUXC_ENABLE_MPI=ON \
@@ -146,8 +143,8 @@ building the C or Fortran examples.
                    -DGAUXC_ENABLE_TESTS=OFF \
                    -DBUILD_SHARED_LIBS=ON \
                    -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"'
-             pixi run -e gauxc-mpi cmake --build ../build_gauxc
-             pixi run -e gauxc-mpi cmake --install ../build_gauxc
+             pixi run -e native-mpi cmake --build ../build_gauxc
+             pixi run -e native-mpi cmake --install ../build_gauxc
 
    .. tab-item:: CUDA
 

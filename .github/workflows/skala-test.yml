@@ -39,13 +39,13 @@ jobs:
           - runner: ubuntu-latest
             environment: test-py312-pyscf215-torch214
           - runner: ubuntu-latest
-            environment: test-py312-pyscf215-torch215
+            environment: default
           - runner: ubuntu-latest
             environment: test-py313-pyscf215-torch215
           - runner: ubuntu-24.04-arm
-            environment: test-py312-pyscf215-torch215
+            environment: default
           - runner: macos-15
-            environment: test-py312-pyscf215-torch215
+            environment: default
 
     name: "${{ matrix.environment }} @ ${{ matrix.runner }}"
     steps:
@@ -149,7 +149,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: test-py312-pyscf215-torch215
+        environment: default
 
     - name: Run profiling tests
       run: pytest -v -m profiling skala/tests/
