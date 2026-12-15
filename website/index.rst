@@ -69,6 +69,9 @@ Refer to their documentation for installation and input options.
 `FHI-aims <https://fhi-aims.org>`__
    See the `exchange-correlation section of the FHI-aims manual <https://fhi-aims.org/uploads/manual/Ch3/S3.html#skala_model_path>`__.
 
+`ORCA <https://orca-manual.mpi-muelheim.mpg.de/index.html>`__
+   See the `exchange-correlation section of the ORCA manual <https://orca-manual.mpi-muelheim.mpg.de/contents/modelchemistries/DensityFunctionalTheory.html#sec-modelchemistries-dft-skala>`__.
+
 
 .. toctree::
    :maxdepth: 1
