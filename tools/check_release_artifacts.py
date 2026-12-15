@@ -14,6 +14,7 @@ from packaging.utils import (
     parse_sdist_filename,
     parse_wheel_filename,
 )
+from packaging.version import Version
 
 PACKAGES = ("skala", "microsoft-skala", "skala-cuda12x", "skala-cuda13x")
 
@@ -90,10 +91,12 @@ def check_version(artifact: Path, package: str, version: str) -> None:
             with stream:
                 headers = BytesHeaderParser().parse(stream)
 
-    if (name, str(file_version)) != (canonicalize_name(package), version) or (
+    # Compare parsed versions: wheel filenames are normalized (2027.01 -> 2027.1).
+    expected = Version(version)
+    if (name, file_version) != (canonicalize_name(package), expected) or (
         headers["Name"],
-        headers["Version"],
-    ) != (package, version):
+        Version(headers["Version"]),
+    ) != (package, expected):
         raise ValueError(
             f"Expected {package} {version}; got {artifact.name} with metadata "
             f"{headers['Name']} {headers['Version']}"

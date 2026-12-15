@@ -115,3 +115,12 @@ def test_release_rejects_mislabeled_wheel(
         )
     with pytest.raises(ValueError, match="Expected skala 1.0"):
         check_release_artifacts.check_version(artifact, "skala", "1.0")
+
+
+def test_release_accepts_normalized_wheel_version(tmp_path: Path) -> None:
+    artifact = tmp_path / "skala-2027.1-py3-none-any.whl"
+    with zipfile.ZipFile(artifact, "w") as wheel:
+        wheel.writestr(
+            "skala-2027.1.dist-info/METADATA", "Name: skala\nVersion: 2027.01\n"
+        )
+    check_release_artifacts.check_version(artifact, "skala", "2027.01")
