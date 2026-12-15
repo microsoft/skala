@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Supersede outdated PR runs; other events get a unique group and always complete.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
   test:
     runs-on: ubuntu-latest
