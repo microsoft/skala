@@ -12,15 +12,15 @@ namespace SkalaXC::detail {
 /** @return Maximum OpenMP thread count available to the caller. */
 int maximum_openmp_threads() noexcept;
 
-/** @brief Rank-local task and grid-point counts. */
+/** @brief Rank-local quadrature workload and domain ownership. */
 struct LocalWorkload {
   types::TaskCount tasks{};        ///< Number of local tasks.
   types::GridPointCount points{};  ///< Number of local grid points.
+  types::AtomCount local_atoms{};  ///< Distinct parent atoms of local tasks.
 };
 
 /** @brief Rank-local model batching geometry. */
 struct ModelWorkload {
-  types::AtomCount local_atoms{};  ///< Complete atomic domains owned locally.
   types::ModelBatchCount configured_batches{};  ///< Configured local batches.
   types::CountRange<types::GridPointCount> task_points{};  ///< Points per task.
   types::CountRange<types::BasisFunctionCount>

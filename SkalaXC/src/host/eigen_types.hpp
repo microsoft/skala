@@ -51,6 +51,19 @@ using ColMajorMatrixMap =
 using ConstColMajorMatrixMap =
     Eigen::Map<const ColMajorMatrix>;  ///< Read-only column-major view.
 
+/**
+ * @brief Check dimensions and strides before handing a matrix to GauXC.
+ * @tparam Matrix Eigen matrix or map type.
+ * @param matrix Column-major matrix view.
+ * @param basis_size Required number of rows and columns.
+ * @return Whether this is a dense square matrix of the required size.
+ */
+template <typename Matrix>
+bool valid_ao_matrix(const Matrix& matrix, Eigen::Index basis_size) {
+  return matrix.rows() == basis_size && matrix.cols() == basis_size &&
+         matrix.innerStride() == 1 && matrix.outerStride() == basis_size;
+}
+
 /** @brief Read-only reference to point-major alpha/beta values. */
 using ConstAlphaBetaMatrixRef = Eigen::Ref<const AlphaBetaMatrix>;
 

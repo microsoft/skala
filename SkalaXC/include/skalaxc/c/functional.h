@@ -20,7 +20,7 @@ extern "C" {
 typedef struct skalaxc_functional* skalaxc_functional_t;
 
 /**
- * @brief Create a functional from a Skala model selector.
+ * @brief Legacy alias for skalaxc_functional_create_torchscript().
  * @param model Model identifier ("LDA"/"PBE"/"TPSS") or a path to a .fun model.
  * @param out Output owning handle on success (free with
  *            skalaxc_functional_destroy).
@@ -28,6 +28,28 @@ typedef struct skalaxc_functional* skalaxc_functional_t;
  */
 skalaxc_status_t skalaxc_functional_create(
     const char* model, skalaxc_functional_t* out) SKALAXC_EXPORT;
+
+/**
+ * @brief Select a TorchScript model.
+ * @param model Nonempty bundled model identifier ("LDA"/"PBE"/"TPSS") or path to a
+ *              trusted checkpoint.
+ * @param out Output owning handle on success (free with
+ *            skalaxc_functional_destroy), or NULL on failure.
+ * @return SKALAXC_SUCCESS on success, or an error status.
+ */
+skalaxc_status_t skalaxc_functional_create_torchscript(
+    const char* model, skalaxc_functional_t* out) SKALAXC_EXPORT;
+
+/**
+ * @brief Select a conventional functional by name rather than by model path.
+ * @param name Nonempty conventional functional name (e.g. "PBE" or "BLYP"), not a
+ *             checkpoint.
+ * @param out Output owning handle on success (free with
+ *            skalaxc_functional_destroy), or NULL on failure.
+ * @return SKALAXC_SUCCESS on success, or an error status.
+ */
+skalaxc_status_t skalaxc_functional_create_conventional(
+    const char* name, skalaxc_functional_t* out) SKALAXC_EXPORT;
 
 /**
  * @brief Destroy a functional handle (NULL is tolerated).

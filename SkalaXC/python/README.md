@@ -66,7 +66,7 @@ weights = skalaxc.MolecularWeightsFactory(
 weights.modify_weights(load_balancer)
 integrator = skalaxc.XCIntegratorFactory(
 	skalaxc.ExecutionSpace.HOST
-).get_instance(skalaxc.Functional("PBE"), load_balancer)
+).get_instance(skalaxc.Functional(skalaxc.TorchScriptModel("PBE")), load_balancer)
 
 with h5py.File("system.hdf5") as handle:
 	scalar = np.asfortranarray(handle["/DENSITY_SCALAR"])

@@ -93,7 +93,7 @@ class SkalaDriver {
       types::CommunicatorSize communicator_size, types::DeviceId device_id,
       double device_memory_fraction, DomainBatchMode batch_mode,
       const std::vector<GauXC::XCTask>& tasks,
-      const std::vector<ModelDomainBatch>& batches) noexcept;
+      const std::vector<ModelDomainBatch>& batches);
   /**
    * @brief Log evaluation inputs.
    * @param evaluation Operation name.

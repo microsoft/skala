@@ -13,7 +13,7 @@
 # access to GauXC's private headers. An installed GauXC would NOT expose them --
 # that is intentional: SkalaXC only reuses internals, it never ships them.
 #
-# GauXC is never modified. All SkalaXC-specific code lives under skala/SkalaXC.
+# The GauXC source checkout is never modified.
 
 # Optional path to an existing, unmodified GauXC master source tree. When empty
 # (the default) the pinned revision below is fetched.
@@ -21,7 +21,8 @@ set(SKALAXC_GAUXC_SOURCE_DIR "" CACHE PATH
     "Use this GauXC source tree instead of fetching the pinned revision")
 
 # The GauXC commit SkalaXC is validated against.
-set(SKALAXC_GAUXC_GIT_TAG "f8f11be83d8916772cdc822f8568ac5da7684b5f"
+set(_skalaxc_validated_gauxc_revision "f8f11be83d8916772cdc822f8568ac5da7684b5f")
+set(SKALAXC_GAUXC_GIT_TAG "${_skalaxc_validated_gauxc_revision}"
     CACHE STRING "GauXC commit to fetch")
 
 # GauXC build options. Master has no ONEDFT/skala option -- SkalaXC provides the
@@ -199,6 +200,34 @@ endif()
 
 # Keep the requested source path distinct from the acquired checkout.
 set(SKALAXC_GAUXC_RESOLVED_SOURCE_DIR "${_skalaxc_gauxc_source_dir}")
+#
+# Use the same patched shell and cutoff search in every translation unit.
+function(_skalaxc_patch_shell_headers)
+  find_package(Git REQUIRED)
+  set(patch "${CMAKE_CURRENT_LIST_DIR}/gauxc-shell-tolerance.patch")
+  set(work "${CMAKE_CURRENT_BINARY_DIR}/gauxc-shell-patch")
+  set(include "${work}/include")
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${patch}")
+  configure_file("${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}/include/gauxc/shell.hpp"
+                 "${work}/gauxc/shell.hpp" COPYONLY)
+  execute_process(
+    COMMAND "${CMAKE_COMMAND}" -E env "GIT_CEILING_DIRECTORIES=${CMAKE_CURRENT_BINARY_DIR}"
+            "${GIT_EXECUTABLE}" apply --no-index --whitespace=fix "${patch}"
+    WORKING_DIRECTORY "${work}"
+    RESULT_VARIABLE status ERROR_VARIABLE error)
+  if(NOT status EQUAL 0)
+    message(FATAL_ERROR
+      "Cannot apply SkalaXC's shell screening patch to ${SKALAXC_GAUXC_RESOLVED_SOURCE_DIR}. "
+      "Use an unmodified GauXC checkout at ${_skalaxc_validated_gauxc_revision}, "
+      "or unset SKALAXC_GAUXC_SOURCE_DIR and SKALAXC_GAUXC_GIT_TAG to fetch "
+      "the validated revision.\n${error}")
+  endif()
+  configure_file("${CMAKE_CURRENT_LIST_DIR}/gauxc-shell-cutoff.hpp"
+                 "${include}/gauxc/util/skalaxc_shell_cutoff.hpp" COPYONLY)
+  file(COPY_FILE "${work}/gauxc/shell.hpp" "${include}/gauxc/shell.hpp" ONLY_IF_DIFFERENT)
+  target_include_directories(gauxc BEFORE PUBLIC "$<BUILD_INTERFACE:${include}>")
+endfunction()
+_skalaxc_patch_shell_headers()
 unset(_skalaxc_gauxc_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)

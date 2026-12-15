@@ -102,6 +102,34 @@ Enumerated choices are fields of the module constants
 modify. Status values are ``SKALAXC_SUCCESS``, ``SKALAXC_ERROR`` and
 ``SKALAXC_INVALID_ARGUMENT``.
 
+Grid sizes, shell screening and functional selection
+------------------------------------------------------------
+
+``grid%create_default(mol)`` and ``grid%create_default(mol, settings)`` use
+atomic-grid presets. The overload below uses explicit radial and angular
+point counts instead (the angular count must be a supported Lebedev size).
+Check each returned status before continuing:
+
+.. code-block:: fortran
+
+   status = grid%create_default(mol, skalaxc_pruningscheme%unpruned, 128_c_int64_t, &
+                                skalaxc_radialquad%mura_knowles, 35_c_int64_t, 110_c_int64_t)
+
+Pass ``tolerance=1e-12_c_double`` to ``basis%add_shell`` to set the threshold
+at construction. ``basis%set_shell_tolerance(1_c_int64_t, 1e-12_c_double)`` updates the
+first shell after constructing the basis and before creating the load
+balancer. Shell indices are **one-based**. The tolerance must be finite;
+a nonpositive value disables screening for just that shell.
+Read its updated radius in bohr with
+``status = basis%shell_cutoff_radius(1_c_int64_t, radius)``.
+
+Choose the functional explicitly: ``func%create_torchscript('PBE')`` selects
+the bundled model (or pass a trusted checkpoint path), whereas
+``func%create_conventional('PBE')`` requests the conventional semilocal XC
+contribution from GauXC without loading a checkpoint. The legacy
+``func%create('PBE')`` remains a TorchScript selector. Both kinds of handles
+have the same ownership rules and work with ``xc%create``.
+
 Public handle operations
 ------------------------------------------------------------
 

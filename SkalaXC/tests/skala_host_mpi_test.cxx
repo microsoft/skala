@@ -46,7 +46,7 @@ HostEvaluation evaluate_host(const SkalaXC::RuntimeEnvironment& runtime,
   SkalaXC::XCIntegratorFactory<Matrix> integrator_factory(
       SkalaXC::ExecutionSpace::Host);
   auto integrator = integrator_factory.get_instance(
-      SkalaXC::functional_type("TPSS"), load_balancer);
+      SkalaXC::TorchScriptModel{"TPSS"}, load_balancer);
   auto [exc, scalar_potential, spin_potential] =
       integrator.eval_exc_vxc(scalar_density, spin_density);
   auto gradient = integrator.eval_exc_grad(scalar_density, spin_density);
@@ -83,7 +83,7 @@ TEST_CASE("Host evaluation errors reach idle ranks",
         .modify_weights(load_balancer);
     auto integrator =
         SkalaXC::XCIntegratorFactory<Matrix>(SkalaXC::ExecutionSpace::Host)
-            .get_instance(SkalaXC::functional_type("LDA"), load_balancer);
+            .get_instance(SkalaXC::TorchScriptModel{"LDA"}, load_balancer);
     const Matrix invalid =
         Matrix::Constant(1, 1, std::numeric_limits<double>::quiet_NaN());
     const Matrix spin = Matrix::Zero(1, 1);

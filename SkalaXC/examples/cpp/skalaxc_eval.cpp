@@ -79,7 +79,7 @@ int main(int argc, char** argv) {
     mw.modify_weights(lb);
 
     // 6. Select the Skala ML functional model.
-    SkalaXC::functional_type func(model);
+    SkalaXC::TorchScriptModel func{model};
 
     // 7. Build the XC integrator over the caller's matrix type.
     SkalaXC::XCIntegratorFactory<Matrix> xc_factory(

@@ -18,8 +18,9 @@ extern "C" {
 /**
  * @brief Molecular integration-grid parameters.
  *
- * The equivalents of every argument to the default molecular-grid factory
- * (SkalaXC::MolGridFactory::create_default_molgrid). Initialize with
+ * Settings for the preset-based default molecular-grid factory.
+ * For explicit point counts use skalaxc_molgrid_create_default_with_sizes().
+ * Initialize with
  * skalaxc_grid_settings_default() (do NOT zero-initialize: the defaults are not
  * all zero), then override individual fields. Passing NULL to
  * skalaxc_molgrid_create_default selects the built-in preset.

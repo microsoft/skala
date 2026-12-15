@@ -1,7 +1,6 @@
 #include "skala_driver.hpp"
 
 #include "model_grid_layout.hpp"
-#include "saturating_math.hpp"
 
 #include <gauxc/xc_task.hpp>
 
@@ -10,6 +9,7 @@
 #include <iomanip>
 #include <limits>
 #include <ostream>
+#include <unordered_set>
 
 namespace SkalaXC {
 namespace {
@@ -69,8 +69,9 @@ void SkalaDriver::set_setup_diagnostics(
     types::CommunicatorSize communicator_size, types::DeviceId device_id,
     double device_memory_fraction, DomainBatchMode batch_mode,
     const std::vector<GauXC::XCTask>& tasks,
-    const std::vector<ModelDomainBatch>& batches) noexcept {
+    const std::vector<ModelDomainBatch>& batches) {
   std::int64_t local_points = 0;
+  std::unordered_set<std::int32_t> task_parents;
   types::CountRange<types::GridPointCount> task_points;
   types::CountRange<types::BasisFunctionCount> task_basis_functions;
   if (!tasks.empty()) {
@@ -79,6 +80,7 @@ void SkalaDriver::set_setup_diagnostics(
     task_basis_functions.minimum =
         types::BasisFunctionCount{std::numeric_limits<std::int64_t>::max()};
     for (const auto& task : tasks) {
+      task_parents.insert(task.iParent);
       const types::GridPointCount points{
           static_cast<std::int64_t>(task.points.size())};
       const types::BasisFunctionCount basis_functions{
@@ -95,7 +97,6 @@ void SkalaDriver::set_setup_diagnostics(
     }
   }
 
-  std::uint64_t local_atoms = 0;
   types::CountRange<types::GridPointCount> batch_points;
   std::uint64_t max_domains_per_batch = 0;
   if (!batches.empty()) {
@@ -104,7 +105,6 @@ void SkalaDriver::set_setup_diagnostics(
     for (const auto& batch : batches) {
       const auto domains = static_cast<std::uint64_t>(batch.atoms.size());
       const auto points = batch.point_count;
-      local_atoms = detail::saturating_add(local_atoms, domains);
       batch_points.minimum = types::GridPointCount{
           std::min(batch_points.minimum.raw(), points.raw())};
       batch_points.maximum = types::GridPointCount{
@@ -118,11 +118,11 @@ void SkalaDriver::set_setup_diagnostics(
        types::OpenMPThreadCount{detail::maximum_openmp_threads()},
        device_memory_fraction, batch_mode});
   diagnostics_.set_local_workload(
-      {types::TaskCount{tasks.size()}, types::GridPointCount{local_points}});
+      {types::TaskCount{tasks.size()}, types::GridPointCount{local_points},
+       types::AtomCount{task_parents.size()}});
   diagnostics_.set_model_workload(
-      {types::AtomCount{local_atoms}, types::ModelBatchCount{batches.size()},
-       task_points, task_basis_functions, batch_points,
-       types::DomainCount{max_domains_per_batch}});
+      {types::ModelBatchCount{batches.size()}, task_points, task_basis_functions,
+       batch_points, types::DomainCount{max_domains_per_batch}});
 }
 
 void SkalaDriver::log_setup(

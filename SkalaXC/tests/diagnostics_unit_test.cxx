@@ -108,10 +108,9 @@ TEST_CASE("host diagnostics accumulate and reset evaluation metrics",
                                types::OpenMPThreadCount{8}, 0.75,
                                DomainBatchMode::Aggressive});
   registry.set_local_workload(
-      {types::TaskCount{7}, types::GridPointCount{101}});
+      {types::TaskCount{7}, types::GridPointCount{101}, types::AtomCount{3}});
   registry.set_model_workload(
-      {types::AtomCount{3},
-       types::ModelBatchCount{2},
+      {types::ModelBatchCount{2},
        {types::GridPointCount{5}, types::GridPointCount{23}},
        {types::BasisFunctionCount{2}, types::BasisFunctionCount{11}},
        {types::GridPointCount{17}, types::GridPointCount{51}},
