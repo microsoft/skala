@@ -87,8 +87,10 @@ OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 pixi run -e gpu-cuda12-torch214 \
 	pytest -v -m model_benchmark -k cuda model/tests/test_traced_model_comparison.py
 ```
 
-The same comparison can be run as a standalone report. It prints maximum accuracy differences,
-local and published runtime medians, and isolated peak allocations for forward and backward work:
+The runtime and memory benchmarks also report the FP64/FP32 cost ratio for two traces of the
+current model with the same FP32-trained weights. Conversion is outside the measurement;
+peak working allocations exclude resident weights and inputs. Only the local FP32 vs published
+comparison gates performance. The same measurements are available in the standalone report:
 
 ```bash
 pixi run -e default python model/tests/test_traced_model_comparison.py --device cpu

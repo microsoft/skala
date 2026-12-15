@@ -25,6 +25,7 @@ from skala.functional import (
     TracedFunctional,
     resolve_functional_artifact,
 )
+from skala_model import convert_functional_to_fp64
 from skala_model.retrace import _restore_rev1, _trace_energy_methods
 
 # Trace the first irregular layout and check the graph against every other
@@ -60,8 +61,8 @@ pytestmark = pytest.mark.model_benchmark
 
 Workload = Literal["inference", "backward"]
 WORKLOADS: tuple[Workload, ...] = ("inference", "backward")
-Implementation = Literal["published", "local"]
-IMPLEMENTATIONS: tuple[Implementation, ...] = ("published", "local")
+Implementation = Literal["published", "local", "local_fp64"]
+IMPLEMENTATIONS: tuple[Implementation, ...] = ("published", "local", "local_fp64")
 RuntimeResults = dict[tuple[str, Workload], dict[Implementation, float]]
 PublishedModel = tuple[torch.device, FunctionalArtifact]
 VXC_FEATURES = (
@@ -83,6 +84,7 @@ class TracedModelCase:
     device: torch.device
     published: torch.jit.ScriptModule
     local: torch.jit.ScriptModule
+    local_fp64: torch.jit.ScriptModule
     chunks: tuple[FeatureMap, ...]
 
 
@@ -146,12 +148,20 @@ class GradientAccuracyReport:
 
 @dataclass(frozen=True)
 class RatioReport:
-    """Local and published measurements with their regression ratio."""
+    """Performance measurements; only local FP32 vs published is a regression gate."""
 
     local: float
     published: float
-    ratio: float
+    local_fp64: float
     limit: float
+
+    @property
+    def ratio(self) -> float:
+        return _ratio(self.local, self.published)
+
+    @property
+    def fp64_ratio(self) -> float:
+        return _ratio(self.local_fp64, self.local)
 
     @property
     def passed(self) -> bool:
@@ -351,6 +361,7 @@ def _build_traced_model_case(
 
     published = artifact.load(device)
     local = _trace_current_model(published, device)
+    local_fp64 = convert_functional_to_fp64(published)
     chunks = tuple(
         _make_features(
             case_index=chunk_index + len(CHUNK_LAYOUT_PATTERN),
@@ -361,26 +372,18 @@ def _build_traced_model_case(
         for chunk_index, layout in enumerate(CHUNK_LAYOUTS)
     )
 
-    with torch.no_grad():
-        published._traced_model.get_exc(chunks[0])
-        local.get_exc(chunks[0])
     warmup_features = _with_gradient_features(chunks[0], NUCLEAR_GRADIENT_FEATURES)
-    _evaluate_with_gradients(
-        published._traced_model,
-        warmup_features,
-        NUCLEAR_GRADIENT_FEATURES,
-    )
-    _evaluate_with_gradients(
-        local,
-        warmup_features,
-        NUCLEAR_GRADIENT_FEATURES,
-    )
+    for model in (published._traced_model, local, local_fp64):
+        with torch.no_grad():
+            model.get_exc(chunks[0])
+        _evaluate_with_gradients(model, warmup_features, NUCLEAR_GRADIENT_FEATURES)
     _synchronize(device)
 
     return TracedModelCase(
         device=device,
         published=published._traced_model,
         local=local,
+        local_fp64=local_fp64,
         chunks=chunks,
     )
 
@@ -402,7 +405,7 @@ def published_model(request: pytest.FixtureRequest) -> PublishedModel:
 
 @pytest.fixture(scope="module")
 def traced_model_case(published_model: PublishedModel) -> Iterator[TracedModelCase]:
-    """Build both traces and all measured inputs on one target device."""
+    """Build the traces and shared measured inputs on one target device."""
     device, artifact = published_model
     case = _build_traced_model_case(device, artifact)
     yield case
@@ -484,16 +487,14 @@ def runtime_results() -> Iterator[RuntimeResults]:
 
     failures = []
     for (device_name, workload), medians in results.items():
-        if set(medians) != set(IMPLEMENTATIONS):
+        if "local" not in medians or "published" not in medians:
             continue
-        report = _ratio_report(
-            medians["local"], medians["published"], MAX_RUNTIME_RATIO
-        )
-        if not report.passed:
+        ratio = _ratio(medians["local"], medians["published"])
+        if ratio > MAX_RUNTIME_RATIO:
             failures.append(
-                f"{device_name} {workload}: local={report.local:.6f}s, "
-                f"published={report.published:.6f}s, ratio={report.ratio:.4f}, "
-                f"limit={report.limit:.2f}"
+                f"{device_name} {workload}: local={medians['local']:.6f}s, "
+                f"published={medians['published']:.6f}s, ratio={ratio:.4f}, "
+                f"limit={MAX_RUNTIME_RATIO:.2f}"
             )
     assert not failures, "Runtime regressions:\n" + "\n".join(failures)
 
@@ -505,10 +506,11 @@ def test_traced_model_runtime(
     benchmark: BenchmarkFixture,
     record_property: Any,
     runtime_results: RuntimeResults,
+    capsys: pytest.CaptureFixture[str],
     workload: Workload,
     implementation: Implementation,
 ) -> None:
-    """Record symmetric pytest-benchmark medians for both traces."""
+    """Measure all traces and report the cost of FP64 arithmetic separately."""
     model = getattr(traced_model_case, implementation)
     pedantic = cast(Callable[..., object], benchmark.pedantic)
 
@@ -531,12 +533,20 @@ def test_traced_model_runtime(
     assert benchmark.stats is not None
     median = cast(float, benchmark.stats.stats.median)
     key = (traced_model_case.device.type, workload)
-    runtime_results.setdefault(key, {})[implementation] = median
+    medians = runtime_results.setdefault(key, {})
+    medians[implementation] = median
 
     record_property("device", traced_model_case.device.type)
     record_property("workload", workload)
     record_property("implementation", implementation)
     record_property("median_seconds", median)
+    if implementation != "published" and "local" in medians and "local_fp64" in medians:
+        ratio = _ratio(medians["local_fp64"], medians["local"])
+        record_property("fp64_to_fp32_runtime_ratio", ratio)
+        with capsys.disabled():
+            print(
+                f"\n{key[0]} {workload}: local FP64/FP32 median runtime = {ratio:.3f}x"
+            )
 
 
 def _prepare_memory_workload(
@@ -549,6 +559,8 @@ def _prepare_memory_workload(
 
     if implementation == "local":
         model = _trace_current_model(published, device)
+    elif implementation == "local_fp64":
+        model = convert_functional_to_fp64(published)
     elif implementation == "published":
         model = published._traced_model
     else:
@@ -672,9 +684,10 @@ def _measure_peak_memory(
 def test_traced_model_peak_memory(
     published_model: PublishedModel,
     record_property: Callable[[str, object], None],
+    capsys: pytest.CaptureFixture[str],
     workload: Workload,
 ) -> None:
-    """Require forward and backward peak allocations within 1% of published."""
+    """Report working memory for all traces; gate only the native FP32 comparison."""
     device, artifact = published_model
     device_name = device.type
     report = _measure_memory(device_name, artifact, workload)
@@ -684,6 +697,14 @@ def test_traced_model_peak_memory(
     record_property("local_peak_allocations_mib", report.local / mib)
     record_property("published_peak_allocations_mib", report.published / mib)
     record_property("local_to_published_peak_ratio", report.ratio)
+    record_property("local_fp64_peak_allocations_mib", report.local_fp64 / mib)
+    record_property("fp64_to_fp32_peak_ratio", report.fp64_ratio)
+    with capsys.disabled():
+        print(
+            f"\n{device_name} {workload}: peak working allocations: "
+            f"local FP64={report.local_fp64 / mib:.3f} MiB, local FP32={report.local / mib:.3f} MiB, "
+            f"FP64/FP32={report.fp64_ratio:.3f}x"
+        )
 
     assert report.passed, (
         f"Local trace peak allocations {report.local / mib:.3f} MiB exceed "
@@ -769,30 +790,31 @@ def _time_workload(
     return time.perf_counter() - start
 
 
-def _ratio_report(local: float, published: float, limit: float) -> RatioReport:
-    if published <= 0:
-        raise ValueError("Published measurement must be positive")
-    return RatioReport(local, published, local / published, limit)
+def _ratio(value: float, baseline: float) -> float:
+    if baseline <= 0:
+        raise ValueError("Benchmark baseline must be positive")
+    return value / baseline
 
 
 def _measure_runtime(case: TracedModelCase, workload: Workload) -> RatioReport:
-    local_durations: list[float] = []
-    published_durations: list[float] = []
+    durations: dict[Implementation, list[float]] = {
+        name: [] for name in IMPLEMENTATIONS
+    }
     total_rounds = RUNTIME_WARMUP_ROUNDS + RUNTIME_ROUNDS
 
     for round_index in range(total_rounds):
-        published_duration = _time_workload(
-            case.published, case.chunks, case.device, workload
-        )
-        local_duration = _time_workload(case.local, case.chunks, case.device, workload)
-
-        if round_index >= RUNTIME_WARMUP_ROUNDS:
-            published_durations.append(published_duration)
-            local_durations.append(local_duration)
-
-    local_median = statistics.median(local_durations)
-    published_median = statistics.median(published_durations)
-    return _ratio_report(local_median, published_median, MAX_RUNTIME_RATIO)
+        for name in IMPLEMENTATIONS:
+            elapsed = _time_workload(
+                getattr(case, name), case.chunks, case.device, workload
+            )
+            if round_index >= RUNTIME_WARMUP_ROUNDS:
+                durations[name].append(elapsed)
+    return RatioReport(
+        published=statistics.median(durations["published"]),
+        local=statistics.median(durations["local"]),
+        local_fp64=statistics.median(durations["local_fp64"]),
+        limit=MAX_RUNTIME_RATIO,
+    )
 
 
 def _measure_memory(
@@ -800,7 +822,13 @@ def _measure_memory(
 ) -> RatioReport:
     published_bytes = _measure_peak_memory("published", device_name, artifact, workload)
     local_bytes = _measure_peak_memory("local", device_name, artifact, workload)
-    return _ratio_report(float(local_bytes), float(published_bytes), MAX_MEMORY_RATIO)
+    fp64_bytes = _measure_peak_memory("local_fp64", device_name, artifact, workload)
+    return RatioReport(
+        local=local_bytes,
+        published=published_bytes,
+        local_fp64=fp64_bytes,
+        limit=MAX_MEMORY_RATIO,
+    )
 
 
 def _assert_difference(name: str, stats: DifferenceStats) -> None:
@@ -855,6 +883,7 @@ def _run_script_device(device_name: str) -> bool:
         print(
             f"  {workload:<12} published={report.published:.6f}  "
             f"local={report.local:.6f}  ratio={report.ratio:.4f}  "
+            f"local_fp64={report.local_fp64:.6f}  FP64/FP32={report.fp64_ratio:.3f}x  "
             f"limit={report.limit:.2f}  {_status(report.passed)}"
         )
 
@@ -871,6 +900,7 @@ def _run_script_device(device_name: str) -> bool:
         print(
             f"  {workload:<12} published={report.published / mib:.3f}  "
             f"local={report.local / mib:.3f}  ratio={report.ratio:.4f}  "
+            f"local_fp64={report.local_fp64 / mib:.3f}  FP64/FP32={report.fp64_ratio:.3f}x  "
             f"limit={report.limit:.2f}  {_status(report.passed)}"
         )
 
