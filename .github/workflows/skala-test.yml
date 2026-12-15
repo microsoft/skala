@@ -63,12 +63,8 @@ jobs:
       if: ${{ failure() }}
       uses: ./.github/actions/cpu-diagnostics
 
-  # GPU runners are self-hosted, so on pull requests only run them for same-repository
-  # changes that can affect the GPU environments or GPU code.
   gpu-changes:
-    if: >-
-      github.event_name == 'pull_request' &&
-      github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     outputs:
       gpu: ${{ steps.filter.outputs.gpu }}

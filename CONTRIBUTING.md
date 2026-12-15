@@ -34,13 +34,27 @@ OMP_NUM_THREADS=4 pixi run -e dev pytest -v model/tests/test_model.py \
 pixi run -e dev pre-commit run --all-files
 ```
 
+Pre-commit checks YAML syntax and fixes trailing whitespace and missing final newlines
+in YAML files, including GitHub Actions workflows.
+
 Set `OMP_NUM_THREADS=4` when running tests locally to match CI.
 
 Build the documentation (main site plus GauXC guide) into `website/_build/html` with
 `pixi run docs`, and check its external links with `pixi run docs-linkcheck`.
 Both commands treat Sphinx warnings as errors, locally and in CI.
-It is published to [microsoft.github.io/skala](https://microsoft.github.io/skala) by the
-[Docs workflow](.github/workflows/docs.yml) on every push to `main` (or by running it manually).
+The [Docs workflow](.github/workflows/docs.yml) saves the HTML artifact for pull requests
+and manual runs. Only a matching push to `main` deploys it to
+[microsoft.github.io/skala](https://microsoft.github.io/skala).
+
+GitHub's fork workflow approval policy applies to PRs from external contributors.
+Once a run is approved, GPU test selection is the same as for other PRs. Review the
+workflow and the code it executes before approving use of the self-hosted runners.
+
+The [PyPI workflow](.github/workflows/pypi.yml) builds distributions on branch pushes.
+To publish the Skala runtime and its three compatibility distributions, push a `v` tag
+matching the version in [the runtime metadata](skala/pyproject.toml). Publication requires
+consistent component versions and validated wheels and source archives for all four packages.
+This does not publish SkalaXC or upload the conda artifact to a channel.
 
 The `dev` environment includes all CPU development, documentation, profiling, packaging,
 and native integration dependencies. Use `dev-gpu` for the equivalent CUDA 12 toolchain.
