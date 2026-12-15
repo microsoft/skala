@@ -84,7 +84,7 @@ On a CUDA-capable runner, execute both CPU and GPU cases by omitting the CPU fil
 
 ```bash
 OMP_NUM_THREADS=4 MKL_NUM_THREADS=4 pixi run -e gpu-cuda12-torch214 \
-	pytest -v -m model_benchmark -k cuda model/tests/test_traced_model_comparison.py
+	pytest -v -m model_benchmark model/tests/test_traced_model_comparison.py
 ```
 
 The runtime and memory benchmarks also report the FP64/FP32 cost ratio for two traces of the

@@ -16,7 +16,7 @@ The model is trained on a large dataset of highly accurate total atomization ene
    differ more. In one fixed-density helium test on x86 and ARM CPUs, the energy
    difference was about :math:`5 \times 10^{-12}` hartree, but the largest difference
    in a potential matrix element was about :math:`5 \times 10^{-7}` hartree.
-   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md#cross-platform-numerical-contract>`__
+   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md>`__
    for reproducibility checks and how to evaluate the same FP32-trained weights in FP64.
 
 

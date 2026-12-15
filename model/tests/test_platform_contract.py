@@ -219,3 +219,14 @@ def test_contract_checks_nonbaseline_pair_and_inclusive_bound(
             **output,
         )
     assert not compare(tmp_path)
+
+    # Every platform drifts identically after call 1; only the first-call gate catches it.
+    for later in output[key][1:]:
+        later.flat[0] = 2 * limit
+    for platform in PLATFORMS:
+        np.savez(
+            tmp_path / f"model-contract-{platform}/outputs_{case}.npz",
+            allow_pickle=False,
+            **output,
+        )
+    assert not compare(tmp_path)
