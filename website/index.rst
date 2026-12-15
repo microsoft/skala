@@ -7,19 +7,6 @@ Overview
 *Skala* is a deep-learning exchange-correlation functional designed to provide chemical accuracy (less than 1 kcal/mol) for a wide range of chemical systems without using expensive non-local features like exact exchange or hand-crafted density convolutions.
 The model is trained on a large dataset of highly accurate total atomization energies, thermochemical properties, like ionization potentials and proton affinities, conformer energies, reaction paths, and non-covalent interactions.
 
-
-.. admonition:: Numerical precision across platforms
-   :class: important
-
-   Skala 1.1 rev1 uses FP32 arithmetic in its neural network. The same density can
-   give nearly identical XC energies on different platforms while the XC potentials
-   differ more. In one fixed-density helium test on x86 and ARM CPUs, the energy
-   difference was about :math:`5 \times 10^{-12}` hartree, but the largest difference
-   in a potential matrix element was about :math:`5 \times 10^{-7}` hartree.
-   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md>`__
-   for reproducibility checks and how to evaluate the same FP32-trained weights in FP64.
-
-
 .. admonition:: Learn more
    :class: important
 
@@ -55,6 +42,17 @@ GauXC
 
 Benchmarks
    A reproducible :doc:`timing benchmark <benchmarks>` that compares Skala with traditional functionals in PySCF and GPU4PySCF on molecules of increasing size, together with an interactive report.
+
+.. admonition:: Numerical precision across platforms
+   :class: important
+
+   Skala 1.1 rev1 uses FP32 arithmetic in its neural network. The same density can
+   give nearly identical XC energies on different platforms while the XC potentials
+   differ more. In one fixed-density helium test on x86 and ARM CPUs, the energy
+   difference was about :math:`5 \times 10^{-12}` hartree, but the largest difference
+   in a potential matrix element was about :math:`5 \times 10^{-7}` hartree.
+   See the `model README <https://github.com/microsoft/skala/blob/main/model/README.md>`__
+   for reproducibility checks and how to evaluate the same FP32-trained weights in FP64.
 
 
 Skala in electronic structure packages
@@ -101,6 +99,7 @@ Refer to their documentation for installation and input options.
 
    CP2K <https://manual.cp2k.org/trunk/methods/dft/gauxc.html>
    FHI-aims <https://fhi-aims.org/uploads/manual/Ch3/S3.html>
+   ORCA <https://orca-manual.mpi-muelheim.mpg.de/contents/modelchemistries/DensityFunctionalTheory.html>
 
 .. toctree::
    :maxdepth: 1
