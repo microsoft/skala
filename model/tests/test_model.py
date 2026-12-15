@@ -15,7 +15,8 @@ from collections.abc import Callable, Iterator
 import pytest
 import torch
 from skala.features import Feature, FeatureMap
-from skala.functional import ExcFunctionalBase
+from skala.functional import ExcFunctionalBase, TracedFunctional
+from skala_model import convert_functional_to_fp64
 from skala_model.model import (
     ANGSTROM_TO_BOHR,
     ExpRadialScaleModel,
@@ -444,3 +445,36 @@ def test_traced_functional_and_loaded_functional_are_equal(
 
     # Compare outputs
     assert torch.allclose(original_output, traced_model_output, atol=1e-5)
+
+
+def test_fp64_retrace_preserves_weights_and_eager_gradient(
+    load_functional_cached: Callable[..., ExcFunctionalBase | str],
+) -> None:
+    published = load_functional_cached("skala-1.1-rev1", device=torch.device("cpu"))
+    assert isinstance(published, TracedFunctional)
+    torch.manual_seed(42)
+    sample = make_mol(1, 10)
+    retraced = convert_functional_to_fp64(published)
+    eager = SkalaFunctional(lmax=3, num_non_local_layers=3, num_mid_layers=4)
+    eager.load_state_dict(dict(published._traced_model.state_dict()), strict=True)
+    eager.double().eval()
+    assert all(p.dtype == torch.float32 for p in published.parameters())
+    for (name, p), (eager_name, q) in zip(
+        retraced.named_parameters(), eager.named_parameters(), strict=True
+    ):
+        assert name == eager_name and p.dtype == torch.float64 and torch.equal(p, q)
+    rho = sample[Feature.DENSITY].requires_grad_()
+    actual, expected = retraced.get_exc(sample), eager.get_exc(sample)
+    torch.testing.assert_close(actual, expected, rtol=1e-12, atol=1e-14)
+    torch.testing.assert_close(
+        retraced.get_exc_density(sample),
+        eager.get_exc_density(sample),
+        rtol=1e-12,
+        atol=1e-14,
+    )
+    torch.testing.assert_close(
+        torch.autograd.grad(actual, rho)[0],
+        torch.autograd.grad(expected, rho)[0],
+        rtol=1e-12,
+        atol=1e-14,
+    )
