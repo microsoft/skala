@@ -6,7 +6,7 @@ available. With examples enabled, run:
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran SkalaXC/build/examples/skalaxc_eval_c \
+   pixi run -e native-cpu SkalaXC/build/examples/skalaxc_eval_c \
      SkalaXC/tests/ref_data/skala_he_def2qzvp_lda_uks.hdf5 LDA
 
 The program prints the model, basis size, exchange-correlation energy and

@@ -3,6 +3,10 @@
 Installing GauXC
 ================
 
+For new integrations into electronic structure codes, we recommend
+`SkalaXC <https://microsoft.github.io/skala/skalaxc/index.html>`__.
+This guide covers the Skala-enabled version of GauXC.
+
 In this section, we will install GauXC with Skala support using the locked Pixi
 environments in the Skala repository.
 As part of this tutorial we will be
@@ -105,7 +109,10 @@ Configure and build
 From the Skala repository root, pick the environment and CMake options that
 match your backend. The following commands build the C++ API; enable
 :cmake:variable:`GAUXC_ENABLE_C` or :cmake:variable:`GAUXC_ENABLE_FORTRAN` when
-building the C or Fortran examples.
+building the C or Fortran examples. For OpenMP Fortran builds, replace
+``native-no-fortran`` with ``native-cpu`` throughout and enable both bindings.
+The ``native-mpi`` environment includes a Fortran compiler even when building
+only the C or C++ bindings.
 
 .. tab-set::
    :sync-group: config
@@ -209,7 +216,7 @@ example to obtain the ``Skala`` command line driver:
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran cmake -B ../build_example -S ../skala/examples/cpp/gauxc_integration -G Ninja
+   pixi run -e native-no-fortran cmake -B ../build_example -S gauxc/examples/cpp/gauxc_integration -G Ninja
    pixi run -e native-no-fortran cmake --build ../build_example
 
 Then run the bundled regression test to confirm that Skala-enabled functionals

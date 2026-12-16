@@ -1,14 +1,15 @@
-name: SkalaXC GPU parity
+name: SkalaXC parity
 
 on:
   pull_request:
     branches: [main]
     paths: &parity-paths
-      - '.github/workflows/skalaxc-gpu-parity.yml'
+      - '.github/workflows/skalaxc-parity.yml'
       - '.github/actions/setup-pixi/**'
       - 'SkalaXC/**'
       - 'skala/src/**'
       - 'skala/pyproject.toml'
+      - 'tests/test_pyscf_skalaxc_parity.py'
       - 'tests/test_pyscf_skalaxc_gpu_parity.py'
       - 'tests/skalaxc_test_utils.py'
       - 'tools/verify_gpu.py'
@@ -29,15 +30,50 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.run_attempt == 1 && github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
+env:
+  OMP_NUM_THREADS: '4'
+
 jobs:
-  gpu-parity:
-    runs-on: microsoft-skala-gpu-pool
+  cpu-parity:
+    runs-on: ubuntu-latest
     env:
-      OMP_NUM_THREADS: '4'
+      SKALAXC_ENABLE_CUDA: 'OFF'
     steps:
-      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
+      - &checkout
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
         with:
           persist-credentials: false
+      - uses: ./.github/actions/setup-pixi
+        with:
+          environment: native-cpu
+      - &build
+        name: Build and install SkalaXC
+        run: |
+          cmake -S SkalaXC -B SkalaXC/build-parity -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DSKALAXC_BUILD_FORTRAN=OFF \
+            -DSKALAXC_ENABLE_CUDA="$SKALAXC_ENABLE_CUDA" \
+            -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-parity" \
+            $(python SkalaXC/python/tools/torch_config.py --format cmake)
+          cmake --build SkalaXC/build-parity --parallel 2
+          cmake --install SkalaXC/build-parity
+      - &binding
+        name: Install Python binding
+        env:
+          SkalaXC_DIR: ${{ github.workspace }}/SkalaXC/install-parity/lib/cmake/SkalaXC
+        run: python -m pip install SkalaXC/python --no-build-isolation --no-deps
+      - name: Test fixed-density PySCF parity
+        run: |
+          python -c "import skalaxc; assert not skalaxc.CUDA_ENABLED and skalaxc.HDF5_ENABLED"
+          python -m pytest -v tests/test_pyscf_skalaxc_parity.py
+
+  gpu-parity:
+    needs: cpu-parity
+    runs-on: microsoft-skala-gpu-pool
+    env:
+      SKALAXC_ENABLE_CUDA: 'ON'
+      CUDAARCHS: native
+    steps:
+      - *checkout
       - uses: ./.github/actions/setup-pixi
         with:
           environment: skalaxc-parity-cuda12
@@ -45,19 +81,9 @@ jobs:
           post-cleanup: true
       - name: Verify GPU4PySCF and CUDA
         run: python tools/verify_gpu.py
-      - name: Build CUDA-enabled SkalaXC
+      - *build
+      - *binding
+      - name: Test fixed-density GPU4PySCF parity
         run: |
-          cmake -S SkalaXC -B SkalaXC/build-parity -G Ninja \
-            -DCMAKE_BUILD_TYPE=Release -DSKALAXC_BUILD_FORTRAN=OFF \
-            -DSKALAXC_ENABLE_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=native \
-            -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-parity" \
-            $(python SkalaXC/python/tools/torch_config.py --format cmake)
-          cmake --build SkalaXC/build-parity --parallel 2
-          cmake --install SkalaXC/build-parity
-      - name: Test GPU parity against installed CUDA binding
-        env:
-          SkalaXC_DIR: ${{ github.workspace }}/SkalaXC/install-parity/lib/cmake/SkalaXC
-        run: |
-          python -m pip install SkalaXC/python --no-build-isolation --no-deps
           python -c "import skalaxc; assert skalaxc.CUDA_ENABLED and skalaxc.HDF5_ENABLED"
           python -m pytest -v -m gpu tests/test_pyscf_skalaxc_gpu_parity.py

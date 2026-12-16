@@ -5,7 +5,7 @@ After following :doc:`installation`, run the checked-in C++ example:
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran SkalaXC/build/examples/skalaxc_eval_cpp \
+   pixi run -e native-cpu SkalaXC/build/examples/skalaxc_eval_cpp \
      SkalaXC/tests/ref_data/skala_he_def2qzvp_pbe_uks.hdf5 PBE
 
 The fixture supplies ``/MOLECULE``, ``/BASIS``, ``/DENSITY_SCALAR``, and

@@ -31,8 +31,11 @@ OMP_NUM_THREADS=4 pixi run -e dev pytest -v --doctest-modules \
 	--durations=50 --durations-min=1.0 skala/src/skala/ skala/tests/
 OMP_NUM_THREADS=4 pixi run -e dev pytest -v model/tests/test_model.py \
 	model/tests/test_utils.py gauxc/tests/ benchmark/tests/
-pixi run -e dev pre-commit run --all-files
+pixi run -e lint pre-commit run --all-files
 ```
+
+On Linux x86_64, `lint` matches CI and checks GPU4PySCF and CuPy types without
+GPU hardware. Running the hooks in `dev` or `default` gives CPU-only type coverage.
 
 Pre-commit checks YAML syntax and fixes trailing whitespace and missing final newlines
 in YAML files, including GitHub Actions workflows.

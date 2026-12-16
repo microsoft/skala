@@ -28,7 +28,8 @@ Configure, build, and install the example with:
 .. code-block:: bash
 
    cmake -B build_example -S model/examples/fortran/ftorch_integration -G Ninja \
-     -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"
+     -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" \
+     -DOPENSSL_ROOT_DIR="$CONDA_PREFIX"
    cmake --build build_example
    ctest --test-dir build_example --output-on-failure
    cmake --install build_example
