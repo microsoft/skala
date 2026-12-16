@@ -361,6 +361,14 @@ else()
 endif()
 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux" OR APPLE)
+  # Do not link SkalaXC here: the process must start without its dependencies.
+  add_executable(skalaxc_visibility_test runtime_visibility.c)
+  target_link_libraries(skalaxc_visibility_test PRIVATE ${CMAKE_DL_LIBS})
+  foreach(scope IN ITEMS local global)
+    add_test(NAME skalaxc_abi.runtime_visibility_${scope}
+      COMMAND skalaxc_visibility_test $<TARGET_FILE:skalaxc> ${scope})
+  endforeach()
+
   add_test(NAME skalaxc_abi.exported_symbols
     COMMAND ${CMAKE_COMMAND}
       -DNM_EXECUTABLE=${CMAKE_NM}
