@@ -22,9 +22,9 @@ The Skala functional can also be used in GPU4PySCF with an appropriate PyTorch C
 Installation
 ------------
 
-The repository provides three locked GPU environments. They combine conda-forge
-PyTorch and CUDA libraries with PyPI PySCF and the latest tested GPU4PySCF
-release, 1.9.0:
+The CUDA helper packages accept GPU4PySCF ``>=1.9.3,<1.10``. The repository
+provides three locked GPU environments that combine conda-forge PyTorch and
+CUDA libraries with PyPI PySCF and GPU4PySCF 1.9.3:
 
 * ``gpu-cuda12-torch214``
 * ``gpu-cuda13-torch214``

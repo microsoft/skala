@@ -6,9 +6,11 @@ import tomllib
 from pathlib import Path
 from typing import Any
 
+import pytest
 from packaging.requirements import Requirement
 from packaging.utils import canonicalize_name
 from packaging.version import Version
+from tools.build_release import render_compatibility_pyproject
 
 REPOSITORY = Path(__file__).resolve().parents[1]
 PACKAGE_DIRECTORIES = ("model", "benchmark", "skala")
@@ -31,6 +33,22 @@ PROJECTS = {directory: _load_project(directory) for directory in PACKAGE_DIRECTO
 DEPENDENCIES = {
     directory: _dependencies(project) for directory, project in PROJECTS.items()
 }
+
+
+@pytest.mark.parametrize(
+    ("cuda", "feature"), [("cuda12x", "gpu4pyscf-cuda12"), ("cuda13x", "cuda-13")]
+)
+def test_cuda_package_accepts_tested_gpu4pyscf(cuda: str, feature: str) -> None:
+    """The published dependency range must include the version pinned in GPU CI."""
+    with (REPOSITORY / "pixi.toml").open("rb") as stream:
+        pixi = tomllib.load(stream)
+    name = f"gpu4pyscf-{cuda}"
+    pin = pixi["feature"][feature]["pypi-dependencies"][name]
+    tested = Version(pin.removeprefix("=="))
+
+    _, rendered = render_compatibility_pyproject(REPOSITORY, f"skala-{cuda}")
+    requirement = _dependencies(tomllib.loads(rendered)["project"])[name]
+    assert tested in requirement.specifier, f"{requirement} excludes the CI pin {pin}"
 
 
 def test_package_versions_match() -> None:
