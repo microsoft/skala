@@ -84,3 +84,39 @@ non-exclusive, royalty-free perpetual license to install, use, modify,
 prepare derivative works, incorporate into other computer software,
 distribute, and sublicense such enhancements or derivative works thereof,
 in binary and source code form.
+
+## SkalaXC third-party notices
+
+In addition to GauXC above, SkalaXC builds can incorporate the components below.
+This includes code compiled from headers, even when the headers themselves are
+not installed. Components depend on the selected build options. The license
+texts are in [SkalaXC/licenses](SkalaXC/licenses/).
+
+| Component | Use | License and notice |
+| --- | --- | --- |
+| [ExchCXX](https://github.com/wavefunction91/ExchCXX/tree/67be5c6ebe1e5b1a32f2c3fd1c5bf4cbfe48f769) | GauXC functional evaluation | [BSD-3-Clause-LBNL](SkalaXC/licenses/ExchCXX.txt) |
+| [IntegratorXX](https://github.com/wavefunction91/IntegratorXX/tree/2620fbf3ec6c1556e28f90113e82017c63e6eafb) | Quadrature | [BSD-3-Clause](SkalaXC/licenses/IntegratorXX.txt) |
+| [gau2grid](https://github.com/wavefunction91/GauXC/tree/f8f11be83d8916772cdc822f8568ac5da7684b5f/external/gau2grid) | Sources included in GauXC | [BSD-3-Clause](SkalaXC/licenses/gau2grid.txt) |
+| [Libxc](https://gitlab.com/libxc/libxc/-/tree/7.0.0) | ExchCXX functional evaluation | [MPL-2.0](SkalaXC/licenses/MPL-2.0.txt) |
+| [Eigen](https://gitlab.com/libeigen/eigen/-/tree/5.0.1) | Linear algebra headers | [MPL-2.0](SkalaXC/licenses/MPL-2.0.txt) |
+| [HighFive](https://github.com/highfive-devs/highfive/tree/v2.9.0) | HDF5-enabled builds | [BSL-1.0](SkalaXC/licenses/HighFive.txt) |
+| [JSON for Modern C++](https://github.com/nlohmann/json) | JSON headers | [MIT](SkalaXC/licenses/nlohmann-json.txt) |
+| [CUB DeviceScan](https://github.com/NVIDIA/cccl/tree/main/cub) | CUDA builds | [BSD-3-Clause](SkalaXC/licenses/CUB.txt) |
+| [nanobind](https://github.com/wjakob/nanobind) | Python extension | [BSD-3-Clause](SkalaXC/licenses/nanobind.txt) |
+| [robin-map](https://github.com/Tessil/robin-map) | Hash table included with nanobind | [MIT](SkalaXC/licenses/robin-map.txt) |
+
+HighFive: Copyright (c) 2015-2022 Blue Brain Project/EPFL and contributors.
+Additional MIT credits in the JSON headers: Copyright (c) 2008-2009 Björn Hoehrmann,
+2009 Florian Loitsch, 2016-2021 Evan Nemerson and 2018 The Abseil Authors.
+CUB DeviceScan: Copyright (c) 2011 Duane Merrill and 2011-2026 NVIDIA CORPORATION.
+All rights reserved.
+
+### Source availability for MPL-2.0 components
+
+The covered files in Libxc and Eigen are available under the Mozilla Public
+License, version 2.0. Obtain the unmodified sources used by the default CMake
+fallbacks from [Libxc 7.0.0](https://gitlab.com/libxc/libxc/-/archive/7.0.0/libxc-7.0.0.tar.gz)
+and [Eigen 5.0.1](https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz).
+For binaries built with different revisions or patches, distributors must
+provide recipients with access to the corresponding covered sources, including
+modifications, and update the source locations accordingly.
