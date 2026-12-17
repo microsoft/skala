@@ -28,6 +28,10 @@ ase = "*"
 dftd3-python = ">=1.5,<2"
 huggingface_hub = "*"
 numpy = "*"
-pyscf = "2.15.*"
+# Require the XCFun-free conda-forge rebuild (PR https://github.com/conda-forge/pyscf-feedstock/pull/71).
+# PySCF stayed at 2.15.1, so its version alone still matches older builds linked to XCFun.
+# The feedstock adds microarchitecture/fast-math offsets in multiples of 100; old builds end in 00.
+# This regex requires a nonzero rebuild revision in the last two digits, allowing later rebuilds.
+pyscf = { version = ">=2.15.1,<2.16", build = '^.*_[0-9]*[1-9][0-9]?$' }
 python = ">=3.11,<3.14"
 pytorch = ">=2.14,<2.16"
