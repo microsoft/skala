@@ -27,15 +27,11 @@ ase = "*"
 dftd3-python = ">=1.5,<2"
 huggingface_hub = "*"
 numpy = "<2.6"
+pyscf = "2.15.*"
 typing-extensions = ">=4.16.0,<5"
 
 [feature.python-runtime.pypi-dependencies]
-pyscf = "==2.15.*"
 skala = { path = "skala", editable = true }
-
-# PySCF 2.15.1 has no macOS ARM wheel.
-[feature.python-runtime.target.osx-arm64.pypi-dependencies]
-pyscf = "==2.15.0"
 
 [feature.model-definition.dependencies]
 e3nn = ">=0.5,<0.7"
