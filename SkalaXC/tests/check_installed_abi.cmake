@@ -2,7 +2,8 @@
 if(NOT PREFIX)
   message(FATAL_ERROR "PREFIX must name the SkalaXC installation")
 endif()
-if(APPLE)
+# Script mode (-P) does not define APPLE; the inspected library is a host file.
+if(CMAKE_HOST_APPLE)
   find_program(OTOOL_EXECUTABLE otool REQUIRED)
   set(NM_MODE MACHO)
   set(suffix dylib)
