@@ -2,7 +2,7 @@
 
 For a Linux CPU build, provision CMake 3.25.2 or newer, Ninja, C and C++20
 compilers with OpenMP and `std::format` (e.g. GCC 14), CPU LibTorch (tested
-with 2.15), BLAS/LAPACK, Libxc 7.x, Eigen 5.x, nlohmann_json >=3.9 and
+with 2.15), BLAS/LAPACK, Eigen 5.x, nlohmann_json >=3.9 and
 HDF5 development files. Make their CMake packages discoverable through
 `CMAKE_PREFIX_PATH` and shared libraries through the system loader or
 `LD_LIBRARY_PATH`. No Git, network access or repository checkout is needed.

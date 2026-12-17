@@ -12,10 +12,11 @@ remain available unchanged.
 
 ## Standalone CPU source distribution
 
-1. In **GitHub Actions → SkalaXC**, open a successful run and download
-   the **SkalaXC-source** artifact. Unzip it to get the tested source archive
-   and its checksum.
+1. In **GitHub Actions → SkalaXC**, select a successful **push** run on
+   **main** in `microsoft/skala`, not a pull request run. Download and unzip
+   **SkalaXC-source**. The archive contains executable code and TorchScript models.
 2. In the extracted directory, run `sha256sum --check SkalaXC-*.tar.gz.sha256`.
+   This checks for corruption, not authenticity.
 3. Extract `SkalaXC-<version>.tar.gz` and follow [INSTALL.md](INSTALL.md)
    inside the archive.
 
@@ -33,7 +34,6 @@ bash SkalaXC/tools/build-source.sh SkalaXC/build-source dist
 
 The builder reads the CMake project version, exports the configured private
 Git dependencies, applies the GauXC patch and bundles the verified CPU models.
-The downstream build uses installed Libxc 7.x, not ExchCXX's download fallback.
 Building the optional test suite also requires Catch2 3.
 
 ## Build and test

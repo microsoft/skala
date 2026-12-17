@@ -2,11 +2,11 @@
 # Package native sources from this checkout and a fresh default CPU configure.
 set -euo pipefail
 build=$(realpath "${1:?usage: build-source.sh BUILD_DIRECTORY OUTPUT_DIRECTORY}")
-out=$(realpath "${2:?missing output directory}")
+mkdir -p -- "${2:?missing output directory}"
+out=$(realpath -- "$2")
 cd "$(dirname "$0")/.."
 version=$(sed -n 's/^project(SkalaXC VERSION \([0-9.]*\) LANGUAGES .*/\1/p' CMakeLists.txt)
 name="SkalaXC-${version:?cannot read SkalaXC project version}"
-mkdir -p "$out"
 stage="$out/$name"
 mkdir "$stage"
 trap 'rm -rf "$stage"' EXIT
@@ -28,7 +28,9 @@ include="$stage/vendor/gauxc/include"
 GIT_CEILING_DIRECTORIES="$stage" git -C "$include" apply --no-index --whitespace=fix \
   "$PWD/cmake/gauxc-shell-tolerance.patch"
 cp cmake/gauxc-shell-cutoff.hpp "$include/gauxc/util/skalaxc_shell_cutoff.hpp"
+touch "$stage/vendor/SkalaXC-source"
 
 cd "$out"
-tar --sort=name --mtime=@0 --owner=0 --group=0 -czf "$name.tar.gz" "$name"
+tar --sort=name --mtime=@0 --owner=0 --group=0 --mode='u=rwX,go=rX' \
+  -czf "$name.tar.gz" "$name"
 sha256sum "$name.tar.gz" > "$name.tar.gz.sha256"

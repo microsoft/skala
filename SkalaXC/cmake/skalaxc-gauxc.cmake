@@ -231,7 +231,8 @@ function(_skalaxc_patch_shell_headers)
   target_include_directories(gauxc BEFORE PUBLIC "$<BUILD_INTERFACE:${include}>")
 endfunction()
 # The archive builder applies the patch to its private copy before packaging.
-if(NOT _skalaxc_gauxc_source_dir STREQUAL "${PROJECT_SOURCE_DIR}/vendor/gauxc")
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/SkalaXC-source" OR
+   NOT _skalaxc_gauxc_source_dir STREQUAL "${PROJECT_SOURCE_DIR}/vendor/gauxc")
   _skalaxc_patch_shell_headers()
 endif()
 unset(_skalaxc_gauxc_source_dir)

@@ -210,7 +210,9 @@ jobs:
       - name: Package and configure the standalone CPU source archive
         if: matrix.name == 'no-fortran'
         run: |
-          bash SkalaXC/tools/build-source.sh SkalaXC/build "$RUNNER_TEMP/dist"
+          (umask 022; bash SkalaXC/tools/build-source.sh SkalaXC/build "$RUNNER_TEMP/dist")
+          (umask 077; bash SkalaXC/tools/build-source.sh SkalaXC/build "$RUNNER_TEMP/repro/dist")
+          cmp "$RUNNER_TEMP"/{dist,repro/dist}/SkalaXC-*.tar.gz
           # Provision external headers and the optional test framework from
           # the online configure when not already installed in the environment.
           deps=()
