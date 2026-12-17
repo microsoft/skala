@@ -230,7 +230,11 @@ function(_skalaxc_patch_shell_headers)
   file(COPY_FILE "${work}/gauxc/shell.hpp" "${include}/gauxc/shell.hpp" ONLY_IF_DIFFERENT)
   target_include_directories(gauxc BEFORE PUBLIC "$<BUILD_INTERFACE:${include}>")
 endfunction()
-_skalaxc_patch_shell_headers()
+# The archive builder applies the patch to its private copy before packaging.
+if(NOT EXISTS "${PROJECT_SOURCE_DIR}/vendor/SkalaXC-source" OR
+   NOT _skalaxc_gauxc_source_dir STREQUAL "${PROJECT_SOURCE_DIR}/vendor/gauxc")
+  _skalaxc_patch_shell_headers()
+endif()
 unset(_skalaxc_gauxc_source_dir)
 
 unset(CMAKE_SKIP_INSTALL_RULES)
