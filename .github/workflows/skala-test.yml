@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths: &skala-test-paths
       - '.github/workflows/skala-test.yml'
+      - '.github/workflows/pypi/skala-cuda.toml'
       - '.github/actions/setup-pixi/**'
       - 'pixi.lock'
       - 'pixi.toml'
       - 'pyproject.toml'
+      - 'model/pyproject.toml'
+      - 'benchmark/pyproject.toml'
+      - 'tests/test_package_metadata.py'
       - 'skala/**'
       - 'tools/**'
   pull_request:
@@ -58,6 +62,10 @@ jobs:
       uses: ./.github/actions/setup-pixi
       with:
         environment: ${{ matrix.environment }}
+
+    - name: Check package metadata and GPU4PySCF compatibility
+      if: matrix.environment == 'default' && matrix.runner == 'ubuntu-latest'
+      run: python -m pytest -v tests/test_package_metadata.py
 
     - name: Run tests with coverage
       run: >-

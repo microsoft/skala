@@ -2,7 +2,6 @@ name: SkalaXC parity
 
 on:
   pull_request:
-    branches: [main]
     paths: &parity-paths
       - '.github/workflows/skalaxc-parity.yml'
       - '.github/actions/setup-pixi/**'
@@ -68,6 +67,7 @@ jobs:
 
   gpu-parity:
     needs: cpu-parity
+    if: github.event_name != 'pull_request' || github.base_ref == 'main'
     runs-on: microsoft-skala-gpu-pool
     env:
       SKALAXC_ENABLE_CUDA: 'ON'
