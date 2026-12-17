@@ -28,7 +28,14 @@ finite-difference gradients, batching, and OpenMP invariance.
 `skalaxc_public_api` is a black-box C++ consumer linking only the public target
 and its own Eigen/HDF5 fixture readers. `tests/installed`, `tests/installed_c_only` (a C-only project) and
 `tests/installed_fortran_only` (a Fortran-only project) independently
-check the exported CMake package. ABI tests reject leaked private dependency symbols.
+check the exported CMake package. The mixed-language consumer also compiles
+each installed public header independently. Run `ctest --test-dir SkalaXC/build
+-R '^skalaxc_abi\.' --output-on-failure` to check dynamic dependencies,
+imports, exports, and symbol visibility after local and global loading.
+The serial CI job additionally loads host XC libraries in both orders and
+reruns the C API numerical checks with the host libraries preloaded.
+`cmake -DPREFIX=/path/to/install -P SkalaXC/tests/check_installed_abi.cmake`
+checks an installed library without building the test suite.
 CUDA tests, when enabled, cover device parity, batching, streams, idle ranks,
 and subcommunicators. MPI tests require actual multi-rank execution.
 The CUDA repeated-evaluation test guards against the TorchScript fused-kernel

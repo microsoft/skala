@@ -55,6 +55,7 @@ jobs:
             $(python SkalaXC/python/tools/torch_config.py --format cmake)
           cmake --build SkalaXC/build-parity --parallel 2
           cmake --install SkalaXC/build-parity
+          cmake -DPREFIX="$PWD/SkalaXC/install-parity" -P SkalaXC/tests/check_installed_abi.cmake
       - &binding
         name: Install Python binding
         env:

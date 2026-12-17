@@ -12,8 +12,7 @@ if(NOT PREFIX OR NOT IS_DIRECTORY "${PREFIX}")
   message(FATAL_ERROR "PREFIX must name an installed SkalaXC prefix")
 endif()
 
-# GauXC, ExchCXX, IntegratorXX and HighFive are private, statically embedded
-# build inputs; their headers and packages must not leak into the prefix.
+# Private build inputs must not install headers or packages into the prefix.
 file(GLOB include_entries RELATIVE "${PREFIX}/include" "${PREFIX}/include/*")
 # skalaxc.mod is the module file of SkalaXC's own Fortran binding.
 list(REMOVE_ITEM include_entries skalaxc skalaxc.mod SKALAXC.mod)
@@ -21,6 +20,18 @@ if(include_entries)
   message(FATAL_ERROR
     "Unexpected entries in ${PREFIX}/include: ${include_entries}")
 endif()
+
+file(GLOB_RECURSE headers RELATIVE "${PREFIX}/include" "${PREFIX}/include/skalaxc/*")
+foreach(header IN LISTS headers)
+  if(NOT header MATCHES "^skalaxc/(c/[^/]+[.]h|detail/integrator_core[.]hpp|skalaxc([.]hpp|[.]h|_export[.]h))$")
+    message(FATAL_ERROR "Unexpected installed header: ${header}")
+  endif()
+  file(STRINGS "${PREFIX}/include/${header}" includes REGEX "^[ \t]*#[ \t]*include")
+  string(TOLOWER "${includes}" includes)
+  if(includes MATCHES "[<\"](gauxc|exchcxx|integratorxx|gau2grid|libxc|xc[_.]|highfive|eigen|nlohmann|torch)")
+    message(FATAL_ERROR "${header} includes a private dependency: ${includes}")
+  endif()
+endforeach()
 
 # Only libskalaxc (any version suffix) and its Fortran archive may be
 # installed, whatever the library directory is called (lib, lib64, a multiarch
@@ -105,6 +116,8 @@ if(READELF_EXECUTABLE)
     message(FATAL_ERROR "No installed libskalaxc.so found under ${PREFIX}")
   endif()
   list(GET libraries 0 library)
+  set(LIBRARY_PATH "${library}")
+  include("${CMAKE_CURRENT_LIST_DIR}/check_installed_abi.cmake")
   execute_process(
     COMMAND "${READELF_EXECUTABLE}" -d "${library}"
     RESULT_VARIABLE readelf_result
