@@ -68,34 +68,42 @@ The locked compatibility environments are:
      - Python
      - PySCF
      - PyTorch / CUDA
-   * - ``test-py311-pyscf215-torch215``
+     - Platforms
+   * - ``test-py311-torch215``
      - 3.11
      - 2.15
      - 2.15 CPU
-   * - ``test-py312-pyscf215-torch214``
+     - Linux x86_64
+   * - ``test-py312-torch214``
      - 3.12
      - 2.15
      - 2.14 CPU
-   * - ``test-py312-pyscf215-torch215``
+     - Linux x86_64 and ARM64, macOS ARM64
+   * - ``default``
      - 3.12
      - 2.15
      - 2.15 CPU
-   * - ``test-py313-pyscf215-torch215``
+     - Linux x86_64 and ARM64, macOS ARM64
+   * - ``test-py313-torch215``
      - 3.13
      - 2.15
      - 2.15 CPU
+     - Linux x86_64
    * - ``gpu-cuda12-torch214``
      - 3.12
      - 2.15
      - 2.14 / CUDA 12
+     - Linux x86_64
    * - ``gpu-cuda13-torch214``
      - 3.12
      - 2.15
      - 2.14 / CUDA 13
+     - Linux x86_64
    * - ``gpu-cuda13-torch215``
      - 3.12
      - 2.15
      - 2.15 / CUDA 13
+     - Linux x86_64
 
 For example, install and test the primary CUDA environment with:
 
@@ -108,11 +116,8 @@ For example, install and test the primary CUDA environment with:
 
 Torch 2.15 GPU builds require CUDA 13; CUDA 12 environments use Torch 2.14.
 
-For development purposes, please initialize the pre-commit hooks via:
-
-.. code-block:: bash
-
-   pixi run -e default pre-commit install
+For development, see the `contributor guide <https://github.com/microsoft/skala/blob/main/CONTRIBUTING.md#development-setup>`__
+for pre-commit setup and GPU-aware type checking.
 
 To test your installation, you can run the tests:
 

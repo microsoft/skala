@@ -25,7 +25,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: default
+        environment: lint
 
     - name: Run pre-commit hooks
       run: pre-commit run --all-files

@@ -14,13 +14,13 @@ The example demonstrates how to load a Skala model, prepare input features, comp
 Setting up development environment
 ----------------------------------
 
-The repository's locked ``ftorch`` `Pixi <https://pixi.sh>`__ environment provides everything needed for this example:
+The repository's locked ``native-cpu-fortran`` `Pixi <https://pixi.sh>`__ environment provides everything needed for this example:
 LibTorch, CMake, Ninja, and the C, C++, and Fortran toolchains, the ``hf`` CLI to download the model checkpoint, and the ``skala`` runtime with PySCF to generate the input features.
 From the repository root, activate the environment:
 
 .. code-block:: bash
 
-   pixi shell --locked -e ftorch
+   pixi shell --locked -e native-cpu-fortran
 
 All following commands are executed in this shell from the repository root.
 Configure, build, and install the example with:
@@ -28,7 +28,8 @@ Configure, build, and install the example with:
 .. code-block:: bash
 
    cmake -B build_example -S model/examples/fortran/ftorch_integration -G Ninja \
-     -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"
+     -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX" \
+     -DOPENSSL_ROOT_DIR="$CONDA_PREFIX"
    cmake --build build_example
    ctest --test-dir build_example --output-on-failure
    cmake --install build_example

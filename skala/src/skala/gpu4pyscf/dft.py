@@ -79,7 +79,7 @@ class SkalaRKS(dft.rks.RKS):
     """DFT-D3 dispersion correction."""
 
     # Skala intentionally replaces GPU4PySCF's writable grid/integrator implementations.
-    # pyrefly: ignore[bad-override-mutable-attribute]
+    # pyrefly: ignore[bad-override]
     grids: SkalaGrids
     """Grids object"""
 
@@ -179,7 +179,7 @@ class SkalaUKS(dft.uks.UKS):
     """DFT-D3 dispersion correction."""
 
     # Skala intentionally replaces GPU4PySCF's writable grid/integrator implementations.
-    # pyrefly: ignore[bad-override-mutable-attribute]
+    # pyrefly: ignore[bad-override]
     grids: SkalaGrids
     """Grids object"""
 

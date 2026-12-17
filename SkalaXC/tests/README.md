@@ -13,7 +13,10 @@ collective argument rejection and concurrent handle ownership. Pass
 
 Python tests live in `../python/tests` and validate installed binaries,
 generated typing stubs, value ownership and backend-specific behavior.
-Root `tests/test_pyscf_skalaxc_parity.py` compares fixed-density PySCF results.
+The [SkalaXC parity workflow](../../.github/workflows/skalaxc-parity.yml) compares
+fixed-density results against PySCF on CPU for all PR targets. After CPU parity
+passes, it also checks GPU4PySCF on CUDA for PRs targeting `main`, pushes to
+`main`, and manual runs.
 MPI pytest launches must disable `pytest-randomly` (`-p no:randomly`) so ranks
 enter collectives in the same order.
 

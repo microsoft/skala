@@ -15,14 +15,14 @@ remain available unchanged.
 Use the existing locked native toolchain from the repository root:
 
 ```bash
-pixi install --locked -e gauxc-openmp-fortran
-pixi run -e gauxc-openmp-fortran cmake -S SkalaXC -B SkalaXC/build -G Ninja \
+pixi install --locked -e native-cpu-fortran
+pixi run -e native-cpu-fortran cmake -S SkalaXC -B SkalaXC/build -G Ninja \
   -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
   -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install"
-pixi run -e gauxc-openmp-fortran cmake --build SkalaXC/build --parallel 4
-OMP_NUM_THREADS=4 pixi run -e gauxc-openmp-fortran \
+pixi run -e native-cpu-fortran cmake --build SkalaXC/build --parallel 4
+OMP_NUM_THREADS=4 pixi run -e native-cpu-fortran \
   ctest --test-dir SkalaXC/build --output-on-failure
-pixi run -e gauxc-openmp-fortran cmake --install SkalaXC/build
+pixi run -e native-cpu-fortran cmake --install SkalaXC/build
 ```
 
 Alternatively provide CMake 3.25.2+, a C++20 compiler with `std::format` support,
@@ -46,7 +46,7 @@ Building the library also requires libstdc++ 13+ or libc++ 19+ to pass its
 
 `SKALAXC_BUILD_FORTRAN` is `AUTO` by default: the Fortran API is built when a
 Fortran compiler is found and skipped otherwise. `ON` makes a missing compiler
-an error and `OFF` never builds it. For C/C++ only, use the `gauxc-openmp`
+an error and `OFF` never builds it. For C/C++ only, use the `native-cpu`
 environment (or pass `-DSKALAXC_BUILD_FORTRAN=OFF`).
 
 ## API and tutorial
@@ -70,9 +70,8 @@ The C binding uses `<skalaxc/skalaxc.h>`, opaque handles, status codes, and
 caller-owned output buffers. C-only consumers request the `C` CMake component
 and link the same public target, without a C++ compiler or private headers.
 
-Python binds the public C++ API directly with nanobind. The optional
-`skalaxc-python-host` and `skalaxc-python-mpi` environments add binding build,
-typing, and parity-test dependencies without changing the existing toolchains.
+Python binds the public C++ API directly with nanobind. Both `native-cpu-fortran`
+and `native-mpi` include binding build, typing, and parity-test dependencies.
 The multi-output conda recipe in `recipe/` packages the native library,
 Fortran module, and Python binding; it is rendered by the `skalaxc-package`
 environment. Source installs of the Python package require an installed
@@ -116,7 +115,7 @@ rejects an outer stride other than `rows()`.
 MPI is optional (`SKALAXC_ENABLE_MPI=ON`), uses the caller's communicator, and
 requires collective evaluation. An invalid matrix extent or gradient size on
 any rank throws `SkalaXC::Exception` on every rank of the communicator. Use the
-`gauxc-mpi` environment for host MPI, or `gauxc-mpi-fortran` with Fortran.
+`native-mpi` environment for host MPI, including Fortran.
 CUDA is experimental and off by default (`SKALAXC_ENABLE_CUDA=ON` to enable;
 configuration fails if no CUDA compiler is found).
 It requires CUDA Toolkit 12.4+, a compatible host compiler with `std::format`

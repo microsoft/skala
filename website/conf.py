@@ -50,6 +50,9 @@ master_doc = "index"
 suppress_warnings = ["misc.highlighting_failure"]
 exclude_patterns = ["_build", "jupyter_execute"]
 
+# GitHub file pages don't expose heading and line-range anchors reliably in static HTML.
+linkcheck_anchors_ignore_for_url = [r"^https://github\.com/microsoft/skala/blob/"]
+
 # DOIs 403 automated requests from linkcheck, so we ignore the `doi.org` prefix
 linkcheck_ignore = [
     r"^https://doi\.org/",

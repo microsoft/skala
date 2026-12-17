@@ -38,7 +38,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: assets
+        environment: model-assets
 
     - name: Download checkpoint
       run: >-
@@ -65,7 +65,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: cpp-integration
+        environment: native-cpu-fortran
 
     - name: Configure and build project
       run: |
@@ -100,7 +100,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: ftorch
+        environment: native-cpu-fortran
 
     - name: Configure, build, and install project
       run: |

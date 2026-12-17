@@ -53,8 +53,8 @@ r2SCAN, from small molecules to systems with hundreds of atoms. See the
 [timing benchmark](https://aka.ms/skaladft/timing) for details.
 
 The GPU install is more involved because `gpu4pyscf` ships CUDA-version-specific
-wheels that must match your CUDA toolkit. GPU environments and helper packages
-use the latest tested GPU4PySCF release, 1.9.0.
+wheels that must match your CUDA toolkit. The CUDA helper packages accept GPU4PySCF
+`>=1.9.3,<1.10`. The Pixi GPU environments test against `1.9.3`.
 
 To install all dependencies from PyPI, use the GPU specific package with the
 matching CUDA version, e.g., for CUDA 12:

@@ -469,9 +469,9 @@ OpenMP not found with Apple Clang
     or provide an OpenMP-capable Clang toolchain.
 
 libtorch not found
-    Use one of the ``gauxc-*`` Pixi environments and run CMake through
+    Use one of the ``native-*`` Pixi environments and run CMake through
     ``pixi run -e <environment>`` so LibTorch is in ``CMAKE_PREFIX_PATH``.
 
     .. code-block:: shell
 
-       pixi run -e gauxc-openmp cmake --build ../build_example
+       pixi run -e native-cpu cmake --build ../build_example

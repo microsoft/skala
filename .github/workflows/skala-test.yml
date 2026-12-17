@@ -5,10 +5,14 @@ on:
     branches: [main]
     paths: &skala-test-paths
       - '.github/workflows/skala-test.yml'
+      - '.github/workflows/pypi/skala-cuda.toml'
       - '.github/actions/setup-pixi/**'
       - 'pixi.lock'
       - 'pixi.toml'
       - 'pyproject.toml'
+      - 'model/pyproject.toml'
+      - 'benchmark/pyproject.toml'
+      - 'tests/test_package_metadata.py'
       - 'skala/**'
       - 'tools/**'
   pull_request:
@@ -35,17 +39,17 @@ jobs:
       matrix:
         include:
           - runner: ubuntu-latest
-            environment: test-py311-pyscf215-torch215
+            environment: test-py311-torch215
           - runner: ubuntu-latest
-            environment: test-py312-pyscf215-torch214
+            environment: test-py312-torch214
           - runner: ubuntu-latest
-            environment: test-py312-pyscf215-torch215
+            environment: default
           - runner: ubuntu-latest
-            environment: test-py313-pyscf215-torch215
+            environment: test-py313-torch215
           - runner: ubuntu-24.04-arm
-            environment: test-py312-pyscf215-torch215
+            environment: default
           - runner: macos-15
-            environment: test-py312-pyscf215-torch215
+            environment: default
 
     name: "${{ matrix.environment }} @ ${{ matrix.runner }}"
     steps:
@@ -58,6 +62,10 @@ jobs:
       uses: ./.github/actions/setup-pixi
       with:
         environment: ${{ matrix.environment }}
+
+    - name: Check package metadata and GPU4PySCF compatibility
+      if: matrix.environment == 'default' && matrix.runner == 'ubuntu-latest'
+      run: python -m pytest -v tests/test_package_metadata.py
 
     - name: Run tests with coverage
       run: >-
@@ -149,7 +157,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: test-py312-pyscf215-torch215
+        environment: default
 
     - name: Run profiling tests
       run: pytest -v -m profiling skala/tests/

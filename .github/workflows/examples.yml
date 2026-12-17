@@ -36,7 +36,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: assets
+        environment: model-assets
 
     - name: Download checkpoint
       run: >-
@@ -63,22 +63,15 @@ jobs:
         include:
           - toolchain: openmp
             example: cpp
-            environment: gauxc-openmp
+            environment: native-cpu
           - toolchain: openmp
             example: c
-            environment: gauxc-openmp
+            environment: native-cpu
           - toolchain: openmp
             example: fortran
-            environment: gauxc-openmp-fortran
+            environment: native-cpu-fortran
           - toolchain: mpi
-            example: cpp
-            environment: gauxc-mpi
-          - toolchain: mpi
-            example: c
-            environment: gauxc-mpi
-          - toolchain: mpi
-            example: fortran
-            environment: gauxc-mpi-fortran
+            environment: native-mpi
 
     steps:
     - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4

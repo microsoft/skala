@@ -19,17 +19,17 @@ then select that exact installation for the Python build:
 
 .. code-block:: bash
 
-   pixi install --locked -e skalaxc-python-host
-   pixi run -e skalaxc-python-host cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
+   pixi install --locked -e native-cpu-fortran
+   pixi run -e native-cpu-fortran cmake -S SkalaXC -B SkalaXC/build-python -G Ninja \
      -DSKALAXC_BUILD_FORTRAN=OFF -DSKALAXC_BUILD_TESTS=ON \
      -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install-python" \
-     $(pixi run -e skalaxc-python-host python SkalaXC/python/tools/torch_config.py --format cmake)
-   pixi run -e skalaxc-python-host cmake --build SkalaXC/build-python --parallel 4
-   pixi run -e skalaxc-python-host cmake --install SkalaXC/build-python
+     $(pixi run -e native-cpu-fortran python SkalaXC/python/tools/torch_config.py --format cmake)
+   pixi run -e native-cpu-fortran cmake --build SkalaXC/build-python --parallel 4
+   pixi run -e native-cpu-fortran cmake --install SkalaXC/build-python
    SkalaXC_DIR="$PWD/SkalaXC/install-python/lib/cmake/SkalaXC" \
-     pixi run -e skalaxc-python-host python -m pip install SkalaXC/python \
+     pixi run -e native-cpu-fortran python -m pip install SkalaXC/python \
        --no-build-isolation --no-deps
-   OMP_NUM_THREADS=4 pixi run -e skalaxc-python-host \
+   OMP_NUM_THREADS=4 pixi run -e native-cpu-fortran \
      python -m pytest -v SkalaXC/python/tests
 
 The package requires Python 3.11--3.13 and Torch 2.14 or 2.15.
