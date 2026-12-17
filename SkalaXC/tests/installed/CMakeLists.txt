@@ -26,6 +26,48 @@ endif()
 
 enable_testing()
 
+get_target_property(include_dirs SkalaXC::skalaxc INTERFACE_INCLUDE_DIRECTORIES)
+list(GET include_dirs 0 include_dir)
+cmake_path(GET include_dir PARENT_PATH prefix)
+get_property(imports DIRECTORY PROPERTY IMPORTED_TARGETS)
+foreach(target IN LISTS imports)
+  string(TOLOWER "${target}" name)
+  if(name MATCHES "^(gauxc|integratorxx|exchcxx|libxc|gau2grid|skalaxc::core)(::|$)")
+    message(FATAL_ERROR "SkalaXC imported a private target: ${target}")
+  endif()
+endforeach()
+
+foreach(target IN ITEMS SkalaXC::skalaxc SkalaXC::skalaxc_fortran)
+  if(NOT TARGET ${target})
+    continue()
+  endif()
+  foreach(property IN ITEMS INCLUDE_DIRECTORIES SYSTEM_INCLUDE_DIRECTORIES
+                            COMPILE_OPTIONS COMPILE_DEFINITIONS LINK_OPTIONS LINK_LIBRARIES)
+    get_target_property(value ${target} INTERFACE_${property})
+    string(REPLACE "${prefix}/" "" value "${value}")
+    string(TOLOWER "${value}" value)
+    if(value MATCHES "gauxc|exchcxx|integratorxx|gau2grid|libxc([.:/]|$)|libgg[.]|skalaxc_core")
+      message(FATAL_ERROR "${target} leaks private INTERFACE_${property}: ${value}")
+    endif()
+  endforeach()
+endforeach()
+
+# Compile each installed header as the only include in its own translation unit.
+file(GLOB_RECURSE headers RELATIVE "${include_dir}" "${include_dir}/skalaxc/*.h"
+     "${include_dir}/skalaxc/*.hpp")
+add_library(installed_headers OBJECT)
+target_link_libraries(installed_headers PRIVATE SkalaXC::skalaxc)
+foreach(header IN LISTS headers)
+  if(header MATCHES "[.]hpp$")
+    set(ext cpp)
+  else()
+    set(ext c)
+  endif()
+  set(source "${CMAKE_CURRENT_BINARY_DIR}/headers/${header}.${ext}")
+  file(WRITE "${source}" "#include <${header}>\n")
+  target_sources(installed_headers PRIVATE "${source}")
+endforeach()
+
 add_executable(installed_consumer_cpp consumer.cpp)
 # Verify that installed public headers do not require std::format.
 file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/no-format/format"

@@ -413,8 +413,9 @@ TEST_CASE("Conventional UKS on an explicitly sized grid matches GauXC",
       SkalaXC::Exception);
   REQUIRE_THROWS_AS(factory.get_instance(ConventionalFunctional{"EPC17_1"}, lb),
                     SkalaXC::Exception);
-  const auto id = GENERATE(ExchCXX::Functional::LDA, ExchCXX::Functional::BLYP,
-                           ExchCXX::Functional::TPSS);
+  const auto id =
+      GENERATE(ExchCXX::Functional::LDA, ExchCXX::Functional::PBE,
+               ExchCXX::Functional::BLYP, ExchCXX::Functional::TPSS);
   const auto name = ExchCXX::functional_map.key(id);
   CAPTURE(name);
   auto integrator = factory.get_instance(ConventionalFunctional{name}, lb);

@@ -60,3 +60,7 @@ cmake -S "${source_dir}" -B "${build_dir}" -G Ninja \
 
 cmake --build "${build_dir}" --parallel "${CPU_COUNT}"
 cmake --install "${build_dir}"
+
+cmake "-DPREFIX=${PREFIX}" "-DNM_EXECUTABLE=${NM:-nm}" \
+  "-DREADELF_EXECUTABLE=${READELF:-readelf}" \
+  -P "${source_dir}/tests/check_installed_abi.cmake"

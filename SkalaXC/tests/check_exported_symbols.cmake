@@ -15,6 +15,9 @@ if(NOT NM_EXECUTABLE OR NOT LIBRARY_PATH)
 endif()
 
 if(NM_MODE STREQUAL "MACHO")
+  # Apple nm need not support GNU nm's -C. Match Itanium namespace encodings.
+  set(dynamic_arguments -g -P)
+  set(private_namespace "5GauXC|7ExchCXX|12IntegratorXX")
   set(nm_arguments -gU -P)
   # Depending on whether CMAKE_NM resolves to Apple nm or llvm-nm, and whether
   # POSIX output mode canonicalizes Mach-O names, an Itanium C++ symbol can be
@@ -24,10 +27,24 @@ if(NM_MODE STREQUAL "MACHO")
   set(cxx_symbol_pattern
       "^_*Z(N7SkalaXC|NK7SkalaXC|TIN7SkalaXC|TSN7SkalaXC|TVN7SkalaXC)")
 else()
+  set(dynamic_arguments -D -C --format=posix)
+  set(private_namespace "GauXC::|ExchCXX::|IntegratorXX::")
   set(nm_arguments -D --defined-only --format=posix)
   set(c_symbol_pattern "^skalaxc_")
   set(cxx_symbol_pattern
       "^(_ZN7SkalaXC|_ZNK7SkalaXC|_ZTIN7SkalaXC|_ZTSN7SkalaXC|_ZTVN7SkalaXC)")
+endif()
+
+# Inspect imports too. A permitted SkalaXC mangled prefix can also hide a
+# dependency type in a public C++ signature.
+execute_process(
+  COMMAND "${NM_EXECUTABLE}" ${dynamic_arguments} "${LIBRARY_PATH}"
+  RESULT_VARIABLE nm_result OUTPUT_VARIABLE dynamic_symbols ERROR_VARIABLE nm_error)
+if(NOT nm_result EQUAL 0)
+  message(FATAL_ERROR "nm failed for ${LIBRARY_PATH}: ${nm_error}")
+endif()
+if(dynamic_symbols MATCHES "(^|\n)([^\n]*(${private_namespace})|_?(gauxc|xc|gg)_)[^\n]*")
+  message(FATAL_ERROR "${LIBRARY_PATH} exposes a private dynamic symbol: ${CMAKE_MATCH_0}")
 endif()
 
 execute_process(

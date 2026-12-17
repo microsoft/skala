@@ -74,12 +74,25 @@ foreach(_skalaxc_map IN LISTS SKALAXC_PATH_PREFIX_MAPS)
 endforeach()
 unset(_skalaxc_map)
 
-# Installed packages may be shared libraries. These private C++ dependencies
-# must instead use GauXC's pinned source builds and our static/hidden settings.
+# Pre-existing targets bypass find_package controls and can supply host DSOs.
+foreach(_dep IN ITEMS gauxc exchcxx ExchCXX::ExchCXX integratorxx
+                      IntegratorXX::IntegratorXX gau2grid::gg)
+  if(TARGET ${_dep})
+    message(FATAL_ERROR
+      "SkalaXC requires its own private ${_dep} build. Build SkalaXC separately "
+      "and use find_package(SkalaXC) in the host project.")
+  endif()
+endforeach()
 set(CMAKE_DISABLE_FIND_PACKAGE_ExchCXX TRUE)
 set(CMAKE_DISABLE_FIND_PACKAGE_IntegratorXX TRUE)
+set(CMAKE_DISABLE_FIND_PACKAGE_gau2grid TRUE)
 set(ExchCXX_FOUND FALSE)
 set(IntegratorXX_FOUND FALSE)
+set(gau2grid_FOUND FALSE)
+# GauXC compiles the pregenerated Gau2Grid C sources into its archive. SkalaXC
+# uses only ExchCXX's builtin backend, so do not link its optional LibXC backend.
+set(GAUXC_FORCE_EXTERNAL_GAU2GRID OFF)
+set(EXCHCXX_ENABLE_LIBXC OFF)
 
 include(FetchContent)
 
@@ -148,16 +161,6 @@ else()
 endif()
 set(CMAKE_SUPPRESS_DEVELOPER_WARNINGS ON CACHE BOOL
     "Suppress developer warnings while configuring GauXC dependencies" FORCE)
-
-# LibXC resets its policy baseline to CMake 3.1, where CMP0063 is unset.
-# Apply modern visibility handling only while configuring this dependency tree.
-if(DEFINED CMAKE_POLICY_DEFAULT_CMP0063)
-  set(_skalaxc_policy_default_cmp0063_defined TRUE)
-  set(_skalaxc_policy_default_cmp0063 "${CMAKE_POLICY_DEFAULT_CMP0063}")
-else()
-  set(_skalaxc_policy_default_cmp0063_defined FALSE)
-endif()
-set(CMAKE_POLICY_DEFAULT_CMP0063 NEW)
 
 # CMake 4 no longer accepts HighFive 2.9's CMake 3.1 policy baseline.
 if(DEFINED CMAKE_POLICY_VERSION_MINIMUM)
@@ -259,14 +262,6 @@ endif()
 unset(_skalaxc_policy_version_minimum)
 unset(_skalaxc_policy_version_minimum_defined)
 
-if(_skalaxc_policy_default_cmp0063_defined)
-  set(CMAKE_POLICY_DEFAULT_CMP0063 "${_skalaxc_policy_default_cmp0063}")
-else()
-  unset(CMAKE_POLICY_DEFAULT_CMP0063)
-endif()
-unset(_skalaxc_policy_default_cmp0063)
-unset(_skalaxc_policy_default_cmp0063_defined)
-
 if(_skalaxc_cmake_warn_deprecated_defined)
   set(CMAKE_WARN_DEPRECATED "${_skalaxc_cmake_warn_deprecated}"
       CACHE BOOL "Whether to issue warnings for deprecated functionality" FORCE)
@@ -290,9 +285,20 @@ endif()
 unset(_skalaxc_cmake_suppress_developer_warnings)
 unset(_skalaxc_cmake_suppress_developer_warnings_defined)
 
-if(NOT TARGET gauxc)
-  message(FATAL_ERROR "SkalaXC: GauXC target `gauxc` was not created")
+foreach(_dep IN ITEMS gauxc exchcxx integratorxx)
+  get_target_property(_type ${_dep} TYPE)
+  get_target_property(_imported ${_dep} IMPORTED)
+  if(_imported OR NOT _type STREQUAL "STATIC_LIBRARY")
+    message(FATAL_ERROR "SkalaXC requires a private static build of ${_dep}")
+  endif()
+endforeach()
+get_target_property(_links exchcxx LINK_LIBRARIES)
+if(NOT GAUXC_HAS_GAU2GRID STREQUAL "Vendored" OR _links MATCHES "Libxc::xc")
+  message(FATAL_ERROR "SkalaXC requires bundled Gau2Grid and the builtin ExchCXX backend")
 endif()
+unset(_links)
+unset(_type)
+unset(_imported)
 
 # Keep warnings actionable by silencing the unmodified external GauXC target
 # without affecting SkalaXC sources or consumers.

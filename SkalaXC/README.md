@@ -57,6 +57,10 @@ nlohmann_json through your own environment. Eigen, GauXC, and test dependencies
 are fetched when unavailable. ExchCXX and IntegratorXX are always built from
 source to avoid leaking installed shared C++ dependencies: ExchCXX uses GauXC's
 pinned revision, and IntegratorXX uses `SKALAXC_INTEGRATORXX_GIT_TAG`.
+GauXC compiles its bundled Gau2Grid sources, and ExchCXX uses its builtin
+backend without LibXC. Installed copies of these libraries are not needed.
+If your host already defines their CMake targets, build SkalaXC separately
+and consume its installed package with `find_package(SkalaXC CONFIG REQUIRED)`.
 The pinned GauXC revision is fetched during configuration; set
 `SKALAXC_GAUXC_SOURCE_DIR` to use an existing checkout instead.
 Configuration uses Git to patch the private build-tree shell header so GauXC

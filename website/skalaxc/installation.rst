@@ -27,6 +27,10 @@ Installed public headers require only C++20, not ``std::format``.
 LibTorch and BLAS
 must be available to the build, and HDF5 too unless it is disabled below. GauXC is a private source dependency, not
 part of the public interface; consumers link only the installed SkalaXC target.
+SkalaXC privately builds GauXC, ExchCXX, IntegratorXX, and GauXC's bundled
+Gau2Grid sources. Conventional functionals use ExchCXX's built-in backend
+without LibXC. Hosts using their own copies should build SkalaXC separately
+and use ``find_package(SkalaXC CONFIG REQUIRED)``.
 The pinned GauXC revision is fetched automatically; set
 ``SKALAXC_GAUXC_SOURCE_DIR`` to build against an existing checkout instead.
 
