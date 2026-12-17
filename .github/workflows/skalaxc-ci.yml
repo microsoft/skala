@@ -36,7 +36,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - environment: native-cpu
+          - environment: native-cpu-fortran
             mpi: 'OFF'
           - environment: native-mpi
             mpi: 'ON'
@@ -153,19 +153,19 @@ jobs:
       matrix:
         include:
           - name: no-fortran
-            environment: native-no-fortran
+            environment: native-cpu
             options: -DSKALAXC_BUILD_FORTRAN=OFF
             consumer_options: -DSKALAXC_TEST_FORTRAN=OFF -DSKALAXC_EXPECT_FORTRAN_UNAVAILABLE=ON
             expect_fortran: 'OFF'
             expect_hdf5: 'ON'
           - name: no-hdf5
-            environment: native-cpu
+            environment: native-cpu-fortran
             options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_HDF5=OFF
             consumer_options: ''
             expect_fortran: 'ON'
             expect_hdf5: 'OFF'
           - name: no-openmp
-            environment: native-cpu
+            environment: native-cpu-fortran
             options: -DSKALAXC_BUILD_FORTRAN=ON -DSKALAXC_ENABLE_OPENMP=OFF
             consumer_options: ''
             expect_fortran: 'ON'

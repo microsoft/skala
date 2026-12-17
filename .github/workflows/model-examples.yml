@@ -65,7 +65,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: native-cpu
+        environment: native-cpu-fortran
 
     - name: Configure and build project
       run: |
@@ -100,7 +100,7 @@ jobs:
     - name: Setup Pixi
       uses: ./.github/actions/setup-pixi
       with:
-        environment: native-cpu
+        environment: native-cpu-fortran
 
     - name: Configure, build, and install project
       run: |

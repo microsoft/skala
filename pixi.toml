@@ -380,7 +380,7 @@ skalaxc-package = { features = [
 # Native builds and integration tests
 
 # Build LibTorch, FTorch, and GauXC examples and test SkalaXC with serial HDF5.
-native-cpu = [
+native-cpu-fortran = [
   "python-312", "torch-215-cpu",
   "python-runtime", "model-definition",
   "test",
@@ -398,7 +398,7 @@ native-mpi = [
 ]
 
 # Build OpenMP C/C++ examples and check that SkalaXC builds without a Fortran compiler.
-native-no-fortran = [
+native-cpu = [
   "python-312", "torch-215-cpu",
   "native-toolchain", "gauxc-cpu", "hdf5-serial",
 ]

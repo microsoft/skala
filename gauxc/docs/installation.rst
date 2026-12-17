@@ -30,10 +30,10 @@ four native environments:
    * - Environment
      - Backend
      - Bindings
-   * - ``native-no-fortran``
+   * - ``native-cpu``
      - OpenMP
      - C/C++
-   * - ``native-cpu``
+   * - ``native-cpu-fortran``
      - OpenMP
      - C/C++/Fortran
    * - ``native-mpi``
@@ -53,14 +53,14 @@ Install the environment for the backend you need, for example:
 
    git clone https://github.com/microsoft/skala
    cd skala
-   pixi install --locked -e native-no-fortran
+   pixi install --locked -e native-cpu
 
 Verify that the toolchain is visible:
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran cmake --version
-   pixi run -e native-no-fortran python -c "import torch; print(torch.__version__)"
+   pixi run -e native-cpu cmake --version
+   pixi run -e native-cpu python -c "import torch; print(torch.__version__)"
 
 
 Obtain GauXC with Skala
@@ -110,7 +110,7 @@ From the Skala repository root, pick the environment and CMake options that
 match your backend. The following commands build the C++ API; enable
 :cmake:variable:`GAUXC_ENABLE_C` or :cmake:variable:`GAUXC_ENABLE_FORTRAN` when
 building the C or Fortran examples. For OpenMP Fortran builds, replace
-``native-no-fortran`` with ``native-cpu`` throughout and enable both bindings.
+``native-cpu`` with ``native-cpu-fortran`` throughout and enable both bindings.
 The ``native-mpi`` environment includes a Fortran compiler even when building
 only the C or C++ bindings.
 
@@ -121,7 +121,7 @@ only the C or C++ bindings.
 
          .. code-block:: bash
 
-             pixi run -e native-no-fortran bash -c \
+             pixi run -e native-cpu bash -c \
                 'cmake -B ../build_gauxc -S ../gauxc -G Ninja \
                    -DGAUXC_ENABLE_OPENMP=ON \
                    -DGAUXC_ENABLE_MPI=OFF \
@@ -132,8 +132,8 @@ only the C or C++ bindings.
                    -DGAUXC_ENABLE_TESTS=OFF \
                    -DBUILD_SHARED_LIBS=ON \
                    -DCMAKE_INSTALL_PREFIX="$CONDA_PREFIX"'
-             pixi run -e native-no-fortran cmake --build ../build_gauxc
-             pixi run -e native-no-fortran cmake --install ../build_gauxc
+             pixi run -e native-cpu cmake --build ../build_gauxc
+             pixi run -e native-cpu cmake --install ../build_gauxc
 
    .. tab-item:: MPI
 
@@ -196,7 +196,7 @@ downstream projects can discover its CMake config files.
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran cmake --install ../build_gauxc
+   pixi run -e native-cpu cmake --install ../build_gauxc
 
 This installs headers, libraries, and CMake config.
 
@@ -216,8 +216,8 @@ example to obtain the ``Skala`` command line driver:
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran cmake -B ../build_example -S gauxc/examples/cpp/gauxc_integration -G Ninja
-   pixi run -e native-no-fortran cmake --build ../build_example
+   pixi run -e native-cpu cmake -B ../build_example -S gauxc/examples/cpp/gauxc_integration -G Ninja
+   pixi run -e native-cpu cmake --build ../build_example
 
 Then run the bundled regression test to confirm that Skala-enabled functionals
 are working correctly. The Skala implementation can run different traditional functionals, like PBE and TPSS,
@@ -225,7 +225,7 @@ which can be compared against other libraries.
 
 .. code-block:: bash
 
-   pixi run -e native-no-fortran ../build_example/Skala \
+   pixi run -e native-cpu ../build_example/Skala \
      ../gauxc/tests/ref_data/onedft_he_def2qzvp_tpss_uks.hdf5 --model TPSS
 
 Expected output includes the total TPSS energy computed using a checkpoint compatible for the Skala implementation

@@ -27,13 +27,13 @@ Before configuring the project, make sure you have the following available:
 
 If you want to reproduce the sample ``He_def2-svp.h5`` input file from this guide, you also need the Python ``skala`` package installed.
 
-Install the locked ``native-cpu`` Pixi environment for an OpenMP
+Install the locked ``native-cpu-fortran`` Pixi environment for an OpenMP
 build. For MPI, use ``native-mpi`` so OpenMPI and the matching MPI HDF5
 variant are selected together:
 
 .. code-block:: bash
 
-   pixi install --locked -e native-cpu
+   pixi install --locked -e native-cpu-fortran
 
 Setting up CMake
 ----------------

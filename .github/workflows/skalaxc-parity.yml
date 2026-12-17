@@ -45,7 +45,7 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup-pixi
         with:
-          environment: native-cpu
+          environment: native-cpu-fortran
       - &build
         name: Build and install SkalaXC
         run: |

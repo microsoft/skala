@@ -63,13 +63,13 @@ jobs:
         include:
           - toolchain: openmp
             example: cpp
-            environment: native-no-fortran
+            environment: native-cpu
           - toolchain: openmp
             example: c
-            environment: native-no-fortran
+            environment: native-cpu
           - toolchain: openmp
             example: fortran
-            environment: native-cpu
+            environment: native-cpu-fortran
           - toolchain: mpi
             environment: native-mpi
 
