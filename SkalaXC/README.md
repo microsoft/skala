@@ -10,6 +10,45 @@ This is an additional integration path. The existing [GauXC guide](../gauxc/docs
 [LibTorch tutorial](../website/cpp.rst), and [FTorch tutorial](../website/ftorch.rst)
 remain available unchanged.
 
+## Standalone CPU source distribution
+
+For an attached `SkalaXC-<version>.tar.gz` release asset, check the adjacent
+`.tar.gz.sha256` with `sha256sum --check SkalaXC-*.tar.gz.sha256`, extract
+the tarball and follow [INSTALL.md](INSTALL.md). GitHub's automatic source
+snapshots are not the standalone distribution.
+
+To build the pair locally on Linux, use a clean checkout, Git, GNU tar and
+the native toolchain. From the repository root, first configure **online**
+in a fresh directory with default dependency and model downloads:
+
+```bash
+pixi run -e native-cpu cmake -S SkalaXC -B SkalaXC/build-source -G Ninja \
+  -DSKALAXC_BUILD_FORTRAN=OFF
+bash SkalaXC/tools/build-source.sh SkalaXC/build-source dist
+```
+
+The builder reads the CMake project version, exports the configured private
+Git dependencies, applies the GauXC patch and bundles the verified CPU models.
+The downstream build uses installed Libxc 7.x, not ExchCXX's download fallback.
+Building the optional test suite also requires Catch2 3.
+
+### Interim manual release (GitHub UI only)
+
+1. In **Actions → SkalaXC**, select a successful run on the intended `main`
+   commit. The `native-options (no-fortran)` job checks the checksum, builds
+   the extracted archive and runs installed consumers. Download its
+   **SkalaXC-source** artifact and unpack the outer ZIP only.
+2. The initiator opens a GitHub issue recording the version, commit SHA,
+   run and artifact links, and SHA-256 from the checksum file. Require
+   explicit approval comments on that exact candidate from **two distinct
+   independent reviewers, neither of whom is the initiator**. Stop until both
+   approve; a changed commit, run, artifact or digest requires fresh approvals.
+3. In **Releases → Draft a new release**, select the approved commit as the
+   release target and confirm the version. Attach the exact `.tar.gz` and
+   `.tar.gz.sha256` from that artifact, not a rebuild or the outer ZIP.
+   Link the approval issue and workflow run, check both assets and publish
+   manually. If the artifact expired, start again with a new run and approvals.
+
 ## Build and test
 
 Use the existing locked native toolchain from the repository root:
