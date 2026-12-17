@@ -97,6 +97,7 @@ texts are in [SkalaXC/licenses](SkalaXC/licenses/).
 | [ExchCXX](https://github.com/wavefunction91/ExchCXX/tree/67be5c6ebe1e5b1a32f2c3fd1c5bf4cbfe48f769) | GauXC functional evaluation | [BSD-3-Clause-LBNL](SkalaXC/licenses/ExchCXX.txt) |
 | [IntegratorXX](https://github.com/wavefunction91/IntegratorXX/tree/2620fbf3ec6c1556e28f90113e82017c63e6eafb) | Quadrature | [BSD-3-Clause](SkalaXC/licenses/IntegratorXX.txt) |
 | [gau2grid](https://github.com/wavefunction91/GauXC/tree/f8f11be83d8916772cdc822f8568ac5da7684b5f/external/gau2grid) | Sources included in GauXC | [BSD-3-Clause](SkalaXC/licenses/gau2grid.txt) |
+| [Libxc](https://gitlab.com/libxc/libxc/-/tree/7.0.0) | ExchCXX functional evaluation | [MPL-2.0](SkalaXC/licenses/MPL-2.0.txt) |
 | [Eigen](https://gitlab.com/libeigen/eigen/-/tree/5.0.1) | Linear algebra headers | [MPL-2.0](SkalaXC/licenses/MPL-2.0.txt) |
 | [HighFive](https://github.com/highfive-devs/highfive/tree/v2.9.0) | HDF5-enabled builds | [BSL-1.0](SkalaXC/licenses/HighFive.txt) |
 | [JSON for Modern C++](https://github.com/nlohmann/json) | JSON headers | [MIT](SkalaXC/licenses/nlohmann-json.txt) |
@@ -112,9 +113,10 @@ All rights reserved.
 
 ### Source availability for MPL-2.0 components
 
-The covered files in Eigen are available under the Mozilla Public License,
-version 2.0. Obtain the unmodified sources used by the default CMake fallback
-from [Eigen 5.0.1](https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz).
+The covered files in Libxc and Eigen are available under the Mozilla Public
+License, version 2.0. Obtain the unmodified sources used by the default CMake
+fallbacks from [Libxc 7.0.0](https://gitlab.com/libxc/libxc/-/archive/7.0.0/libxc-7.0.0.tar.gz)
+and [Eigen 5.0.1](https://gitlab.com/libeigen/eigen/-/archive/5.0.1/eigen-5.0.1.tar.gz).
 For binaries built with different revisions or patches, distributors must
 provide recipients with access to the corresponding covered sources, including
 modifications, and update the source locations accordingly.
