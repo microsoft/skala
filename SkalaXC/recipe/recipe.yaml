@@ -219,9 +219,10 @@ about:
   homepage: https://github.com/microsoft/skala
   repository: https://github.com/microsoft/skala
   documentation: https://microsoft.github.io/skala
-  # libskalaxc statically embeds GauXC (BSD-3-Clause-LBNL); see NOTICE.md.
-  license: MIT AND BSD-3-Clause-LBNL
+  # Includes embedded libraries and code compiled from headers; see NOTICE.md.
+  license: MIT AND BSD-3-Clause-LBNL AND BSD-3-Clause AND MPL-2.0 AND BSL-1.0
   license_file:
     - LICENSE.txt
     - NOTICE.md
+    - SkalaXC/licenses/*.txt
   summary: Standalone neural-network exchange-correlation functional library
