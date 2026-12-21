@@ -53,11 +53,37 @@ GitHub's fork workflow approval policy applies to PRs from external contributors
 Once a run is approved, GPU test selection is the same as for other PRs. Review the
 workflow and the code it executes before approving use of the self-hosted runners.
 
-The [PyPI workflow](.github/workflows/pypi.yml) builds distributions on branch pushes.
-To publish the Skala runtime and its three compatibility distributions, push a `v` tag
-matching the version in [the runtime metadata](skala/pyproject.toml). Publication requires
-consistent component versions and validated wheels and source archives for all four packages.
-This does not publish SkalaXC or upload the conda artifact to a channel.
+## Releasing Skala
+
+1. Update the versions in the [root Pixi manifest](pixi.toml) and the
+   [runtime](skala/pyproject.toml), [model](model/pyproject.toml), and
+   [benchmark](benchmark/pyproject.toml) Python metadata.
+   Keep the model's `skala` range based on compatibility rather than
+   the release number, and leave the benchmark's `skala` dependency unversioned.
+   Run `pixi lock` and
+   `pixi run -e release python -m pytest tests/test_package_metadata.py`.
+2. Merge the version bump after the [PyPI workflow](.github/workflows/pypi.yml)
+   passes. Tag the merged commit with the matching `v` tag (for example,
+   `v2026.10`) and push the tag. That push triggers PyPI publication of
+   `skala`, `microsoft-skala`, `skala-cuda12x`, and `skala-cuda13x` after
+   validating their wheels and source distributions.
+3. Verify the PyPI uploads and publish the GitHub release notes for the same tag.
+4. Update the [conda-forge feedstock](https://github.com/conda-forge/skala-feedstock)
+   to build from the published `skala` source distribution on PyPI, not the
+   GitHub tag archive or a branch CI artifact. Set the recipe's `source.sha256`
+   to the SHA-256 of that download:
+
+   ```bash
+   version=2026.10
+   curl -fL "https://pypi.org/packages/source/s/skala/skala-${version}.tar.gz" \
+     -o "skala-${version}.tar.gz" && sha256sum "skala-${version}.tar.gz"
+   ```
+
+   Update the recipe dependencies as needed and verify the feedstock build.
+   Skala users install the published PyPI wheels; the feedstock builds the
+   Conda package from the published PyPI source archive.
+
+## Development environments
 
 The `dev` environment includes all CPU development, documentation, profiling, packaging,
 and native integration dependencies. Use `dev-gpu` for the equivalent CUDA 12 toolchain.

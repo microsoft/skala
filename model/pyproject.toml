@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "skala-model"
-version = "2026.9"
+version = "2026.10"
 description = "Trainable model definition for the Skala exchange-correlation functional"
 readme = "README.md"
 requires-python = ">=3.11,<3.14"

@@ -52,32 +52,6 @@ jobs:
         path: dist/
         if-no-files-found: error
 
-  build-conda:
-    name: Build unpublished conda artifact
-    runs-on: ubuntu-latest
-    steps:
-    - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
-      with:
-        persist-credentials: false
-
-    - name: Print CPU diagnostics
-      uses: ./.github/actions/cpu-diagnostics
-
-    - name: Setup Pixi
-      uses: ./.github/actions/setup-pixi
-      with:
-        environment: release
-
-    - name: Build conda artifact
-      run: pixi publish --path skala --target-dir dist-conda
-
-    - name: Store conda artifact
-      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-      with:
-        name: skala-conda-pkg
-        path: dist-conda/*.conda
-        if-no-files-found: error
-
   release-check:
     name: Validate Skala release tag and package versions
     if: github.ref_type == 'tag' && !github.event.deleted

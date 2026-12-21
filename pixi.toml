@@ -1,6 +1,6 @@
 [workspace]
 name = "skala"
-version = "2026.9"
+version = "2026.10"
 description = "Skala Exchange Correlation Functional"
 channels = ["conda-forge"]
 platforms = [
