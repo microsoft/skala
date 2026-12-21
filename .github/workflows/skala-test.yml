@@ -19,6 +19,11 @@ on:
     branches: [main]
     paths: *skala-test-paths
   workflow_dispatch:
+    inputs:
+      trace-scanner-scf:
+        description: Trace the PySCF scanner regression at its original SCF tolerance
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -68,10 +73,20 @@ jobs:
       run: python -m pytest -v tests/test_package_metadata.py
 
     - name: Run tests with coverage
+      env:
+        SKALA_SCANNER_SCF_TRACE: ${{ inputs.trace-scanner-scf && matrix.environment == 'default' && matrix.runner == 'ubuntu-latest' && format('{0}/scanner-scf.jsonl', runner.temp) || '' }}
       run: >-
         pytest -v --doctest-modules --cov=skala --cov-report=xml
         --cov-report=term-missing --cov-report=html --durations=50
         --durations-min=1.0 skala/src/skala/ skala/tests/
+
+    - name: Upload scanner SCF trace
+      if: ${{ !cancelled() && inputs.trace-scanner-scf && matrix.environment == 'default' && matrix.runner == 'ubuntu-latest' }}
+      uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      with:
+        name: scanner-scf-trace
+        path: ${{ runner.temp }}/scanner-scf.jsonl
+        if-no-files-found: error
 
     - name: Print CPU diagnostics on failure
       if: ${{ failure() }}

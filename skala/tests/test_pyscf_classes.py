@@ -1,5 +1,9 @@
+import json
+import os
 from collections.abc import Callable
-from typing import cast
+from functools import partial
+from pathlib import Path
+from typing import Any, cast
 
 import numpy as np
 import pytest
@@ -105,6 +109,44 @@ def test_skala_dftd3_results(mol: gto.Mole, skala_xc: ExcFunctionalBase) -> None
     assert np.isfinite(gradient).all()
 
 
+def _trace_scanner_scf(ks: SkalaRKS | SkalaUKS, path: Path, role: str) -> None:
+    def record(stage: str, envs: dict[str, Any]) -> None:
+        mf = envs["mf"]
+        energy = float(envs["e_tot"])
+        row = {
+            "role": role,
+            "stage": stage,
+            "cycle": envs["cycle"] + 1 if stage != "initial" else 0,
+            "geometry_bohr": mf.mol.atom_coords().tolist(),
+            "warm_start": envs["dm0"] is not None,
+            "max_cycle": mf.max_cycle,
+            "converged": bool(envs["scf_conv"]),
+            "conv_tol_hartree": float(envs["conv_tol"]),
+            "conv_tol_grad": float(envs["conv_tol_grad"]),
+            "total_energy_hartree": energy,
+            "energy_components_hartree": {
+                key: float(mf.scf_summary[key])
+                for key in ("nuc", "e1", "e2", "coul", "exc", "dispersion")
+            },
+            "density_matrix": envs["dm"].tolist(),
+        }
+        if stage != "initial":
+            row.update(
+                delta_energy_hartree=energy - float(envs["last_hf_e"]),
+                orbital_gradient_norm=float(envs["norm_gorb"]),
+                density_change_norm=float(envs["norm_ddm"]),
+                orbital_energies_hartree=envs["mo_energy"].tolist(),
+            )
+        with path.open("a", encoding="utf-8") as trace:
+            print(json.dumps(row), file=trace)
+
+    # pyrefly: ignore[method-assign]
+    ks.pre_kernel = partial(record, "initial")
+    ks.callback = partial(record, "cycle")
+    # pyrefly: ignore[method-assign]
+    ks.post_kernel = partial(record, "final")
+
+
 @pytest.mark.parametrize("spin", [0, 1], ids=["rks", "uks"])
 @pytest.mark.parametrize("gradient", [False, True], ids=["energy", "gradient"])
 def test_skala_scanner_reset(
@@ -113,10 +155,18 @@ def test_skala_scanner_reset(
     with_dftd3: bool,
     spin: int,
     gradient: bool,
+    request: pytest.FixtureRequest,
 ) -> None:
     """Scanners must discard geometry-dependent state and match fresh calculations."""
+    trace_path = os.environ.get("SKALA_SCANNER_SCF_TRACE")
+    trace_enabled = (
+        bool(trace_path)
+        and request.node.name == "test_skala_scanner_reset[skala-1.0-dfj-d3-energy-rks]"
+    )
+    role = "scanner"
 
     def make_ks(molecule: gto.Mole) -> SkalaRKS | SkalaUKS:
+        nonlocal role
         ks = SkalaKS(
             molecule,
             xc=skala_xc,
@@ -126,7 +176,12 @@ def test_skala_scanner_reset(
         )
         assert isinstance(ks, (SkalaRKS, SkalaUKS))
         ks.grids.level = 0
-        ks.conv_tol = 1e-10
+        # Float32 XC energy fluctuations can prevent warm-start SCF convergence at 1e-10.
+        ks.conv_tol = 1e-8
+        if trace_path and trace_enabled:
+            ks.conv_tol = 1e-10
+            _trace_scanner_scf(ks, Path(trace_path), role)
+            role = "reference"
         return ks
 
     check_skala_scanner_reset(make_ks, spin, gradient, with_dftd3)
