@@ -62,6 +62,8 @@ workflow and the code it executes before approving use of the self-hosted runner
    the release number, and leave the benchmark's `skala` dependency unversioned.
    Run `pixi lock` and
    `pixi run -e release python -m pytest tests/test_package_metadata.py`.
+   Run this check on Linux x86-64; the `release` environment only supports
+   `linux-64`. The checksum example below also requires GNU `sha256sum`.
 2. Merge the version bump after the [PyPI workflow](.github/workflows/pypi.yml)
    passes. Tag the merged commit with the matching `v` tag (for example,
    `v2026.10`) and push the tag. That push triggers PyPI publication of
