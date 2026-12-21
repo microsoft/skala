@@ -52,10 +52,12 @@ def test_cuda_package_accepts_tested_gpu4pyscf(cuda: str, feature: str) -> None:
 
 
 def test_package_versions_match() -> None:
-    """Keep component versions in sync for a Skala release."""
+    """Keep the workspace and Python package versions in sync for a release."""
     versions = {
         directory: project["version"] for directory, project in PROJECTS.items()
     }
+    with (REPOSITORY / "pixi.toml").open("rb") as stream:
+        versions["pixi.toml"] = tomllib.load(stream)["workspace"]["version"]
 
     assert len(set(versions.values())) == 1, f"Package versions differ: {versions}"
 

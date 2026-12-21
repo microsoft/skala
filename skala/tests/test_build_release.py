@@ -2,13 +2,19 @@ from __future__ import annotations
 
 import tomllib
 import zipfile
+from importlib.metadata import version
 from pathlib import Path, PurePosixPath
 from typing import Any
 
 import pytest
+import skala
 from tools import build_release, check_release_artifacts
 
 REPOSITORY = Path(__file__).resolve().parents[2]
+
+
+def test_runtime_version_matches_distribution_metadata() -> None:
+    assert skala.__version__ == version("skala")
 
 
 @pytest.mark.parametrize(

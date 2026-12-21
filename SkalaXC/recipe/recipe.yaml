@@ -106,6 +106,9 @@ outputs:
         - lib/cmake/SkalaXC/SkalaXCConfigVersion.cmake
         - lib/cmake/SkalaXC/SkalaXCCoreTargets*.cmake
         - share/skalaxc/skala_models/*.fun
+        - share/skalaxc/LICENSE.txt
+        - share/skalaxc/NOTICE.md
+        - share/skalaxc/SkalaXC/licenses/*.txt
     requirements:
       run:
         - if: cuda == "cpu"
@@ -128,6 +131,9 @@ outputs:
       - script:
           - test -d "${PREFIX}/include/skalaxc"
           - test -f "${PREFIX}/lib/cmake/SkalaXC/SkalaXCConfig.cmake"
+          - test -f "${PREFIX}/share/skalaxc/LICENSE.txt"
+          - test -f "${PREFIX}/share/skalaxc/NOTICE.md"
+          - test -f "${PREFIX}/share/skalaxc/SkalaXC/licenses/ExchCXX.txt"
           - test -f "${PREFIX}/share/skalaxc/skala_models/skala-1.1.fun"
           - test -f "${PREFIX}/share/skalaxc/skala_models/skala-1.1-cuda.fun"
           - 'ls "${PREFIX}"/lib/libskalaxc.* >/dev/null'
