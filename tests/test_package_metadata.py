@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 
-"""Tests for consistent package and Skala dependency versions."""
+"""Tests for consistent release metadata and workspace dependencies."""
 
 import tomllib
 from pathlib import Path
@@ -52,32 +52,26 @@ def test_cuda_package_accepts_tested_gpu4pyscf(cuda: str, feature: str) -> None:
 
 
 def test_package_versions_match() -> None:
-    """All published Python packages use the same release version."""
+    """Keep the workspace and Python package versions in sync for a release."""
     versions = {
         directory: project["version"] for directory, project in PROJECTS.items()
     }
+    with (REPOSITORY / "pixi.toml").open("rb") as stream:
+        versions["pixi.toml"] = tomllib.load(stream)["workspace"]["version"]
 
     assert len(set(versions.values())) == 1, f"Package versions differ: {versions}"
 
 
-def test_skala_dependency_versions_match_runtime_version() -> None:
-    """Every Skala dependency uses the version released alongside it."""
-    runtime_version = Version(PROJECTS["skala"]["version"])
-
-    for package_directory, dependencies in DEPENDENCIES.items():
-        requirement = dependencies.get("skala")
-        if requirement is None:
-            continue
-
-        declared_versions = {
-            Version(specifier.version)
-            for specifier in requirement.specifier
-            if specifier.operator in {"==", ">=", "~="}
-        }
-        assert runtime_version in requirement.specifier, (
-            f"{package_directory} requires {requirement}, which excludes Skala {runtime_version}"
+def test_model_skala_dependency_accepts_supported_versions() -> None:
+    """The model supports the previous runtime as well as the workspace runtime."""
+    requirement = DEPENDENCIES["model"]["skala"]
+    assert requirement.specifier, "The model must declare a Skala compatibility range"
+    for supported in (Version("2026.9"), Version(PROJECTS["skala"]["version"])):
+        assert supported in requirement.specifier, (
+            f"{requirement} excludes Skala {supported}"
         )
-        assert declared_versions == {runtime_version}, (
-            f"{package_directory} requires {requirement}; its Skala dependency version "
-            f"must match {runtime_version}"
-        )
+
+
+def test_benchmark_skala_dependency_is_unversioned() -> None:
+    """The workspace benchmark uses the local runtime without a release pin."""
+    assert DEPENDENCIES["benchmark"]["skala"] == Requirement("skala")

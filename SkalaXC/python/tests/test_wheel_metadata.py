@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import email
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -102,3 +103,134 @@ def test_build_rejects_different_native_package(tmp_path: Path) -> None:
     )
     assert result.returncode != 0
     assert "must match SkalaXC_DIR used for wheel metadata" in result.stderr
+
+
+def test_install_copies_native_notice_tree(tmp_path: Path) -> None:
+    source = tmp_path / "source"
+    python_source = Path(__file__).parents[1]
+    source.mkdir()
+    shutil.copy2(python_source / "CMakeLists.txt", source)
+    shutil.copytree(python_source / "src", source / "src")
+    native = tmp_path / "native"
+    config = native / "lib" / "cmake" / "SkalaXC"
+    config.mkdir(parents=True)
+    notices = native / "custom-share" / "skalaxc"
+    licenses = notices / "SkalaXC" / "licenses"
+    licenses.mkdir(parents=True)
+    (notices / "LICENSE.txt").write_text("native license", encoding="utf-8")
+    (notices / "NOTICE.md").write_text(
+        "[dependency](SkalaXC/licenses/dependency.txt)", encoding="utf-8"
+    )
+    (licenses / "dependency.txt").write_text("dependency license", encoding="utf-8")
+    models = notices / "skala_models"
+    models.mkdir()
+    (models / "model.fun").write_text("model", encoding="utf-8")
+    library_name = "libnative.dylib" if sys.platform == "darwin" else "libnative.so"
+    generator = tmp_path / "generator"
+    generator.mkdir()
+    template = python_source.parent / "cmake" / "SkalaXCConfig.cmake.in"
+    (generator / "CMakeLists.txt").write_text(
+        "cmake_minimum_required(VERSION 3.25.2)\n"
+        "project(NoticeConfig VERSION 0.1.0 LANGUAGES NONE)\n"
+        "include(CMakePackageConfigHelpers)\n"
+        'set(SKALAXC_INSTALL_NOTICE_DIR "custom-share/skalaxc")\n'
+        'set(SKALAXC_INSTALL_MODEL_DIR "custom-share/skalaxc/skala_models")\n'
+        'set(SKALAXC_TORCH_VERSION "2.14.1")\n'
+        "configure_package_config_file("
+        f'"{template}" "{config}/SkalaXCConfig.cmake"\n'
+        '  INSTALL_DESTINATION "lib/cmake/SkalaXC"\n'
+        "  PATH_VARS SKALAXC_INSTALL_NOTICE_DIR SKALAXC_INSTALL_MODEL_DIR)\n",
+        encoding="utf-8",
+    )
+    subprocess.run(
+        [
+            "cmake",
+            "-S",
+            str(generator),
+            "-B",
+            str(tmp_path / "generator-build"),
+            f"-DCMAKE_INSTALL_PREFIX={native}",
+        ],
+        check=True,
+    )
+    relocated = tmp_path / "relocated-native"
+    native.rename(relocated)
+    native = relocated
+    config = native / "lib" / "cmake" / "SkalaXC"
+    notices = native / "custom-share" / "skalaxc"
+    (config / "SkalaXCCoreTargets.cmake").write_text(
+        "add_library(SkalaXC::skalaxc SHARED IMPORTED)\n"
+        "set_target_properties(SkalaXC::skalaxc PROPERTIES IMPORTED_LOCATION "
+        f'"${{CMAKE_CURRENT_LIST_DIR}}/../../../lib/{library_name}")\n',
+        encoding="utf-8",
+    )
+    (config / "SkalaXCConfigVersion.cmake").write_text(
+        'set(PACKAGE_VERSION "0.1.0")\nset(PACKAGE_VERSION_EXACT TRUE)\n',
+        encoding="utf-8",
+    )
+    nanobind = tmp_path / "nanobind"
+    nanobind.mkdir()
+    (nanobind / "nanobindConfig.cmake").write_text(
+        "function(nanobind_add_module target)\n"
+        '  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/dummy.cxx" "void dummy() {}")\n'
+        '  add_library(${target} MODULE "${CMAKE_CURRENT_BINARY_DIR}/dummy.cxx")\n'
+        "endfunction()\n"
+        "function(nanobind_add_stub target)\n"
+        '  file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/_skalaxc.pyi" "")\n'
+        "endfunction()\n",
+        encoding="utf-8",
+    )
+    native_source = tmp_path / "native.c"
+    native_source.write_text("void native_dummy(void) {}\n", encoding="utf-8")
+    subprocess.run(
+        [
+            "cc",
+            "-dynamiclib" if sys.platform == "darwin" else "-shared",
+            "-fPIC",
+            str(native_source),
+            "-o",
+            str(native / "lib" / library_name),
+        ],
+        check=True,
+    )
+    build = tmp_path / "build"
+    metadata = "skalaxc-0.1.0.dist-info"
+    subprocess.run(
+        [
+            "cmake",
+            "-S",
+            str(source),
+            "-B",
+            str(build),
+            "-DSKBUILD=ON",
+            f"-DSKBUILD_METADATA_DIR={metadata}",
+            f"-DSkalaXC_DIR={config}",
+            f"-Dnanobind_DIR={nanobind}",
+        ],
+        env={**os.environ, "SkalaXC_DIR": str(config)},
+        check=True,
+    )
+    subprocess.run(["cmake", "--build", str(build)], check=True)
+    wheel = tmp_path / "wheel"
+    subprocess.run(
+        ["cmake", "--install", str(build), "--prefix", str(wheel)], check=True
+    )
+    installed = wheel / metadata / "licenses"
+    assert (installed / "LICENSE.txt").read_text(encoding="utf-8") == "native license"
+    assert (installed / "NOTICE.md").read_text(encoding="utf-8") == (
+        "[dependency](SkalaXC/licenses/dependency.txt)"
+    )
+    assert (installed / "SkalaXC/licenses/dependency.txt").read_text(
+        encoding="utf-8"
+    ) == ("dependency license")
+    assert not (installed / "skala_models").exists()
+    (notices / "NOTICE.md").unlink()
+    result = subprocess.run(
+        ["cmake", "-S", str(source), "-B", str(build)],
+        env={**os.environ, "SkalaXC_DIR": str(config)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode != 0
+    assert "missing NOTICE.md" in result.stderr

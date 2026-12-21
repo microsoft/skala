@@ -287,6 +287,7 @@ unset(_skalaxc_owned_targets)
 set(SKALAXC_INSTALL_CMAKEDIR "${CMAKE_INSTALL_LIBDIR}/cmake/SkalaXC")
 set(SKALAXC_INSTALL_MODEL_DIR
   "${CMAKE_INSTALL_DATADIR}/skalaxc/skala_models")
+set(SKALAXC_INSTALL_NOTICE_DIR "${CMAKE_INSTALL_DATADIR}/skalaxc")
 
 install(TARGETS skalaxc
   EXPORT SkalaXCCoreTargets
@@ -321,13 +322,21 @@ install(DIRECTORY "${SKALAXC_MODEL_PATH}/"
   COMPONENT Core
   OPTIONAL
   FILES_MATCHING PATTERN "*.fun")
+install(FILES "${PROJECT_SOURCE_DIR}/../LICENSE.txt" "${PROJECT_SOURCE_DIR}/../NOTICE.md"
+  DESTINATION "${SKALAXC_INSTALL_NOTICE_DIR}"
+  COMPONENT Core)
+# Preserve the relative links in NOTICE.md.
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/licenses/"
+  DESTINATION "${SKALAXC_INSTALL_NOTICE_DIR}/SkalaXC/licenses"
+  COMPONENT Core
+  FILES_MATCHING PATTERN "*.txt")
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
   "${PROJECT_SOURCE_DIR}/cmake/SkalaXCConfig.cmake.in"
   "${PROJECT_BINARY_DIR}/SkalaXCConfig.cmake"
   INSTALL_DESTINATION "${SKALAXC_INSTALL_CMAKEDIR}"
-  PATH_VARS SKALAXC_INSTALL_MODEL_DIR)
+  PATH_VARS SKALAXC_INSTALL_MODEL_DIR SKALAXC_INSTALL_NOTICE_DIR)
 write_basic_package_version_file(
   "${PROJECT_BINARY_DIR}/SkalaXCConfigVersion.cmake"
   VERSION ${PROJECT_VERSION}

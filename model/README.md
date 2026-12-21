@@ -3,6 +3,9 @@
 `skala-model` contains the trainable architecture behind Skala's published checkpoints.
 See the [model development guide](../CONTRIBUTING.md#model-development) before changing it.
 
+The model uses Skala's feature definitions and functional classes. Its dependency
+specifies a compatibility range rather than requiring the matching runtime release.
+
 ## Cross-platform numerical contract
 
 The same density should give comparable XC energies **and gradients** on Linux x86,

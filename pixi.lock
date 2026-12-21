@@ -22311,7 +22311,7 @@ packages:
   - pyscf>=2.15,<2.16
   - pyyaml
   - scipy
-  - skala>=2026.9,<2027
+  - skala
   - torch>=2.14,<2.16
   requires_python: '>=3.11,<3.14'
 - pypi: ./model
