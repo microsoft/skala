@@ -25,6 +25,9 @@ OMP_NUM_THREADS=4 pixi run -e native-cpu-fortran \
 pixi run -e native-cpu-fortran cmake --install SkalaXC/build
 ```
 
+The standalone install includes `LICENSE.txt`, `NOTICE.md`, and the third-party
+license texts under `share/skalaxc` (relative to the install prefix by default).
+
 Alternatively provide CMake 3.25.2+, a C++20 compiler with `std::format` support,
 LibTorch, BLAS, HDF5, and
 nlohmann_json through your own environment. Eigen, GauXC, and test dependencies

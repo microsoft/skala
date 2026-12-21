@@ -321,6 +321,14 @@ install(DIRECTORY "${SKALAXC_MODEL_PATH}/"
   COMPONENT Core
   OPTIONAL
   FILES_MATCHING PATTERN "*.fun")
+install(FILES "${PROJECT_SOURCE_DIR}/../LICENSE.txt" "${PROJECT_SOURCE_DIR}/../NOTICE.md"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/skalaxc"
+  COMPONENT Core)
+# Preserve the relative links in NOTICE.md.
+install(DIRECTORY "${PROJECT_SOURCE_DIR}/licenses/"
+  DESTINATION "${CMAKE_INSTALL_DATADIR}/skalaxc/SkalaXC/licenses"
+  COMPONENT Core
+  FILES_MATCHING PATTERN "*.txt")
 
 include(CMakePackageConfigHelpers)
 configure_package_config_file(
