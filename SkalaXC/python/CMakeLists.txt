@@ -136,17 +136,18 @@ install(FILES
   "${CMAKE_CURRENT_SOURCE_DIR}/src/skalaxc/__init__.pyi"
   "${CMAKE_CURRENT_SOURCE_DIR}/src/skalaxc/py.typed"
   DESTINATION skalaxc)
-# Ship the licence and third-party notices with the binary distribution (the
-# library embeds GauXC). They live at the repository root, so they are only
-# available when building from the full source tree.
-foreach(_skalaxc_notice LICENSE.txt NOTICE.md)
-  if(DEFINED SKBUILD_METADATA_DIR AND
-     EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/../../${_skalaxc_notice}")
-    install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../${_skalaxc_notice}"
-      DESTINATION "${SKBUILD_METADATA_DIR}/licenses")
-  endif()
-endforeach()
-unset(_skalaxc_notice)
+if(DEFINED SKBUILD_METADATA_DIR)
+  foreach(_skalaxc_notice LICENSE.txt NOTICE.md)
+    if(NOT EXISTS "${SkalaXC_NOTICE_DIR}/${_skalaxc_notice}")
+      message(FATAL_ERROR
+        "The selected SkalaXC package is missing ${_skalaxc_notice} in its notice directory")
+    endif()
+  endforeach()
+  unset(_skalaxc_notice)
+  install(DIRECTORY "${SkalaXC_NOTICE_DIR}/"
+    DESTINATION "${SKBUILD_METADATA_DIR}/licenses"
+    PATTERN "skala_models" EXCLUDE)
+endif()
 if(SKALAXC_PYTHON_LAYOUT STREQUAL "WHEEL" AND
   EXISTS "${SkalaXC_MODEL_DIR}")
   install(DIRECTORY "${SkalaXC_MODEL_DIR}/"
