@@ -42,14 +42,6 @@ in YAML files, including GitHub Actions workflows.
 
 Set `OMP_NUM_THREADS=4` when running tests locally to match CI.
 
-To investigate the PySCF scanner convergence flake, manually run the
-[Skala tests workflow](.github/workflows/skala-test.yml) with **Trace the PySCF scanner
-regression at its original SCF tolerance** enabled. The `default @ ubuntu-latest` job
-runs the full suite and traces only `skala-1.0-dfj-d3-energy-rks` at `1e-10` hartree.
-Download `scanner-scf-trace` from that run for the per-cycle energies, gradients, and
-density changes from both the scanner and the fresh reference. The trace is uploaded
-even if the test fails.
-
 Build the documentation (main site plus GauXC guide) into `website/_build/html` with
 `pixi run docs`, and check its external links with `pixi run docs-linkcheck`.
 Both commands treat Sphinx warnings as errors, locally and in CI.
