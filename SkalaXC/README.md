@@ -10,6 +10,32 @@ This is an additional integration path. The existing [GauXC guide](../gauxc/docs
 [LibTorch tutorial](../website/cpp.rst), and [FTorch tutorial](../website/ftorch.rst)
 remain available unchanged.
 
+## Standalone CPU source distribution
+
+1. In **GitHub Actions → SkalaXC**, select a successful **push** run on
+   **main** in `microsoft/skala`, not a pull request run. Download and unzip
+   **SkalaXC-source**. The archive contains executable code and TorchScript models.
+2. In the extracted directory, run `sha256sum --check SkalaXC-*.tar.gz.sha256`.
+   This checks for corruption, not authenticity.
+3. Extract `SkalaXC-<version>.tar.gz` and follow [INSTALL.md](INSTALL.md)
+   inside the archive.
+
+### Build the archive locally
+
+To build the pair locally on Linux, use a clean checkout, Git, GNU tar and
+the native toolchain. From the repository root, first configure **online**
+in a fresh directory with default dependency and model downloads:
+
+```bash
+pixi run -e native-cpu cmake -S SkalaXC -B SkalaXC/build-source -G Ninja \
+  -DSKALAXC_BUILD_FORTRAN=OFF
+bash SkalaXC/tools/build-source.sh SkalaXC/build-source dist
+```
+
+The builder reads the CMake project version, exports the configured private
+Git dependencies, applies the GauXC patch and bundles the verified CPU models.
+Building the optional test suite also requires Catch2 3.
+
 ## Build and test
 
 Use the existing locked native toolchain from the repository root:

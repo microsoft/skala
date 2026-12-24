@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - 'SkalaXC/**'
+      - 'LICENSE.txt'
+      - 'NOTICE.md'
       - '.github/actions/setup-pixi/**'
       - 'website/skalaxc/**'
       - '.github/workflows/skalaxc-ci.yml'
@@ -13,6 +15,8 @@ on:
     branches: [main]
     paths:
       - 'SkalaXC/**'
+      - 'LICENSE.txt'
+      - 'NOTICE.md'
       - '.github/actions/setup-pixi/**'
       - 'website/skalaxc/**'
       - '.github/workflows/skalaxc-ci.yml'
@@ -190,6 +194,7 @@ jobs:
     name: native-options (${{ matrix.name }})
     env:
       OMP_NUM_THREADS: '4'
+      NATIVE_ROOT: ${{ github.workspace }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4
       - uses: ./.github/actions/setup-pixi
@@ -202,12 +207,40 @@ jobs:
           -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON
           ${{ matrix.options }}
           -DCMAKE_INSTALL_PREFIX=${{ github.workspace }}/SkalaXC/install
+      - name: Package and configure the standalone CPU source archive
+        if: matrix.name == 'no-fortran'
+        run: |
+          (umask 022; bash SkalaXC/tools/build-source.sh SkalaXC/build "$RUNNER_TEMP/dist")
+          (umask 077; bash SkalaXC/tools/build-source.sh SkalaXC/build "$RUNNER_TEMP/repro/dist")
+          cmp "$RUNNER_TEMP"/{dist,repro/dist}/SkalaXC-*.tar.gz
+          # Provision external headers and the optional test framework from
+          # the online configure when not already installed in the environment.
+          deps=()
+          for dep in eigen3 catch2; do
+            if [[ -d "SkalaXC/build/_deps/$dep-src" ]]; then
+              mv "SkalaXC/build/_deps/$dep-src" "$RUNNER_TEMP/$dep"
+              deps+=("-DFETCHCONTENT_SOURCE_DIR_${dep^^}=$RUNNER_TEMP/$dep")
+            fi
+          done
+          cd "$RUNNER_TEMP/dist"
+          sha256sum --check SkalaXC-*.tar.gz.sha256
+          mkdir -p ../standalone/SkalaXC
+          tar -xzf SkalaXC-*.tar.gz --strip-components=1 -C ../standalone/SkalaXC
+          cd ../standalone
+          echo "NATIVE_ROOT=$PWD" >> "$GITHUB_ENV"
+          cmake -S SkalaXC -B SkalaXC/build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$PWD/SkalaXC/install" \
+            -DSKALAXC_BUILD_TESTS=ON -DSKALAXC_BUILD_EXAMPLES=ON \
+            -DSKALAXC_BUILD_FORTRAN=OFF -DCMAKE_DISABLE_FIND_PACKAGE_Git=ON \
+            -DFETCHCONTENT_FULLY_DISCONNECTED=ON "${deps[@]}"
       - name: Build, test and install
+        working-directory: ${{ env.NATIVE_ROOT }}
         run: |
           cmake --build SkalaXC/build --parallel 2
           ctest --test-dir SkalaXC/build --output-on-failure --no-tests=error
           cmake --install SkalaXC/build
       - name: Installed consumers
+        working-directory: ${{ env.NATIVE_ROOT }}
         run: |
           cmake -S SkalaXC/tests/installed -B SkalaXC/build-installed -G Ninja \
             -DCMAKE_PREFIX_PATH="$PWD/SkalaXC/install" ${{ matrix.consumer_options }}
@@ -225,12 +258,23 @@ jobs:
           cmake --build SkalaXC/build-installed-fortran-only
           ctest --test-dir SkalaXC/build-installed-fortran-only --output-on-failure --no-tests=error
       - name: Check installed prefix contents and RPATH
+        working-directory: ${{ env.NATIVE_ROOT }}
         run: |
           readelf="$(command -v readelf)" || { echo "readelf is required"; exit 1; }
           cmake -DPREFIX="$PWD/SkalaXC/install" -DREADELF_EXECUTABLE="$readelf" \
             -DEXPECT_FORTRAN=${{ matrix.expect_fortran }} \
             -DEXPECT_HDF5=${{ matrix.expect_hdf5 }} \
             -P SkalaXC/tests/check_install_prefix.cmake
+
+      - name: Retain tested source archive and checksum
+        if: matrix.name == 'no-fortran'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: SkalaXC-source
+          path: |
+            ${{ runner.temp }}/dist/SkalaXC-*.tar.gz
+            ${{ runner.temp }}/dist/SkalaXC-*.tar.gz.sha256
+          if-no-files-found: error
 
   package:
     runs-on: ubuntu-latest

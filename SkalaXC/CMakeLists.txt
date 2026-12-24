@@ -10,6 +10,17 @@ endif()
 
 project(SkalaXC VERSION 0.1.0 LANGUAGES C CXX)
 
+if(EXISTS "${PROJECT_SOURCE_DIR}/vendor/SkalaXC-source")
+  # The source distribution carries the private dependency trees and CPU models.
+  set(FETCHCONTENT_FULLY_DISCONNECTED ON CACHE BOOL "Use bundled sources only")
+  foreach(dep IN ITEMS gauxc integratorxx exchcxx linalg-cmake-modules skalaxc_highfive_bootstrap)
+    string(TOUPPER "${dep}" key)
+    set(FETCHCONTENT_SOURCE_DIR_${key} "${PROJECT_SOURCE_DIR}/vendor/${dep}"
+        CACHE PATH "Bundled ${dep} sources")
+  endforeach()
+  option(SKALAXC_DOWNLOAD_MODELS "Download baseline models" OFF)
+endif()
+
 list(PREPEND CMAKE_MODULE_PATH ${PROJECT_SOURCE_DIR}/cmake)
 include(GNUInstallDirs)
 
