@@ -126,7 +126,11 @@ def test_skala_scanner_reset(
         )
         assert isinstance(ks, (SkalaRKS, SkalaUKS))
         ks.grids.level = 0
-        ks.conv_tol = 1e-10
+        # Float32 model evaluation can shift the XC energy by ~1e-9 Ha between SCF cycles
+        # (depending on threading/kernels), so warm-started scanner runs may never meet a
+        # 1e-10 energy-change criterion. 1e-8 is still tighter than the 1e-7 agreement
+        # checked by check_skala_scanner_reset.
+        ks.conv_tol = 1e-8
         return ks
 
     check_skala_scanner_reset(make_ks, spin, gradient, with_dftd3)
